@@ -234,7 +234,8 @@
       BOATTV.err = 'qr ' + (e && e.message); delete B.key[r.id];
       if (B.qrFor !== r.id) return;
       if (e && (e.code === 'tv_only' || e.status === 403)) { setH($('boQr'), '<span>このテレビは QR を出せません<br>（テレビ用アカウントでログインしてください）</span>'); return; } // 読めないテレビは読み直さない（読み取りを増やさない）
-      setTimeout(() => { if (B.qrFor === r.id) qrFor(r); }, B.voteId === r.id + 'w' ? 60000 : 10000); // 待ち時間（2026-11-28 から待ちにも QR）は 1 分おき・投票中は 10 秒おき（読み取りを増やさない）
+      B.qrN = (B.qrN || 0) + 1;
+      setTimeout(() => { if (B.qrFor === r.id) qrFor(r); }, B.voteId === r.id + 'w' ? (B.qrN > 5 ? 300000 : 60000) : 10000); // 待ち時間は 1 分おき → 5 回だめなら 5 分おき（2026-11-29: 待ち時間が長くなったので、読み取りを増やさない） // 待ち時間（2026-11-28 から待ちにも QR）は 1 分おき・投票中は 10 秒おき（読み取りを増やさない）
     }
   }
 
@@ -583,8 +584,9 @@
          それより前 ＝ 店の QR（合言葉なし。ボートのページが開く＝ログイン・次のレース・BPT が見られる。読み取りは増えない） */
       if (B.qrFor !== tgt.id) { B.qrFor = ''; B.qrGen = ''; BOATTV.qr = ''; setH($('boQr'), '<span>QR を準備中…</span>'); }
     }
-    if (tgt.at - t <= 14 * 60000) { if (B.qrFor !== tgt.id) { B.qrFor = tgt.id; if (!BOATTV.qr) qrGeneric(tgt.id); keyPre(tgt); qrFor(tgt); } } // 合言葉が届くまでは店の QR を出しておく。keyPre: 合言葉を読むのは 1 レース 1 回のまま（あとで来る keyPre・投票開始の qrFor は、ここで読んだ物を使う）
-    else if (!B.qrFor && B.qrGen !== STORE) { B.qrGen = STORE; qrGeneric(''); }
+    /* 2026-11-29 オーナー決定「QR は 1 回読めば投票できる」: 待ち時間はいつも次のレースの QR（合言葉つき。進行役が合言葉だけ先に作る＝v2/boat-firestore.js の preKey）。
+       それまでは、店の QR（合言葉なし）を読んだスマホが、投票が始まると「テレビの QR を読んでください」で止まっていた */
+    if (B.qrFor !== tgt.id) { B.qrFor = tgt.id; B.qrN = 0; if (!BOATTV.qr) qrGeneric(tgt.id); keyPre(tgt); qrFor(tgt); } // 合言葉が届くまでは店の QR を出しておく。keyPre: 合言葉を読むのは 1 レース 1 回のまま（あとで来る keyPre・投票開始の qrFor は、ここで読んだ物を使う）
     const lv = B.live && B.live.race && B.live.race.id === tgt.id ? B.live.race : null;
     if (lv) keyPre(lv);
     const sec = Math.max(0, Math.ceil((tgt.openAt - t) / 1000)), sig = key + '|' + sec + '|' + storeNm;
