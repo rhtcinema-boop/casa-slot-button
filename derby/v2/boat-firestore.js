@@ -228,9 +228,10 @@
       const r = built.race; let have = null;
       await db.runTransaction(async (tx) => {
         have = strip(data(await tx.get(doc(COLB.races, r.id)))); if (have) return;
+        const k0 = data(await tx.get(doc(COLB.keys, r.id))); // 2026-11-29: 先に作ってある合言葉（preKey。待ち時間の QR にもう出ている）はそのまま使う
         tx.set(doc(COLB.races, r.id), Object.assign({}, r, { openAtTs: Ts(r.openAt), closeAtTs: Ts(r.closeAt) }));
         tx.set(doc(COLB.secrets, r.id), built.secret);
-        tx.set(doc(COLB.keys, r.id), { code: Boat.newCode(rand), at: now() });
+        if (!(k0 && k0.code)) tx.set(doc(COLB.keys, r.id), { code: Boat.newCode(rand), at: now() });
       });
       if (have) return Object.assign({ id: r.id }, have); // 手元の控え（note）には入れない: 置いてある中身はこのあと読める（古い中身で上書きしない）
       note(r.id, r);
@@ -385,10 +386,18 @@
       T.cntSig = sig; T.cntAt = t;
       await doc(COLB.counts, 'live').set({ raceId: want, total: c.total, tickets: c.tickets, byStore: c.byStore, combos: c.combos, at: t });
     }
+    /* 2026-11-29 オーナー決定「QR は 1 回読めば投票できる」: 次のレースの合言葉だけ先に作る（レースの書類は今までどおり締切の約 15 分前）。
+       テレビは待ち時間もこの合言葉つきの QR を出す → 読んだスマホは、投票が始まるとそのまま投票の画面へ。もうあれば作らない（1 レース 1 回の取引。覚えて二度読まない） */
+    async function preKey(e) {
+      const K = (T.keyed = T.keyed || {}); if (!e || !e.id || K[e.id]) return;
+      await db.runTransaction(async (tx) => { const k = data(await tx.get(doc(COLB.keys, e.id))); if (!(k && k.code)) tx.set(doc(COLB.keys, e.id), { code: Boat.newCode(rand), at: now() }); });
+      K[e.id] = 1; Object.keys(K).length > 40 && Object.keys(K).slice(0, 20).forEach((id) => delete K[id]);
+    }
     async function publish(races, cfg, t) {
       const live = Boat.liveOf(races, t);
       if (!live.next && cfg.rules.length) { const e = Boat.schedule(t, cfg.rules, cfg.startAt).find((x) => x.at - cfg.voteSec * 1000 > t && !Boat.quietSpan(x.at, cfg)); if (e) live.next = { id: e.id, at: e.at, openAt: e.at - cfg.voteSec * 1000 }; }
       { const ns = Boat.nextsOf(races, t, cfg, 3); if (ns.length) live.nexts = ns; } // このあとのボートレース 3 件（2026-11-23。テレビとスマホの「このあと」の帯）
+      { const nk = (live.nexts && live.nexts[0]) || live.next; if (nk && !races.some((r) => r.id === nk.id)) { try { await preKey(nk); } catch (e) { /* 作れなくても次の回（テレビは店の QR のまま） */ } } } // 2026-11-29 次のレースの合言葉を先に
       { const um = umOf(); if (um !== 'normal') live.um = um; } // 読み取りの枠のモード（2026-11-25。ふつうのときは項目なし）。変わったときだけ書く（下の sig に入る）
       if (cfg.tvq === 'low') live.q = 'low'; // テレビの映像の画質（軽いときだけ書く。2026-11-22。v2/tv-boat.js が読む）
       if (cfg.tvqs && Object.keys(cfg.tvqs).length) live.qs = cfg.tvqs; // 店ごとの画質（管理画面のボートの「テレビ」。その店の指定があれば q より先） // まだ作っていない次のレース（時刻表から）
