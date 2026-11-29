@@ -52,9 +52,24 @@ BOAT.Sound = (function () {
      Fire TV で聞こえている実況の声と同じ方式（ファイルを読んでそのまま流す）にそろえる。ファイルは同じ合成をそのまま書き出した物（art/voice-boat/fan-A.m4a・fan-B.m4a・buzzer.m4a。頭に CUE_LEAD 秒の無音。
      割れないように fan は 0.5 倍・buzzer は 4 倍で書き出してあるので、流すときに CUE_K で割り戻す）。ファイルが読めていないときだけ、前の合成で鳴らす */
   const CUE_LEAD = 0.1, CUE_K = { fan: 0.5, buz: 4 }, cueBuf = { fan: null, buz: null };
+  /* 2026-11-30 オーナー「音が出ない。絶対に起きないように」: 読み込み・音声への戻しが返事なしのまま固まると、やり直しも始まらなかった → 時間切れ（読み込み 45 秒・戻し 90 秒）で失敗にする。
+     合図の音（ブザー・ファンファーレ）は読めなくてもやり直さなかった（店の Fire TV では、代わりの合成の音が聞こえなかった記録がある）→ 読めるまでやり直す（30 秒・2 分、そのあと 10 分おき）。
+     実況の声のやり直しは 3 回で打ち切りだった → 打ち切らない（20 秒・1 分・3 分、そのあと 10 分おき。映像の間は読み込まない） */
+  const withTimeout = (p, ms, what) => new Promise((res, rej) => { const to = setTimeout(() => rej(new Error('timeout ' + what)), ms); p.then((v) => { clearTimeout(to); res(v); }, (e) => { clearTimeout(to); rej(e); }); });
+  function getFile(url, opt, kind) {
+    let ac = null; try { ac = typeof AbortController !== 'undefined' ? new AbortController() : null; } catch (e) { ac = null; }
+    const o = Object.assign({}, opt || {}); if (ac) o.signal = ac.signal;
+    const p = fetch(url, o).then((r) => { if (!r.ok) throw new Error('http ' + r.status); return kind === 'json' ? r.json() : r.arrayBuffer(); });
+    return withTimeout(p, 45000, 'fetch').catch((e) => { try { if (ac) ac.abort(); } catch (e2) { /* noop */ } throw e; });
+  }
+  const CUE_RETRY = [30000, 120000, 600000]; let cueTry = 0, cueT = 0;
   function loadCue() {
-    const get = (f, k) => fetch(VOICE_DIR + f).then((r) => { if (!r.ok) throw new Error('http ' + r.status); return r.arrayBuffer(); }).then((ab) => new Promise((res, rej) => ctx.decodeAudioData(ab, res, rej))).then((b) => { cueBuf[k] = b; }).catch((e) => { console.warn('boat cue: ' + f, e && e.message); });
-    get('fan-' + FAN + '.m4a', 'fan'); if (BUZ) get('buzzer.m4a', 'buz');
+    const want = [['fan-' + FAN + '.m4a', 'fan']].concat(BUZ ? [['buzzer.m4a', 'buz']] : []).filter((x) => !cueBuf[x[1]]);
+    const get = (f, k) => getFile(VOICE_DIR + f).then((ab) => withTimeout(new Promise((res, rej) => { const p = ctx.decodeAudioData(ab, res, rej); if (p && p.catch) p.catch(rej); }), 90000, 'decode')).then((b) => { cueBuf[k] = b; }).catch((e) => { stat.cueErr = String((e && e.message) || e).slice(0, 60); console.warn('boat cue: ' + f, e && e.message); });
+    Promise.all(want.map((x) => get(x[0], x[1]))).then(() => {
+      if (cueBuf.fan && (cueBuf.buz || !BUZ)) { stat.cueErr = ''; return; }
+      clearTimeout(cueT); cueT = setTimeout(loadCue, CUE_RETRY[Math.min(cueTry++, CUE_RETRY.length - 1)]);
+    });
   }
   /* when ＝ 音の頭が鳴る時刻。もう過ぎていたら、ほかの店と同じ位置から入る。grid（秒）があるときは、次の区切り（ブザーの次の 1 回）の頭から＝半端な長さで鳴らさない。戻り値: 鳴らしたか */
   function playBuf(buf, dest, when, vol, grid) {
@@ -75,23 +90,28 @@ BOAT.Sound = (function () {
     try {
       const OC = window.OfflineAudioContext || window.webkitOfflineAudioContext; if (!OC) return viaCtx();
       const oc = new OC(1, 1, 24000);
-      return new Promise((res, rej) => { const p = oc.decodeAudioData(ab.slice(0), res, rej); if (p && p.catch) p.catch(rej); }).catch(() => viaCtx());
+      return withTimeout(new Promise((res, rej) => { const p = oc.decodeAudioData(ab.slice(0), res, rej); if (p && p.catch) p.catch(rej); }).catch(() => viaCtx()), 90000, 'decode');
     } catch (e) { return viaCtx(); }
   }
   let voiceTry = 0;
-  const VOICE_RETRY = [20000, 60000, 180000];
-  function retryVoice(why) { stat.voiceErr = String(why || '').slice(0, 60); if (vbuf || voiceTry >= VOICE_RETRY.length) return; const ms = VOICE_RETRY[voiceTry++]; setTimeout(() => { if (!vbuf) loadVoice(true); }, ms); }
+  const VOICE_RETRY = [20000, 60000, 180000, 600000]; // 4 回目からは 10 分おき（2026-11-30: 打ち切らない）
+  function retryVoice(why) {
+    stat.voiceErr = String(why || '').slice(0, 60); if (vbuf) return;
+    const ms = VOICE_RETRY[Math.min(voiceTry++, VOICE_RETRY.length - 1)];
+    const go = () => { if (vbuf) return; if (performance.now() - lastFrame < 1500) { setTimeout(go, 20000); return; } loadVoice(true); }; // 映像の間（frame が呼ばれている間）は読み込まない
+    setTimeout(go, ms);
+  }
   function loadVoice(again) {
     const opt = again ? { cache: 'reload' } : undefined; let idx = null;
-    fetch(VOICE_DIR + 'index.json', opt).then((r) => r.json()).then((j) => {
+    getFile(VOICE_DIR + 'index.json', opt, 'json').then((j) => {
       idx = j;
       if (!j.dur && !again) { loadVoice(true); return null; } // dur の無い一覧 ＝ 作り直す前の古い一覧が残っている → 取り直す
-      return fetch(VOICE_DIR + (j.sprite || 'announce.m4a'), opt).then((r) => r.arrayBuffer());
+      return getFile(VOICE_DIR + (j.sprite || 'announce.m4a'), opt);
     }).then((ab) => ab && decodeVoice(ab)).then((b) => {
       if (!b) return;
       if (idx.dur && Math.abs(b.duration - idx.dur) > 3) { stat.voiceMix = (stat.voiceMix || 0) + 1; if (!again) loadVoice(true); else { console.warn('boat voice: 一覧と音の組が違う', idx.dur, b.duration); retryVoice('mix'); } return; }
       vidx = idx; names = Object.keys(idx.clips).filter((k) => k.indexOf('#S') === 1).map((k) => k.slice(3)).filter((v, i, a) => a.indexOf(v) === i);
-      vbuf = b;
+      vbuf = b; stat.voiceErr = '';
       // AAC の頭のずれを測る: 最初の部品の声の立ち上がり（頭の 15ms のあと）を探す
       const first = Object.values(vidx.clips).reduce((a, c) => (c[0] < a[0] ? c : a)), d = b.getChannelData(0), from = Math.max(0, Math.floor((first[0] - 0.2) * b.sampleRate));
       let i = from; while (i < d.length && Math.abs(d[i]) < 0.012) i++;
