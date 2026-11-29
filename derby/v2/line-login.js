@@ -134,6 +134,33 @@
     }
     function hide() { if (ui && ui.parentNode) ui.parentNode.removeChild(ui); ui = null; }
 
+    /* ---------- 止まった所の記録（2026-11-29 オーナー決定「入れなかったとき、どの画面で止まったかを自動で記録する」） ----------
+       ログイン係（cfg().loginUrl）へ { diag: {...} } を送るだけ（返事は待たない・失敗しても何もしない＝画面の動きは変えない）。
+       入れる物: 種類 k・ページ・店・端末の種類（iPhone / Android、LINE の中 / Safari / Chrome）・このブラウザの通し番号（でたらめな 8 字。人は分からない）・開いてからの秒数。
+       名前・LINE の ID・会員 ID・合言葉は入れない。1 ページ 12 件まで・同じ中身は 1 回だけ */
+    const dg = { n: 0, seen: {}, t0: Date.now() };
+    function uaClass() {
+      const u = String((W.navigator && W.navigator.userAgent) || ''), os = /iPhone|iPad|iPod/.test(u) ? 'ios' : /Android/.test(u) ? 'and' : 'pc';
+      const br = /\bLine\//.test(u) ? 'line' : /CriOS|Chrome\//.test(u) && !/Edg|OPR|SamsungBrowser/.test(u) ? 'chrome' : /FxiOS|Firefox/.test(u) ? 'fx' : /Instagram|FBAN|FBAV|Twitter|GSA\//.test(u) ? 'app' : /Safari\//.test(u) ? 'safari' : 'other';
+      const m = u.match(/(?:iPhone OS|CPU OS|Android) (\d+)/);
+      return os + '/' + br + (m ? '/' + m[1] : '');
+    }
+    function devTag() {
+      try { const s = ls(); if (!s) return ''; let t = s.getItem('casa.derby.dg'); if (!/^[a-z0-9]{8}$/.test(t || '')) { t = ''; for (let i = 0; i < 8; i++) t += 'abcdefghijklmnopqrstuvwxyz0123456789'[Math.floor(Math.random() * 36)]; s.setItem('casa.derby.dg', t); } return t; } catch (e) { return ''; }
+    }
+    function diag(k, x) {
+      try {
+        if (!enabled() || !doFetch || dg.n >= 12) return false;
+        const o = { k: String(k).slice(0, 16) }; Object.keys(x || {}).slice(0, 8).forEach((f) => { const v = x[f]; o[String(f).slice(0, 8)] = typeof v === 'number' || typeof v === 'boolean' ? v : String(v == null ? '' : v).slice(0, 40); });
+        const sig = JSON.stringify(o); if (dg.seen[sig]) return false; dg.seen[sig] = 1; dg.n++;
+        let pg = '', st = ''; try { pg = String(loc.pathname || '').split('/').pop().replace(/\.html$/, '').slice(0, 16); const q = new URLSearchParams(loc.search || ''); st = String(q.get('s') || q.get('store') || '').slice(0, 32); } catch (e) { /* noop */ }
+        o.pg = pg; o.s = st; o.ua = uaClass(); o.d = devTag(); o.n = dg.n; o.sec = Math.round((Date.now() - dg.t0) / 1000);
+        const p = doFetch(cfg().loginUrl, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ diag: o }), redirect: 'follow', credentials: 'omit', keepalive: true });
+        if (p && p.catch) p.catch(() => {});
+        return true;
+      } catch (e) { return false; }
+    }
+
     /* ---------- ログイン係 ---------- */
     async function callServer(body) {
       if (!doFetch) throw Object.assign(new Error('no fetch'), { code: 'network' });
@@ -163,12 +190,13 @@
       const auth = o.auth;
       running = new Promise((resolve) => {
         let tries = 0, away = false, awayL = null, leaveT = null;
-        const fail = (msg) => show({ err: msg, retry: true, onTap: () => go(true) });
+        const errKey = (msg) => Object.keys(TX).filter((k2) => /^err/.test(k2) && TX[k2] === msg)[0] || 'err';
+        const fail = (msg) => { diag('ln_err', { e: errKey(msg), tries }); return show({ err: msg, retry: true, onTap: () => go(true) }); };
         /* LINE へ移る（2026-11-27 総点検）: 移れなかった（何も起きない・LINE の画面からブラウザの「戻る」で前の画面がそのまま戻った）ときに「ログイン中…」のまま止まらないよう、
            8 秒たっても同じページにいる・pageshow（persisted）が来た → ボタンを押せる形に戻す */
-        const comeBack = () => { if (!away) return; away = false; clearTimeout(leaveT); const L = awayL; show({ tip: true, onTap: () => leave(L) }); };
+        const comeBack = () => { if (!away) return; away = false; clearTimeout(leaveT); const L = awayL; diag('ln_stay', { tries }); show({ tip: true, onTap: () => leave(L) }); }; // ln_stay: LINE へ移れなかった・戻るで戻った
         function leave(L) {
-          show({ busy: true }); away = true; awayL = L;
+          show({ busy: true }); away = true; awayL = L; diag('ln_leave', { tries });
           try { toLine(L); } catch (e) { away = false; return fail(TX.errLine); }
           clearTimeout(leaveT); leaveT = later(comeBack, LEAVE_MS); if (leaveT && leaveT.unref) leaveT.unref();
         }
@@ -185,11 +213,12 @@
           if (!L.isLoggedIn()) {
             if (tapped) return leave(L);
             dropKeep(); // LINE から戻ったがログインしていない（やめた）: 送り出した覚えを消す（このタブの覚えは上でもう戻した）
+            diag('ln_gate', { back: !!back, stop: !!stopped, inapp: !!inClient(L), tries }); // ログインの画面を出した（このあと ln_ok が無ければ、ここで止まった）
             return show({ err: stopped ? TX.errStop : '', tip: back, onTap: () => leave(L) });
           }
           show({ busy: true });
           const idToken = L.getIDToken && L.getIDToken();
-          if (!idToken) { try { L.logout(); } catch (e) { /* noop */ } return show({ onTap: () => leave(L) }); }
+          if (!idToken) { try { L.logout(); } catch (e) { /* noop */ } diag('ln_err', { e: 'no_idtoken', tries }); return show({ onTap: () => leave(L) }); }
           let anonToken = null;
           const cur = auth.currentUser;
           if (cur && cur.isAnonymous && !isLineUid(cur.uid)) { try { anonToken = await cur.getIdToken(); } catch (e) { anonToken = null; } }
@@ -197,6 +226,7 @@
           try { j = await callServer({ idToken, anonToken }); }
           catch (e) {
             if (e.code === 'line_token') { // 期限切れなど: LINE でもう一度
+              diag('ln_err', { e: 'line_token', inapp: !!inClient(L), tries });
               try { L.logout(); } catch (e2) { /* noop */ }
               if (inClient(L)) { // 2026-11-27 総点検: LINE のアプリの中では liff.login が使えない（押しても何も起きず止まっていた）→ 読み直す（自動は 1 回だけ・だめなら文と「もう一度」）
                 if (reloadOnce()) return;
@@ -206,18 +236,18 @@
             }
             return fail(e.code === 'network' ? TX.errNet : TX.errSrv);
           }
-          try { await fbSignIn(auth, j.token); } catch (e) { return fail(TX.errNet); }
+          try { await fbSignIn(auth, j.token); } catch (e) { diag('ln_err', { e: 'fb_signin', c: String((e && e.code) || '').slice(0, 40), tries }); return fail(TX.errNet); }
           const uid = auth.currentUser ? auth.currentUser.uid : j.uid;
           remember(uid, { code: j.code, name: j.name }); restoreSession(true);
           away = false; clearTimeout(leaveT);
-          hide(); running = null;
+          hide(); running = null; diag('ln_ok', { tries });
           resolve({ uid, code: j.code || null, name: j.name || '', moved: Number(j.moved) || 0, tries });
         }
         go(false);
       });
       return running;
     }
-    return { enabled, isLineUid, signIn, member, remember, hide, TX, _here: here, _cleanUrl: cleanUrl, create };
+    return { enabled, isLineUid, signIn, member, remember, hide, diag, TX, _here: here, _cleanUrl: cleanUrl, create };
   }
   return { create, isLineUid, TX };
 });
