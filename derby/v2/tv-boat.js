@@ -667,14 +667,15 @@
   const annCtx = () => { try { return window.Sfx && Sfx.ctx ? Sfx.ctx() : null; } catch (e) { return null; } };
   function annMuted() { const A = window.DerbyAnnounce; try { if (A && A.env && A.env.muted) return !!A.env.muted(); } catch (e) { return true; } return /[?&](mute=1|voice=0)\b/.test(QS) || !!(window.Sfx && Sfx.isMuted && Sfx.isMuted()); }
   function annLoad(ctx) {
-    ANN.st = 'loading'; const dir = ROOT + 'art/voice-boat/';
+    ANN.st = 'loading'; ANN.loadAt = performance.now(); const dir = ROOT + 'art/voice-boat/', my = (ANN.gen = (ANN.gen || 0) + 1);
     /* 2026-11-28: 案内の声を作り直した（速さを競馬に合わせた）。古い一覧と新しい音が組にならないよう、このファイルと同じ版の印を付けて読む（公開のたびに取り直す） */
     fetch(dir + 'ann.json' + VQ).then((r) => r.json()).then((j) => { ANN.idx = j; return fetch(dir + (j.sprite || 'ann.m4a') + VQ).then((r) => r.arrayBuffer()); })
       .then((ab) => new Promise((res, rej) => ctx.decodeAudioData(ab, res, rej))).then((b) => { ANN.buf = b; ANN.st = 'ready'; })
-      .catch((e) => { ANN.st = 'failed'; ANN.failAt = performance.now(); console.warn('boat ann', e && e.message); });
+      .catch((e) => { if (my !== ANN.gen || ANN.st === 'ready') return; ANN.st = 'failed'; ANN.failAt = performance.now(); console.warn('boat ann', e && e.message); });
   }
   // 声の部品が読めていて、音が出せる（読めていなければ読み始める。読めなかったら 1 分あけてもう一度）
-  function annReady() { const ctx = annCtx(); if (!ctx) return false; if (ANN.st === 'failed' && performance.now() - ANN.failAt > 60000) ANN.st = ''; if (!ANN.st) annLoad(ctx); return ANN.st === 'ready' && ctx.state === 'running'; }
+  // 2026-11-30: 読み込みが返事なしのまま 90 秒固まったら、失敗として読み直す（前は固まると、読み込み直すまで案内の声が出なかった）
+  function annReady() { const ctx = annCtx(); if (!ctx) return false; if (ANN.st === 'loading' && performance.now() - (ANN.loadAt || 0) > 90000) ANN.st = ''; if (ANN.st === 'failed' && performance.now() - ANN.failAt > 60000) ANN.st = ''; if (!ANN.st) annLoad(ctx); return ANN.st === 'ready' && ctx.state === 'running'; }
   // ボートのブザー・ファンファーレ・実況が鳴る間（締切〜映像の終わり）
   function boatSounding(t) { const r = B.live && B.live.race; if (!r || !Boat()) return false; const st = Boat().stageOf(r, t); return st === 'closed' || st === 'film'; }
   function annBusy(t) {
