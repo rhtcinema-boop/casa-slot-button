@@ -24,29 +24,51 @@ window.Commentary = (function () {
 
   /* ---------- 素材（声の部品） ---------- */
   const Lib = { index: null, raw: null, buf: {}, vars: {}, ready: false, failed: false, loading: null, decoding: null };
+  /* 2026-11-30 オーナー「実況の音が出ない・締め切り前の声が出ない。絶対に起きないように」: 声が出なくなる道をふさぐ。
+     ・読み込み・音声への戻しが「返事なし」のまま固まると、失敗にもならず、やり直しも始まらず、読み込み直すまで実況も案内の声も出なかった → 時間切れ（読み込み 45 秒・戻し 90 秒）で失敗にして、やり直しへ
+     ・声 5 本（約 17 分）をテレビの音の細かさ（48kHz）で 5 本同時に戻していた（約 200MB）→ 声の元の細かさ（24kHz）で 1 本ずつ（約 100MB。聞こえ方は同じ・鳴らすときに自動で合う）。できない端末は今までどおり
+     ・やり直しは 3 回で打ち切りだった → 打ち切らない（1 分・5 分・15 分あけ、そのあとは 15 分おき。レースの実況の途中は触らない・読めた素材と戻せた部品はやり直さない） */
+  const withTimeout = (p, ms, what) => new Promise((res, rej) => { const to = setTimeout(() => rej(new Error('timeout ' + what)), ms); p.then((v) => { clearTimeout(to); res(v); }, (e) => { clearTimeout(to); rej(e); }); });
+  const FETCH_MS = 45000, DECODE_MS = 90000;
+  function get(url, kind) {
+    let ac = null; try { ac = typeof AbortController !== 'undefined' ? new AbortController() : null; } catch (e) { ac = null; }
+    const p = fetch(url, ac ? { signal: ac.signal } : undefined).then((r) => { if (r && r.ok === false) throw new Error('http ' + r.status); return kind === 'json' ? r.json() : r.arrayBuffer(); });
+    return withTimeout(p, FETCH_MS, url).catch((e) => { try { if (ac) ac.abort(); } catch (e2) { /* noop */ } throw e; });
+  }
   function fetchLib(base) {
     if (Lib.loading) return Lib.loading;
     base = base || BASE;
-    Lib.loading = fetch(base + 'index.json').then((r) => r.json()).then((ix) => {
+    Lib.loading = get(base + 'index.json', 'json').then((ix) => {
       Lib.index = ix;
       // 声の表記（VOICEVOX は「VOICEVOX:キャラクター名」の表示が必要）を起動画面の隅へ
       const cr = typeof document !== 'undefined' && document.getElementById('voiceCredit'); if (cr && ix.credit) cr.textContent = '実況の声 ' + ix.credit;
       Lib.vars = {}; // やり直しのたびに同じ部品が二重に並ばないように（2026-11-27）
       Object.keys(ix.clips).forEach((id) => { const b = id.replace(/#\d+$/, ''); (Lib.vars[b] = Lib.vars[b] || []).push(id); });
-      return Promise.all(Object.keys(ix.files).map((t) => fetch(base + ix.files[t]).then((r) => r.arrayBuffer()).then((ab) => [t, ab])));
-    }).then((list) => { Lib.raw = list; return Lib; }).catch((e) => { Lib.failed = true; Lib.failAt = Date.now(); console.warn('実況の声を読めませんでした', e); throw e; });
+      return Promise.all(Object.keys(ix.files).map((t) => get(base + ix.files[t]).then((ab) => [t, ab])));
+    }).then((list) => { Lib.raw = list; return Lib; }).catch((e) => { Lib.failed = true; Lib.failAt = Date.now(); Lib.err = 'fetch ' + String((e && e.message) || e).slice(0, 30); console.warn('実況の声を読めませんでした', e); throw e; });
     return Lib.loading;
   }
-  function decodeOne(ctx, ab) { return new Promise((res, rej) => { const p = ctx.decodeAudioData(ab.slice(0), res, rej); if (p && p.then) p.then(res, rej); }); }
+  function decodeVia(c, ab) { return new Promise((res, rej) => { const p = c.decodeAudioData(ab.slice(0), res, rej); if (p && p.then) p.then(res, rej); }); }
+  function decodeOne(ctx, ab) {
+    const sr = Lib.index && Number(Lib.index.sr);
+    let oc = null;
+    try { const OC = typeof window !== 'undefined' && (window.OfflineAudioContext || window.webkitOfflineAudioContext); if (OC && sr >= 8000 && sr < ctx.sampleRate && !(typeof OfflineAudioContext !== 'undefined' && ctx instanceof OfflineAudioContext)) oc = new OC(1, 1, sr); } catch (e) { oc = null; }
+    const p = oc ? decodeVia(oc, ab).catch(() => decodeVia(ctx, ab)) : decodeVia(ctx, ab);
+    return withTimeout(p, DECODE_MS, 'decode');
+  }
   // 読み込み＋音声に戻す。AAC の頭のずれ（エンコーダの遅れ）は、最初の声の立ち上がりで合わせる
   function loadLib(ctx, base) {
     if (Lib.ready) return Promise.resolve(Lib);
     if (Lib.decoding) return Lib.decoding;
-    Lib.decoding = fetchLib(base).then(() => Promise.all(Lib.raw.map(([t, ab]) => Lib.buf[t] ? null /* もう戻してある部品はやり直さない（2026-11-27） */ : decodeOne(ctx, ab).then((b) => {
+    Lib.decoding = fetchLib(base).then(() => Lib.raw.reduce((q, [t, ab]) => q.then(() => (Lib.buf[t] || !ab) ? null /* もう戻してある部品はやり直さない（2026-11-27） */ : decodeOne(ctx, ab).then((b) => {
       const x = b.getChannelData(0); let a = 0; while (a < x.length && Math.abs(x[a]) < 0.02) a++;
       const want = (Lib.index.onset && Lib.index.onset[t]) || 0, sh = clamp(a / b.sampleRate - want, -0.15, 0.15);
       Lib.buf[t] = { b, shift: sh };
-    })))).then(() => { Lib.ready = true; return Lib; }).catch((e) => { Lib.failed = true; Lib.failAt = Date.now(); console.warn('実況の声を戻せませんでした', e); throw e; });
+    })), Promise.resolve())).then(() => {
+      if (Lib.raw.some(([t]) => !Lib.buf[t])) throw new Error('missing part');
+      Lib.raw = Lib.raw.map(([t]) => [t, null]); // 戻し終えた元の音（約 5MB）は手放す
+      Lib.ready = true; Lib.failed = false; Lib.err = ''; return Lib;
+    }).catch((e) => { Lib.failed = true; Lib.failAt = Date.now(); Lib.err = Lib.err && /^fetch/.test(Lib.err) ? Lib.err : 'decode ' + String((e && e.message) || e).slice(0, 30); console.warn('実況の声を戻せませんでした', e); throw e; });
     return Lib.decoding;
   }
   // 部品 1 つ: { id, buf, off, dur, text }。clips[id] の 4 つ目があれば、その名前の音声ファイル（あとから足した部品。例 'g' → g.m4a）
@@ -755,14 +777,14 @@ window.Commentary = (function () {
        読み込めた素材・戻せた部品はやり直さない。3 回だめなら、ページを読み込み直すまで実況なし（映像・効果音はそのまま） */
     if (!S.retryT && typeof setInterval !== 'undefined') S.retryT = setInterval(retryLib, 60000);
   }
-  const RETRY_GAPS = [50000, 5 * 60000, 15 * 60000]; // 前の失敗からあける時間。3 回まで
+  const RETRY_GAPS = [50000, 5 * 60000, 15 * 60000]; // 前の失敗からあける時間。4 回目からは 15 分おき（2026-11-30: 打ち切らない）
   function retryLib() {
     if (!S.ctx || !Lib.failed || Lib.ready) return;
     if (S.dir && !S.finished) return; // 実況の途中は触らない
     const n = Lib.retries || 0;
-    if (n >= RETRY_GAPS.length || Date.now() - (Lib.failAt || 0) < RETRY_GAPS[n]) return;
-    Lib.failed = false; Lib.decoding = null; Lib.retries = n + 1;
-    if (!Lib.raw) Lib.loading = null; // 読み込みまで済んでいれば、もう一度落とさない（戻すところだけやり直す）
+    if (Date.now() - (Lib.failAt || 0) < RETRY_GAPS[Math.min(n, RETRY_GAPS.length - 1)]) return;
+    Lib.failed = false; Lib.decoding = null; Lib.retries = n + 1; Lib.err = '';
+    if (!Lib.raw || Lib.raw.some(([t, ab]) => !ab && !Lib.buf[t])) { Lib.raw = null; Lib.loading = null; } // 読み込みまで済んでいれば、もう一度落とさない（戻すところだけやり直す）
     loadLib(S.ctx).catch(() => {});
   }
   // 発走前に呼ぶ。実況エンジンが話すなら true（そのときは従来の読み上げを止める）
@@ -772,7 +794,7 @@ window.Commentary = (function () {
     if (!S.ctx) unlock();
     const ts = (view && view.timeScale) || 1;
     // 音が止まったまま（ユーザーの操作なしで作られた AudioContext など）だと時刻が進まず話せないので、そのときも使わない
-    if (S.ctx && S.ctx.state === 'suspended') try { S.ctx.resume(); } catch (e) {}
+    if (S.ctx && S.ctx.state !== 'running' && S.ctx.state !== 'closed') try { const q = S.ctx.resume(); if (q && q.catch) q.catch(() => {}); } catch (e) {}
     if (!S.ctx || S.ctx.state !== 'running' || !Lib.ready || !enabled() || ts > 2) return false;
     S.view = view; S.race = race; S.prevRun = view.run; S.rate = ts; S.finished = false; S.endAt = 0;
     const fav = odds && odds.tansho ? odds.tansho.map((o, i) => [o, i]).sort((a, b) => a[0] - b[0]).map((x) => x[1]) : [];
