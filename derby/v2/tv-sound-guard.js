@@ -11,6 +11,9 @@
      ・止まっている → その場で動かす（resume）。動いていると言うのに時計が進まない → 止めてから動かし直す（suspend → resume）
      ・部品が無い → 作り直す（Sfx.unlock・Commentary.unlock）
      ・30 秒たっても直らない → レースの合間に、このテレビのページを読み込み直す（casa のテレビアプリの中だけ。次の締切まで 4 分以上・映像の間でない・15 分に 1 回・6 時間に 4 回まで）
+       2026-11-30 公開の直後に本番で分かったこと: 札幌のテレビ（閉店後の時間）は「動いていると言うのに時計が進まない」ままで、読み込み直しても同じだった（テレビの画面が消えていて音の出口が無い時間とみている）。
+       → 夜中に読み込み直しを繰り返さない: 6 時間に 4 回の枠を使い切ったら、次は「レースの締切の 12〜4 分前」（音が要る直前）にだけ、もう 1 回ずつ試す（15 分に 1 回は同じ）。
+         止めて動かし直すのは 10 秒おきに続ける（軽い）。記録に 画面の様子（vis）・1 秒あたりのコマ（fps）・音の時計（ct）も入れる
    記録（「入れない」の記録と同じ送り先 ＝ ログイン係 → derbyDiag。名前などは入れない。管理画面のマスターだけが読める）:
      tv_snd_bad    … 音の部品が 6 秒より長く止まっていた（c: derby / boat、why: state / stall / none、st: 状態）
      tv_snd_fix    … 直った（by: resume / kick / self、sec: 止まっていた秒）
@@ -21,7 +24,7 @@
 (function (root) {
   'use strict';
   const TICK = 2000, BAD_REPORT = 6000, KICK_AFTER = 10000, KICK_EVERY = 10000, RELOAD_AFTER = 30000;
-  const RELOAD_GAP = 15 * 60000, RELOAD_WIN = 6 * 3600000, RELOAD_MAX = 4, CLOSE_GUARD = 4 * 60000;
+  const RELOAD_GAP = 15 * 60000, RELOAD_WIN = 6 * 3600000, RELOAD_MAX = 4, CLOSE_GUARD = 4 * 60000, NEED_SOON = 12 * 60000;
   const LIB_LATE = 3 * 60000, OK_EVERY = 6 * 3600000, SEND_WIN = 10 * 60000, SEND_MAX = 8, KEY = 'casa.derby.sndfix';
 
   function create(d) {
@@ -45,6 +48,11 @@
     ];
     srcs.forEach((s) => { G.list.push({ src: s, ctx: null, lastT: 0, lastW: 0, stall: 0, badSince: 0, why: '', reported: false, kickAt: 0, tried: '' }); });
 
+    // 画面が描かれているか（1 秒あたりのコマ）: テレビの画面が消えている時間かどうかの手がかり
+    const RF = { n: 0, at: now(), fps: -1 };
+    try { const raf = d.raf || (W.requestAnimationFrame ? W.requestAnimationFrame.bind(W) : null); if (raf) { const f = () => { RF.n++; raf(f); }; raf(f); } } catch (e) { /* noop */ }
+    const fpsNow = (t) => { const dt = t - RF.at; if (dt >= 1500) { RF.fps = Math.round(RF.n * 1000 / dt); RF.n = 0; RF.at = t; } return RF.fps; };
+    const scene = (g) => { let vis = ''; try { vis = String((W.document && W.document.visibilityState) || ''); } catch (e) { vis = ''; } return { vis, fps: RF.fps, ct: g && g.ctx ? Math.round(g.ctx.currentTime) : -1 }; };
     // ---------- 記録を送る ----------
     function devTag() { try { const s = ls(); if (!s) return ''; let t = s.getItem('casa.derby.dg'); if (!/^[a-z0-9]{8}$/.test(t || '')) { t = ''; for (let i = 0; i < 8; i++) t += 'abcdefghijklmnopqrstuvwxyz0123456789'[Math.floor(Math.random() * 36)]; s.setItem('casa.derby.dg', t); } return t; } catch (e) { return ''; } }
     function send(k, x, once) {
@@ -90,43 +98,45 @@
       if (!g.badSince) { g.badSince = t; g.why = why; g.st = st; g.reported = false; G.stat.bad++; note({ t, bad: g.src.name, why, st }); }
       g.why = why; g.st = st;
       const dur = t - g.badSince;
-      if (dur >= BAD_REPORT && !g.reported) { g.reported = true; send('tv_snd_bad', { c: g.src.name, why, st, sec: Math.round(dur / 1000) }); }
+      if (dur >= BAD_REPORT && !g.reported) { g.reported = true; send('tv_snd_bad', Object.assign({ c: g.src.name, why, st, sec: Math.round(dur / 1000) }, scene(g))); }
       if (why === 'state' && st !== 'closed' && dur >= KICK_AFTER && g.ctx && t - g.kickAt >= KICK_EVERY) { g.kickAt = t; g.tried = 'kick'; kick(g.ctx); } // resume だけで戻らない: 止めてから動かし直す
     }
     function clear(g, t, by) {
       if (!g.badSince) { g.tried = ''; return; }
       const sec = Math.round((t - g.badSince) / 1000); note({ t, fix: g.src.name, by, sec });
-      if (g.reported) send('tv_snd_fix', { c: g.src.name, by, sec, why: g.why });
+      if (g.reported) send('tv_snd_fix', Object.assign({ c: g.src.name, by, sec, why: g.why }, scene(g)));
       g.badSince = 0; g.why = ''; g.reported = false; g.tried = '';
     }
 
     // ---------- 読み込み直し（最後の手） ----------
-    function closeSoon(t) { // 次の締切まで CLOSE_GUARD より近い・締切〜結果の間のレースがある
-      const dd = D();
+    /* いちばん近い締切までの ms（締切〜結果の間・映像の間は 0。レースの予定が無ければ Infinity。分からなければ 0 ＝ 読み込み直さない） */
+    function toClose(t) {
+      const dd = D(); let best = Infinity;
+      const eat = (L) => { for (const r of L) { if (!r) continue; const c = Number(isFinite(Number(r.closeAt)) ? r.closeAt : r.at); if (!isFinite(c)) continue; if (c >= t) best = Math.min(best, c - t); else if (t - c < 6 * 60000) best = 0; } };
       try {
-        if (dd && (dd.phase === 'live' || (dd.tv && dd.tv.playing))) return true;
-        const S = dd && dd.state, L = S ? [S.open, S.next].concat(Array.isArray(S.upcoming) ? S.upcoming : []) : [];
-        for (const r of L) { if (!r) continue; const c = Number(isFinite(Number(r.closeAt)) ? r.closeAt : r.at); if (isFinite(c) && c - t < CLOSE_GUARD && t - c < 6 * 60000) return true; }
-      } catch (e) { return true; }
+        if (dd && (dd.phase === 'live' || (dd.tv && dd.tv.playing))) return 0;
+        const S = dd && dd.state; eat(S ? [S.open, S.next].concat(Array.isArray(S.upcoming) ? S.upcoming : []) : []);
+      } catch (e) { return 0; }
       try {
-        const b = BT(); if (!b) return false;
-        if (b.stage === 'closed' || b.stage === 'film' || b.show === 'race') return true;
-        const live = typeof b.preview === 'function' ? b.preview() : null, L = live ? [live.race, live.next].concat(Array.isArray(live.nexts) ? live.nexts : []) : [];
-        for (const r of L) { if (!r) continue; const c = Number(isFinite(Number(r.closeAt)) ? r.closeAt : r.at); if (isFinite(c) && c - t < CLOSE_GUARD && t - c < 6 * 60000) return true; }
-      } catch (e) { return true; }
-      return false;
+        const b = BT();
+        if (b) { if (b.stage === 'closed' || b.stage === 'film' || b.show === 'race') return 0; const live = typeof b.preview === 'function' ? b.preview() : null; eat(live ? [live.race, live.next].concat(Array.isArray(live.nexts) ? live.nexts : []) : []); }
+      } catch (e) { return 0; }
+      return best;
     }
+    const closeSoon = (t) => toClose(t) < CLOSE_GUARD; // 次の締切まで CLOSE_GUARD より近い・締切〜結果の間のレースがある
     function reloadLog() { try { const s = ls(), a = JSON.parse((s && s.getItem(KEY)) || '[]'); return Array.isArray(a) ? a.filter((x) => typeof x === 'number') : []; } catch (e) { return []; } }
     function maybeReload(t) {
       if (G.reloading || !isApp) return false;
       const g = G.list.find((x) => x.badSince && t - x.badSince >= RELOAD_AFTER); if (!g) return false;
       const dd = D(), tv = dd && dd.now ? dd.now() : t; // レースの時刻はテレビの時計（サーバーに合わせてある）
-      if (closeSoon(tv)) return false;
+      const tc = toClose(tv); if (tc < CLOSE_GUARD) return false;
       const a = reloadLog().filter((x) => x > t - RELOAD_WIN && x <= t);
-      if (a.length >= RELOAD_MAX || (a.length && t - a[a.length - 1] < RELOAD_GAP)) return false;
+      if (a.length && t - a[a.length - 1] < RELOAD_GAP) return false;
+      if (a.length >= RELOAD_MAX && !(tc <= NEED_SOON)) return false; // 枠を使い切ったあとは、レースの締切の 12〜4 分前にだけ試す
+      while (a.length > 12) a.shift();
       a.push(t); try { const s = ls(); if (s) s.setItem(KEY, JSON.stringify(a)); } catch (e) { return false; } // 覚えられない端末では読み込み直さない（回数を数えられず、繰り返すおそれ）
       G.reloading = true; G.stat.reloads++; note({ t, reload: g.src.name, why: g.why });
-      send('tv_snd_reload', { c: g.src.name, why: g.why, st: g.st, sec: Math.round((t - g.badSince) / 1000), n: a.length });
+      send('tv_snd_reload', Object.assign({ c: g.src.name, why: g.why, st: g.st, sec: Math.round((t - g.badSince) / 1000), n: a.length }, scene(g)));
       (d.setTimeout || setTimeout)(() => reload(), 1500); // 記録を送る間を置く
       return true;
     }
@@ -172,7 +182,7 @@
 
     function tick() {
       if (!G.on || G.reloading) return;
-      const t = now();
+      const t = now(); fpsNow(t);
       if (muted()) { G.list.forEach((g) => { g.badSince = 0; g.stall = 0; g.lastW = t; g.lastT = g.ctx ? g.ctx.currentTime : 0; }); return; } // 消音（試験）: 何もしない
       G.list.forEach((g) => { try { look(g, t); } catch (e) { note({ t, err: String(e && e.message) }); } });
       try { libs(t); } catch (e) { /* noop */ }
@@ -181,10 +191,10 @@
     }
     // テレビが戻ってきた（表に出た・電波が戻った）ときは、次の 2 秒を待たずにその場で動かす
     function nudge() { if (!G.on || muted()) return; G.list.forEach((g) => { const c = g.src.get(); if (c && c.state !== 'running' && c.state !== 'closed') { G.stat.resumes++; call(c, 'resume'); } }); }
-    return { tick, nudge, send, closeSoon, state: () => ({ app: isApp, stat: Object.assign({}, G.stat), list: G.list.map((g) => ({ c: g.src.name, st: g.ctx ? String(g.ctx.state) : 'none', badSec: g.badSince ? Math.round((now() - g.badSince) / 1000) : 0, why: g.why })), reloading: G.reloading }), log: G.log, _: G, stop() { G.on = false; } };
+    return { tick, nudge, send, closeSoon, toClose, state: () => ({ app: isApp, stat: Object.assign({}, G.stat), list: G.list.map((g) => ({ c: g.src.name, st: g.ctx ? String(g.ctx.state) : 'none', badSec: g.badSince ? Math.round((now() - g.badSince) / 1000) : 0, why: g.why })), reloading: G.reloading }), log: G.log, _: G, stop() { G.on = false; } };
   }
 
-  const API = { create, TICK, BAD_REPORT, KICK_AFTER, RELOAD_AFTER, RELOAD_GAP, RELOAD_MAX, RELOAD_WIN, CLOSE_GUARD, KEY };
+  const API = { create, TICK, BAD_REPORT, KICK_AFTER, RELOAD_AFTER, RELOAD_GAP, RELOAD_MAX, RELOAD_WIN, CLOSE_GUARD, NEED_SOON, KEY };
   if (typeof module !== 'undefined' && module.exports) { module.exports = API; return; }
   root.DerbySoundGuard = API;
   const Q = String((root.location && root.location.search) || '');
