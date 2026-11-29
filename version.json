@@ -1,9 +1,9 @@
 {
- "v": "b259",
+ "v": "b260",
  "files": [
   {
    "path": "index.html",
-   "sha256": "ae41b9ac780bdc0a6081ac9cbf050dac1d3deea520def97bf4037c3daf00687d"
+   "sha256": "e9d782787e9d95e839585c91e84f6082c35121b2025b0e7eed745cfdfa431e89"
   },
   {
    "path": "manifest.webmanifest",
