@@ -1,9 +1,9 @@
 {
- "v": "b261",
+ "v": "b262",
  "files": [
   {
    "path": "index.html",
-   "sha256": "630584421bcade2bdf9af940e52362bb3ccdee87074a73c6bc7c3ed2c62353af"
+   "sha256": "534257f6f6ca84760f98a5648c890e2d42873d0c52f0da889a5acf64db92c00f"
   },
   {
    "path": "manifest.webmanifest",
@@ -323,7 +323,7 @@
   },
   {
    "path": "derby/index.html",
-   "sha256": "cd5557325cfd704b8d03121daaefa46568513142509352bcf3fe760a6f585af3"
+   "sha256": "e14719e48ee2fa9f301772c799c588c528c90b325034c0840fd79ddc438446f3"
   },
   {
    "path": "derby/js/audio.js",
@@ -487,7 +487,7 @@
   },
   {
    "path": "derby/v2/tv-sound-guard.js",
-   "sha256": "0ab5bad5df1ed176512ec997595b8de530f42e18d2945a57c16304a5553cf497"
+   "sha256": "075ac72c72da5e324f31a437e6c0fd14fd59e33903234ef1ca3a19ff040d1260"
   }
  ]
 }
