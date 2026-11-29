@@ -1,9 +1,9 @@
 {
- "v": "b260",
+ "v": "b261",
  "files": [
   {
    "path": "index.html",
-   "sha256": "e9d782787e9d95e839585c91e84f6082c35121b2025b0e7eed745cfdfa431e89"
+   "sha256": "630584421bcade2bdf9af940e52362bb3ccdee87074a73c6bc7c3ed2c62353af"
   },
   {
    "path": "manifest.webmanifest",
@@ -307,7 +307,7 @@
   },
   {
    "path": "derby/boat/sound.js",
-   "sha256": "19ebc135ef113b3e430bca93b4b9612c597eed3056819874205ab695199d2f83"
+   "sha256": "716d7f3c9e057eece9c35b2d6a1be8b5440b549b9e87351fde86ffd5f51ea260"
   },
   {
    "path": "derby/boat/venue3d.js",
@@ -323,7 +323,7 @@
   },
   {
    "path": "derby/index.html",
-   "sha256": "541ed7feff2179d83d0b0b2c56ef3907df1e2ea62610c2ac7523bdb5177fbc9e"
+   "sha256": "cd5557325cfd704b8d03121daaefa46568513142509352bcf3fe760a6f585af3"
   },
   {
    "path": "derby/js/audio.js",
@@ -339,7 +339,7 @@
   },
   {
    "path": "derby/js/commentary.js",
-   "sha256": "d593334da9b30b80b97b1d8286f06baacf30a2ebfb3b1af2c615d847f42f5775"
+   "sha256": "47b0a3233bf7021b1583945cce39329cfd0306bffa97a87f632a888581901706"
   },
   {
    "path": "derby/js/engine.js",
@@ -459,7 +459,7 @@
   },
   {
    "path": "derby/v2/tv-boat.js",
-   "sha256": "799c567eaa0a708c19e31be3e2bd0353a50573b629f9e0111166392a5f3e7193"
+   "sha256": "d8fd80d68dd1e18b7131b7b4b99ef7ae49db93976745888d59237401571c9b26"
   },
   {
    "path": "derby/v2/tv.css",
@@ -484,6 +484,10 @@
   {
    "path": "derby/v2/watch.js",
    "sha256": "99fc003519ead62d7b6215cd47f1a1ce600744509cd56aaeb9c27b7f964862e7"
+  },
+  {
+   "path": "derby/v2/tv-sound-guard.js",
+   "sha256": "0ab5bad5df1ed176512ec997595b8de530f42e18d2945a57c16304a5553cf497"
   }
  ]
 }
