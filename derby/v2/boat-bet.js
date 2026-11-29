@@ -40,6 +40,10 @@
   function readHash() { const h = Boat.parseHash(location.hash); if (!h) return null; memKey[h.raceId] = h.code; ss.set(KKEY + h.raceId, h.code); try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* noop */ } return h; }
   const bootHash = readHash();
   const keyFor = (id) => memKey[id] || ss.get(KKEY + id) || '';
+  /* 止まった所の記録（2026-11-29。v2/line-login.js の diag。名前・合言葉は入れない・画面の動きは変えない・LINE ログインを使わない所では何もしない） */
+  const dgSend = (k, x) => { try { const L = window.DerbyLine; if (L && L.diag) L.diag(k, x); } catch (e) { /* 記録だけ */ } };
+  const dgCtx = () => { const r = S.race; let st = 'none'; try { st = r ? Boat.stageOf(r, now()) : 'none'; } catch (e) { st = '?'; } return { r: r ? r.id : '', st, key: r ? !!keyFor(r.id) : false, hash: bootHash ? (r && bootHash.raceId === r.id ? 'same' : 'other') : 'none' }; };
+  let dgOpen = false, dgBootAt = Date.now(), dgStuck = '';
   const dropKey = (id) => { delete memKey[id]; ss.set(KKEY + id, ''); };
   // その日に競馬へ参加した票の id（このスマホが覚えている競馬の票。新しい順）
   function derbyVotes() {
@@ -561,7 +565,10 @@
   let lastKey = '', edgeT = null;
   function draw() {
     tickState();
-    const sc = decideScreen(); if (sc !== S.screen) { if (S.screen === 'voted' && sc !== 'voted') S.thanks = false; S.screen = sc; holdTaps(); if (sc === 'wait' || sc === 'closed' || sc === 'result') loadDerby(); /* 次の競馬の時刻（この 3 つの画面に切り替わったときだけ。覚えていれば読まない） */ }
+    const sc = decideScreen(); if (sc !== S.screen) { if (S.screen === 'voted' && sc !== 'voted') S.thanks = false; S.screen = sc; holdTaps();
+      if (sc !== 'boot' && sc !== 'load') dgBootAt = 0; else if (!dgBootAt) dgBootAt = Date.now();
+      if (sc !== 'boot' && sc !== 'load' && !dgOpen) { dgOpen = true; dgSend('b_open', Object.assign({ scr: sc }, dgCtx())); } // 開いて最初に出た画面
+      else if (sc === 'noqr' || sc === 'noderby' || sc === 'pick' || sc === 'nick' || sc === 'voted') dgSend('b_scr', Object.assign({ scr: sc, miss: !!(S.race && S.scanMiss === S.race.id) }, dgCtx())); if (sc === 'wait' || sc === 'closed' || sc === 'result') loadDerby(); /* 次の競馬の時刻（この 3 つの画面に切り替わったときだけ。覚えていれば読まない） */ }
     const html = (VIEW[sc] || vWait)(), key = cdKey(html), m = $('main');
     chip(); armEdge();
     if (key === lastKey) { // 中身は同じ: 残りの時間だけ
@@ -880,6 +887,7 @@
   // はっきり断られたとき
   function errOf(e, ctx) {
     const c = e && e.code, r = S.race, first = !ctx.base;
+    dgSend('b_vfail', Object.assign({ c: String(c || (e && e.message) || 'err').slice(0, 40), first }, dgCtx())); // 投票が断られた・送れなかった
     if (c === 'no_derby') { S.noderby = r.id; S.dvSig = derbyVotes().join(','); return; } // えらんだ券は残す（競馬に参加したら自動で戻る。F10）
     if (c === 'closed' || r.status !== 'upcoming' || now() >= r.closeAt) { S.cart = []; saveCart(); S.f = S.s = null; S.mode = 'buy'; S.err = ''; toast('締め切りました'); return; }
     if (c === 'bad_code' || (c === 'denied' && first)) { // 合言葉ちがい: QR を読み直してもらう。えらんだ券は消さない（B9）
@@ -983,14 +991,15 @@
   }
   (async () => {
     if (C.backend !== 'firestore' && C.syncClock) { try { await C.syncClock(3); } catch (e) { /* noop */ } setInterval(() => { if (!document.hidden) C.syncClock(3).then(() => draw(), () => {}); }, 60000); } // 模擬クラウドの時刻合わせ（Firestore 版はつなぐときに合わせる）
-    if (!STORE) { $('main').innerHTML = scr('mid', '<h1>テレビの QR を読んでください</h1>'); $('app').classList.remove('booting'); return; }
+    if (!STORE) { $('main').innerHTML = scr('mid', '<h1>テレビの QR を読んでください</h1>'); $('app').classList.remove('booting'); dgSend('b_nostore', {}); return; }
     loadStores();
     startWatch(); // いまの状態は見張りで届く（別に読まない）。3 秒たっても届かないときだけ読みに行く（届くまで間をあけてくり返す）
     (function poll(n) { setTimeout(() => { if (S.gotLive) return; C.boatState().then((x) => { if (!S.gotLive) onLive(x.live); }, () => {}).then(() => { if (!S.gotLive) poll(n + 1); }); }, n ? Math.min(15000, 3000 * n) : 3000); })(0);
     setTimeout(() => { if (!S.gotLive) { S.slow = true; draw(); } }, 6000);
     setInterval(() => {
       { const w = watchOk(); if (w !== lastWok) { lastWok = w; if (!w && $('watchOv')) closeWatch(false); else lastKey = ''; } } // 観戦の休止・再開（2026-11-25）
-      if (document.hidden) return; try { draw(); } catch (e) { console.error(e); }
+      if (document.hidden) return; try { draw(); } catch (e) { console.error(e); dgSend('b_jserr', { m: String((e && e.message) || e).slice(0, 40), scr: S.screen }); }
+      if (dgBootAt && Date.now() - dgBootAt > 12000 && dgStuck !== S.screen) { dgStuck = S.screen; dgSend('b_stuck', Object.assign({ scr: S.screen || 'boot', live: !!S.gotLive, on: navigator.onLine !== false }, dgCtx())); } // 「読み込み中」のまま 12 秒
     }, 1000);
     addEventListener('resize', () => { lastKey = ''; draw(); });
     addEventListener('online', () => { $('net').classList.add('hidden'); resync(); });
