@@ -215,6 +215,6 @@ window.addEventListener('error', function (e) {
 </script>
 <script>if (/[?&]store=[^&]/.test(location.search) && !/[?&]watch=1\b/.test(location.search)) document.write('<script src="v2/announce.js?v=a2"><\/script>');</script><!-- 店のテレビの投票の案内の声（2026-10-30。v2/announce.js。v2/tv.js のあとに読む） -->
 <script>if (/[?&]store=[^&]/.test(location.search) && !/[?&]watch=1\b/.test(location.search)) { var bs = document.querySelector('script[src*="v2/tv.js?v="]'), bv = (bs && (bs.getAttribute('src').split('?v=')[1] || '').split('&')[0]) || 'b2'; document.write('<link rel="stylesheet" href="v2/tv-boat.css?v=' + bv + '"><script src="v2/tv-boat.js?v=' + bv + '"><\/script>'); }</script><!-- casa BOAT（2026-11-19。v2/tv-boat.js）: 競馬のテレビの中でボートの投票〜映像〜結果を重ねて出す。bv: ボートの部品の版の印 ＝ すぐ上で読んだ v2/tv.js と同じ印（公開のたびに変わる t62 など＋管理画面の「テレビを読み込み直す」の印 _r。2026-11-20: 前は ?v=b1 固定で、公開しても読み込み直しても古いファイルが残った）。tv-boat.js があとから読む映像の部品にも同じ印が付く（v2/client.js と同じやり方） -->
-<script>if (/[?&]store=[^&]/.test(location.search) && !/[?&]watch=1\b/.test(location.search)) document.write('<script src="v2/tv-sound-guard.js?v=g1"><\/script>');</script><!-- 店のテレビの音の見張り（2026-11-30。v2/tv-sound-guard.js）: 音の部品が止まったら動かす・直らなければレースの合間に読み込み直す・記録を送る。v2/tv-boat.js のあとに読む -->
+<script>if (/[?&]store=[^&]/.test(location.search) && !/[?&]watch=1\b/.test(location.search)) document.write('<script src="v2/tv-sound-guard.js?v=g2"><\/script>');</script><!-- 店のテレビの音の見張り（2026-11-30。v2/tv-sound-guard.js）: 音の部品が止まったら動かす・直らなければレースの合間に読み込み直す・記録を送る。v2/tv-boat.js のあとに読む -->
 </body>
 </html>
