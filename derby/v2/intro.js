@@ -14,6 +14,12 @@
     go: 'はじめる', skip: 'この案内は、次からは出ません',
   };
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  /* 2026-12-01 折れ方: 説明の文を意味のまとまりで囲み、まとまりの途中で折れないようにする（前は「予想でき／ます」「この／画面を」と折れた）。言葉は TX のまま。つなげて TX と同じにならなければ囲まない */
+  const PH = {
+    s1p: ['参加は無料で 1票 100pt。', '当たると 100pt × 倍率のチップ', '（16倍なら 1,600pt）。'], s2p: ['6頭から、', '1着と2着になる馬を', '順番に選びます。'],
+    s3p: ['レースはお店のテレビで。', '当たったら、', 'この画面をスタッフへ。'], twoP: ['2 票あります。', '2 通り予想できます', '（同じ組み合わせも OK）。'],
+  };
+  const ph = (k) => (PH[k] && PH[k].join('') === TX[k] ? PH[k].map((x) => '<span>' + esc(x) + '</span>').join('') : esc(TX[k]));
   /* 絵 1: チップ（金のコインに ✓ FREE）。絵 2: 券の番号 [3] → [5] と 1着・2着。絵 3: スマホ（的中の券）をスタッフ（蝶ネクタイ）へ */
   const PIC1 = '<svg viewBox="0 0 92 78" aria-hidden="true">' +
     '<ellipse cx="46" cy="64" rx="30" ry="6" class="line" opacity=".6"/>' +
@@ -39,11 +45,11 @@
       '<div class="logo"><img src="../art/logo-3d/B/lockup-3d-B-casaWhite.svg" width="190" height="62" alt="casa DERBY" draggable="false"></div>' +
       '<h1>' + esc(TX.head) + '<small>' + esc(TX.sub) + '</small></h1>' +
       '<div class="steps">' +
-      '<div class="st"><div class="pic">' + PIC1 + '</div><div><h2>' + esc(TX.s1h) + '</h2><p>' + esc(TX.s1p) + '</p></div></div>' +
-      '<div class="st"><div class="pic">' + PIC2 + '</div><div><h2>' + esc(TX.s2h) + '</h2><p>' + esc(TX.s2p) + '</p></div></div>' +
-      '<div class="st"><div class="pic">' + PIC3 + '</div><div><h2>' + esc(TX.s3h) + '</h2><p>' + esc(TX.s3p) + '</p></div></div>' +
+      '<div class="st"><div class="pic">' + PIC1 + '</div><div><h2>' + esc(TX.s1h) + '</h2><p>' + ph('s1p') + '</p></div></div>' +
+      '<div class="st"><div class="pic">' + PIC2 + '</div><div><h2>' + esc(TX.s2h) + '</h2><p>' + ph('s2p') + '</p></div></div>' +
+      '<div class="st"><div class="pic">' + PIC3 + '</div><div><h2>' + esc(TX.s3h) + '</h2><p>' + ph('s3p') + '</p></div></div>' +
       '</div>' +
-      '<div class="two"><div class="n">2<small>票</small></div><div><h2>' + esc(TX.twoH) + '</h2><p>' + esc(TX.twoP) + '</p></div></div>' +
+      '<div class="two"><div class="n">2<small>票</small></div><div><h2>' + esc(TX.twoH) + '</h2><p>' + ph('twoP') + '</p></div></div>' +
       '<button type="button" class="btn" data-act="introGo">' + esc(TX.go) + '</button>' +
       '' /* 2026-11-28 オーナー「無駄に説明多い」: 消した */ +
       '</div>';
