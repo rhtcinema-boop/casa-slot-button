@@ -91,9 +91,20 @@
   const left = (ms) => { const s = Math.max(0, Math.ceil(ms / 1000)), p2 = (n) => String(n).padStart(2, '0'); return s >= 3600 ? Math.floor(s / 3600) + ':' + p2(Math.floor(s / 60) % 60) + ':' + p2(s % 60) : Math.floor(s / 60) + ':' + p2(s % 60); }; // 1 時間以上は 2:10:00（2026-11-21 H3）
   const storeName = (id) => S.stores[id] || id || '';
   /* 知らせ。o.ms: 出す長さ（既定 2.6 秒）・o.btn: [文, data-act] のボタン（前のレースの結果を見る入口。2026-11-21 H4） */
+  /* 2026-12-01 折れ方（オーナー「意味が切り替わった所で改行する」）: 知らせ・注意書きの文を、句読点（、。！？・）とかっこの切れ目ごとに小さな span（.ph＝display:inline-block）で包む。
+     まとまりが幅に入る間は、まとまりの途中で折れない（前は「…つなぎ直していま／す」のように 1〜2 文字だけ落ちた）。見える文字は 1 文字も変えない（textContent は同じ）。
+     外から来る文字（サーバーの知らせ・名前）もあるので innerHTML は使わず、DOM で作る。中に要素を持つもの・切れ目が 1 つも無い文は何もしない */
+  const PHSEL = '.note b, .err, .lead, .sub, .istep p, .gain em';
+  function phrOne(e) {
+    if (!e || e.children.length || !e.firstChild) return; const t = e.textContent, m = t.match(/（[^（）]*）[、。！？・]*|[^、。！？・（\n]+[、。！？・]*|[、。！？・]+|（|\n/g); if (!m || m.length < 2) return;
+    let box = e; e.textContent = ''; if (/flex|grid/.test(getComputedStyle(e).display)) { box = document.createElement('span'); e.appendChild(box); } // 横に並べる箱（flex）の中では、まとまりが 1 つずつ並んでしまうので 1 つに包む
+    m.forEach((x) => { const a = /^\s*/.exec(x)[0], core = x.slice(a.length).replace(/\s+$/, ''), z = x.slice(a.length + core.length);
+      if (a) box.appendChild(document.createTextNode(a)); if (core) { const s = document.createElement('span'); s.className = 'ph'; s.textContent = core; box.appendChild(s); } if (z) box.appendChild(document.createTextNode(z)); });
+  }
+  function phr(root) { if (root) Array.prototype.forEach.call(root.querySelectorAll(PHSEL), phrOne); }
   function toast(t, o) {
     o = o || {}; const e = $('toast');
-    if (o.btn) e.innerHTML = '<span>' + esc(t) + '</span><button type="button" class="tbtn" data-act="' + o.btn[1] + '">' + esc(o.btn[0]) + '</button>'; else e.textContent = t;
+    if (o.btn) e.innerHTML = '<span>' + esc(t) + '</span><button type="button" class="tbtn" data-act="' + o.btn[1] + '">' + esc(o.btn[0]) + '</button>'; else { e.textContent = t; phrOne(e); }
     e.classList.toggle('act', !!o.btn); e.classList.remove('hidden'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.add('hidden'), o.ms || 2600);
   }
 
@@ -329,7 +340,7 @@
     return '<div class="bptcard"><div class="bh"><span>あなたの BPT' + (S.member ? '<small class="mid">ID ' + esc(S.member.code) + '</small>' : '') + '</span><b>' + amt(S.bpt.bal) + '</b></div></div>'; /* 2026-11-28 オーナー「無駄に説明多いのでなくして」: 説明の文を消す（見出し＋数字＋ボタン） */
   }
   function howCard() {
-    return '<div class="howcard"><div class="hw"><b>1</b><span><em>無料で 1 票</em>テレビの QR を読めば、だれでも 1 レース 1 票</span></div><div class="hw"><b>2</b><span><em>1着と2着を順番に</em>6 艇から 2連単。BPT 100 で 1 票、何票でも追加</span></div><div class="hw"><b>3</b><span><em>当たりは BPT</em>この画面に自動で入ります（受け取りなし）</span></div></div>';
+    return '<div class="howcard"><div class="hw"><b>1</b><span><em>無料で 1 票</em><span class="ph">テレビの QR を読めば、</span><span class="ph">だれでも 1 レース 1 票</span></span></div><div class="hw"><b>2</b><span><em>1着と2着を順番に</em><span class="ph">6 艇から 2連単。</span><span class="ph">BPT 100 で 1 票、</span><span class="ph">何票でも追加</span></span></div><div class="hw"><b>3</b><span><em>当たりは BPT</em><span class="ph">この画面に自動で入ります</span><span class="ph">（受け取りなし）</span></span></div></div>';
   }
   const LOGO_BIG = '<h1 class="logo-h1"><img src="../art/logo-boat/lockup-boat.png" width="280" height="93" alt="casa BOAT" draggable="false"></h1>'; // 2026-11-23 オーナー決定: casa BOAT のロゴ（art/logo-boat。競馬の lockup と同じ作りの絵）。読み込み中の画面（競馬の R.boot と同じ扱い）
   const bootMsg = () => '<p class="lead" role="status" data-wrap>' + (S.slow && !S.gotLive ? '通信に時間がかかっています。自動でつなぎ直しています' : '読み込み中…') + '</p>';
@@ -373,19 +384,19 @@
   /* 初めての人への説明（2026-11-20 オーナー「競馬の初めての人への案内と同じ形で、絵つきで 3〜4 枚めくる」）: v2/intro.js（競馬）と同じ言い方・同じ絵の作り。4 枚をめくる。
      1 回だけ出す（casa.boat.intro）。あとで見返す入口は待ちの画面などの「あそびかた」（S.introAgain）。文言は ref/boat/説明の文言_2026-11-20.md と同じ */
   const INTRO = [
-    { h: '無料で 1 票', p: 'テレビの QR をスマホで読むだけ。1 レースに 1 票、だれでも無料です。', /* 2026-11-23 オーナー決定: その日の競馬に参加していなくても投票できる */
+    { h: '無料で 1 票', p: 'テレビの QR をスマホで読むだけ。1 レースに 1 票、だれでも無料です。', ph: ['テレビの QR をスマホで読むだけ。', '1 レースに 1 票、だれでも無料です。'], /* 2026-11-23 オーナー決定: その日の競馬に参加していなくても投票できる */
       pic: '<svg viewBox="0 0 92 78" aria-hidden="true"><ellipse cx="46" cy="66" rx="30" ry="6" class="ln"/><g transform="translate(46 36)"><circle r="28" class="b2"/><circle r="23" class="b1"/><circle r="17" class="cr"/><text y="5" text-anchor="middle" font-size="13" font-weight="900" fill="#06233a" font-family="inherit">FREE</text></g></svg>' },
-    { h: '1着と2着を、順番に当てる', p: '6 艇から、1着と2着になる艇を順番に選びます（2連単）。',
+    { h: '1着と2着を、順番に当てる', p: '6 艇から、1着と2着になる艇を順番に選びます（2連単）。', ph: ['6 艇から、1着と2着になる艇を', '順番に選びます（2連単）。'],
       pic: '<svg viewBox="0 0 92 78" aria-hidden="true"><rect x="2" y="12" width="88" height="54" rx="5" class="pp"/><rect x="2" y="12" width="8" height="54" rx="2" class="b1"/><text x="18" y="27" font-size="9" font-weight="900" fill="#14203a" font-family="inherit">1着</text><text x="60" y="27" font-size="9" font-weight="900" fill="#14203a" font-family="inherit">2着</text><rect x="18" y="32" width="24" height="24" rx="3" fill="#f4f4f4" stroke="#14203a"/><text x="30" y="50" text-anchor="middle" font-size="17" font-weight="900" fill="#111" font-family="inherit">1</text><path d="M46 44 h8 m-3 -4 l4 4 l-4 4" fill="none" stroke="#14203a" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><rect x="60" y="32" width="24" height="24" rx="3" fill="#d6332b"/><text x="72" y="50" text-anchor="middle" font-size="17" font-weight="900" fill="#fff" font-family="inherit">3</text></svg>' },
-    { h: '当たりは BPT', p: '当たると 100 BPT × 倍率の BPT がこのスマホに入ります。受け取りの手続きはいりません。',
+    { h: '当たりは BPT', p: '当たると 100 BPT × 倍率の BPT がこのスマホに入ります。受け取りの手続きはいりません。', ph: ['当たると 100 BPT × 倍率の BPT が', 'このスマホに入ります。', '受け取りの手続きはいりません。'],
       pic: '<svg viewBox="0 0 92 78" aria-hidden="true"><rect x="8" y="6" width="34" height="66" rx="6" class="ink"/><rect x="11" y="11" width="28" height="56" rx="3" class="bg"/><text x="25" y="44" text-anchor="middle" font-size="9" font-weight="900" fill="#8fdcff" font-family="inherit">+BPT</text><path d="M48 40 h10 m-4 -5 l5 5 l-5 5" fill="none" stroke="#8fdcff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><g transform="translate(74 40)"><circle r="15" class="b2"/><circle r="12" class="b1"/><text y="4" text-anchor="middle" font-size="9" font-weight="900" fill="#06233a" font-family="inherit">BPT</text></g></svg>' },
-    { h: 'BPT で競馬の票を増やせる', p: '100 BPT で競馬の票を 1 票 増やせます（1 レース 合わせて 5 票まで）。BPT は毎週月曜の朝 5 時にリセット。',
+    { h: 'BPT で競馬の票を増やせる', p: '100 BPT で競馬の票を 1 票 増やせます（1 レース 合わせて 5 票まで）。BPT は毎週月曜の朝 5 時にリセット。', ph: ['100 BPT で競馬の票を 1 票 増やせます', '（1 レース 合わせて 5 票まで）。', 'BPT は毎週月曜の朝 5 時にリセット。'],
       pic: '<svg viewBox="0 0 92 78" aria-hidden="true"><g transform="translate(18 40)"><circle r="15" class="b2"/><circle r="12" class="b1"/><text y="4" text-anchor="middle" font-size="9" font-weight="900" fill="#06233a" font-family="inherit">BPT</text></g><path d="M37 40 h10 m-4 -5 l5 5 l-5 5" fill="none" stroke="#ffd773" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><rect x="54" y="20" width="34" height="40" rx="4" class="pp"/><rect x="54" y="20" width="34" height="9" rx="3" fill="#c9a03e"/><text x="71" y="45" text-anchor="middle" font-size="9" font-weight="900" fill="#14203a" font-family="inherit">競馬</text><text x="71" y="55" text-anchor="middle" font-size="7" font-weight="900" fill="#14203a" font-family="inherit">追加の票</text></svg>' },
   ];
   function vIntro() {
     const k = Math.max(0, Math.min(INTRO.length - 1, S.introPage || 0)), c = INTRO[k], last = k === INTRO.length - 1;
     return scr('b-intro', '<div class="introh"><img src="../art/logo-boat/lockup-boat-480.png" width="144" height="48" alt="casa BOAT" draggable="false"><h1>casa BOAT のあそびかた</h1><p class="sub">' + (k + 1) + ' / ' + INTRO.length + '</p></div>' +
-      '<div class="icard"><div class="ipic">' + c.pic + '</div><h2>' + esc(c.h) + '</h2><p data-wrap>' + esc(c.p) + '</p></div>' +
+      '<div class="icard"><div class="ipic">' + c.pic + '</div><h2>' + esc(c.h) + '</h2><p data-wrap>' + (c.ph && c.ph.join('') === c.p ? c.ph.map((x) => '<span>' + esc(x) + '</span>').join('') : esc(c.p)) + '</p></div>' + /* 2026-12-01 折れ方: 文を意味のまとまり（ph）で囲み、途中で折らない（前は「…読むだけ。1／レースに」と数字だけ行の終わりに残った）。言葉は p のまま */
       '<div class="idots">' + INTRO.map((_, i) => '<i class="' + (i === k ? 'on' : '') + '"></i>').join('') + '</div>' +
       '<div class="btnrow">' + (k > 0 ? '<button class="btn ghost" data-act="introPrev">もどる</button>' : '') + '<button class="btn" data-act="' + (last ? 'intro' : 'introNext') + '">' + (last ? (S.introAgain ? 'とじる' : 'はじめる') : '次へ') + '</button></div>' +
       ''); /* 2026-11-28 オーナー「無駄に説明多い」: 「この案内は、次からは出ません…」を消した */
@@ -577,7 +588,7 @@
     }
     if (sc === 'nick' && document.activeElement && document.activeElement.id === 'nk') return; // 入力中は書き換えない
     const fxs = Array.prototype.map.call(m.querySelectorAll('.fx'), (e) => e.scrollTop);
-    m.innerHTML = html; lastKey = key;
+    m.innerHTML = html; lastKey = key; phr(m);
     Array.prototype.forEach.call(m.querySelectorAll('.fx'), (e, i) => { if (fxs[i]) e.scrollTop = fxs[i]; });
     $('app').classList.remove('booting');
     fitLevel();
@@ -891,7 +902,7 @@
     if (c === 'no_derby') { S.noderby = r.id; S.dvSig = derbyVotes().join(','); return; } // えらんだ券は残す（競馬に参加したら自動で戻る。F10）
     if (c === 'closed' || r.status !== 'upcoming' || now() >= r.closeAt) { S.cart = []; saveCart(); S.f = S.s = null; S.mode = 'buy'; S.err = ''; toast('締め切りました'); return; }
     if (c === 'bad_code' || (c === 'denied' && first)) { // 合言葉ちがい: QR を読み直してもらう。えらんだ券は消さない（B9）
-      dropKey(r.id); S.err = (c === 'bad_code' ? 'QR の合言葉がちがいました。' : '投票できませんでした。') + 'テレビの QR を読み直すと、えらんだ票のまま投票できます'; return;
+      dropKey(r.id); S.err = (c === 'bad_code' ? 'QR が合いませんでした。' /* 2026-12-01 言葉: 裏の仕組みの言葉「合言葉」をお客さんに見せない（前: QR の合言葉がちがいました。） */ : '投票できませんでした。') + 'テレビの QR を読み直すと、えらんだ票のまま投票できます'; return;
     }
     if (c === 'bad_nick') { ls.set(NKEY, ''); memNick = ''; toast('ニックネームを入れ直してください'); return; }
     if (c === 'denied') { S.err = 'BPT の票を追加できませんでした。BPT の残りを確かめてください'; loadMine(true, true); return; } // 投票済みの人（合言葉は要らない）が断られた ＝ BPT
