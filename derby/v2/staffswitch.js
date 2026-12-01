@@ -51,8 +51,8 @@
     '#gameTabs button{position:relative}#gameTabs button::after{content:"";position:absolute;left:0;right:0;top:-5px;bottom:-5px}' + /* 見た目は casa SLOT と同じ 34px のまま、押せる所だけ上下に広げる（44px。2026-10-23） */
     '#gameTabs button.cur{background:#d9dce3;color:#1a1d24}@media (max-width:389px){#gameTabs{font-size:12px}#gameTabs button{padding:0 7px;min-width:44px}}' +
     '#gtAsk{position:fixed;inset:0;z-index:70;background:rgba(4,7,13,.8);display:flex;align-items:center;justify-content:center;padding:24px}' +
-    '#gtAsk .card{width:100%;max-width:360px;box-sizing:border-box;background:#101d36;border:1px solid #2c3a57;border-radius:16px;padding:20px;color:#f5f3ef;font-family:-apple-system,"Hiragino Sans",sans-serif}' +
-    '#gtAsk h3{margin:0 0 8px;font-size:18px;color:#f5f3ef;text-align:center}#gtAsk p{margin:0 0 16px;font-size:15px;line-height:1.6;color:#b8beca;text-align:center}#gtAsk .row{display:flex;gap:10px}' +
+    '#gtAsk .card{width:100%;max-width:360px;box-sizing:border-box;background:#101d36;border:1px solid #2c3a57;border-radius:16px;padding:20px;color:#f5f3ef;font-family:var(--body,"Noto Sans JP","Hiragino Sans",sans-serif)}' +
+    '#gtAsk h3{margin:0 0 8px;font-size:18px;color:#f5f3ef;text-align:center}#gtAsk p{margin:0 0 16px;font-size:14px;line-height:1.6;color:#b8beca;text-align:center;word-break:keep-all;overflow-wrap:anywhere;line-break:strict;text-wrap:balance}#gtAsk .nb{white-space:nowrap}#gtAsk .row{display:flex;gap:12px}' +
     '#gtAsk button{flex:1;min-height:52px;border-radius:14px;font:inherit;font-size:16px;font-weight:700}#gtAsk [data-gt="no"]{border:1px solid #2c3a57;background:#16213a;color:#e8eaf0}' +
     '#gtAsk [data-gt="yes"]{border:0;background:linear-gradient(180deg,#ffe9a8,#c9a03e);color:#1a1408;font-weight:900}';
   document.head.appendChild(gcss);
@@ -72,7 +72,7 @@
   tabs.addEventListener('click', async (e) => {
     const b = e.target.closest('[data-gt]'); if (!b || b.dataset.gt !== 'slot') return; // 今いる方（競馬）は何もしない
     const id = storeId(); if (!home() || !id || state.leaving) return;
-    if (S().sheetOpen && !(await ask('手続きの途中です', '開いている画面はここで閉じます。<br>スロット（casa SLOT の紙幣のページ）へ移りますか？'))) return;
+    if (S().sheetOpen && !(await ask('手続きの途中です', '開いている<wbr>画面は<wbr>ここで<wbr>閉じます。<br>スロット<wbr>（<span class="nb">casa SLOT の</span><wbr>紙幣のページ<span class="nb">）へ</span><wbr>移りますか？'))) return;
     if (state.leaving) return;
     lsSet(MAN_KEY, JSON.stringify({ store: id, game: state.game || null, to: 'slot', at: Date.now() })); // 手で移った（行ったり来たりの回数には数えない）
     state.leaving = true;
