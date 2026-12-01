@@ -31,7 +31,7 @@
     if (t < race.closeAt) return 'open';
     if (t < race.at) return 'closed';
     if (t < race.runAt) return 'gate';
-    const win = race.result ? race.result.winTime * 1000 : 58000;
+    const win = race.result ? race.result.winTime * 1000 : 46000;
     if (t < race.runAt + win) return 'run';
     if (t < race.revealAt) return 'post';
     if (t < race.endAt) return 'result';
@@ -89,7 +89,7 @@
     return (race, seed, sims) => new Promise((res, rej) => {
       try {
         if (!w) {
-          const src = 'importScripts(' + JSON.stringify(new URL(DIR + '../js/engine.js?v=v4e6', location.href).href) + ',' + JSON.stringify(new URL(DIR + '../js/boat-model.js' + (VQ || BQ), location.href).href) + ');onmessage=function(e){var d=e.data;var o=Engine.calcOdds(d.race,Engine.rng(d.seed),d.sims);postMessage({id:d.id,o:{tansho:o.tansho,winProb:o.winProb,tenkai:o.tenkai,exacta:o.exacta,exactaProb:o.exactaProb}});};';
+          const src = 'importScripts(' + JSON.stringify(new URL(DIR + '../js/engine.js?v=v4e8', location.href).href) + ',' + JSON.stringify(new URL(DIR + '../js/boat-model.js' + (VQ || BQ), location.href).href) + ');onmessage=function(e){var d=e.data;var o=Engine.calcOdds(d.race,Engine.rng(d.seed),d.sims);postMessage({id:d.id,o:{tansho:o.tansho,winProb:o.winProb,tenkai:o.tenkai,exacta:o.exacta,exactaProb:o.exactaProb}});};';
           w = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })));
           w.onmessage = (e) => { const f = pend[e.data.id]; if (f) { delete pend[e.data.id]; f(e.data.o); } };
         }
@@ -134,7 +134,7 @@
            お客さんのスマホ（phone）はレースを決めないので、エンジン（engine.js）と結果の計算（outcome.js）を読まない（決めるのはテレビ・管理だけ） */
         const L = [];
         if (opt.role !== 'phone') {
-          if (!window.Engine) L.push(DIR + '../js/engine.js?v=v4e6');
+          if (!window.Engine) L.push(DIR + '../js/engine.js?v=v4e8');
           if (!window.Outcome) L.push(DIR + 'outcome.js' + VQ); // 2026-10-20: 当選額の切り上げ（roundPay）が入ったので版の印を付ける（古い控えを使わない）
         }
         if (!window.DerbyCore) L.push(DIR + 'core.js' + VQ);
