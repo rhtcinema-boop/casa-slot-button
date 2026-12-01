@@ -23,7 +23,7 @@
     resultWait: '結果を待っています', racing: 'レース中', soon: 'まもなく発走',
     win: '当たり', amount: '当選額', staffOps: 'スタッフが操作します', slide: 'スライドして受け取り', saving: '記録しています…',
     paid: '受け取り済み', expired: '受け取りの期限が切れました', voided: 'このレースは取り消しになりました', testNoPay: 'テストなので受け取りはありません',
-    lose: 'はずれ', result: '結果', toNext: '次のレースへ', toNextVote: '次のレースに投票する', toBack: 'もどる',
+    lose: 'はずれ', result: '結果', toNext: '次のレースへ', toNextVote: '次のレースに投票する', toBack: '戻る' /* 2026-12-01 言葉: 同じ競馬の画面の「‹ 戻る」「投票画面に戻る」と書き方をそろえた（前: もどる） */,
     nextRace: '次のレース {t}', nextVote: '投票は {t} から',
     todayHead: '本日のレース', todayNext: '次', todayNone: '本日のこの店のレースはありません', /* 本日の出走時間（2026-10-27） */
     billTaken: 'この番号はもう使われています', billTakenSub: 'スタッフに伝えてください\n番号を空けてもらうと投票できます', /* 2026-10-24 文字帳 w0030: 2 行で（\n で改行） */
@@ -38,7 +38,7 @@
     stampHead: 'スタンプカード', stampLeft: 'あと {k} 個で、2票目が入れられます', stampReady: '{c} 個達成！|次の投票で 2票目が使えます',
     /* 2026-11-15 オーナー「10 個たまったら演出で『2票目獲得』・次から使えます・次のスタンプカードが発行される・使ったら減る」: 10 個で「2票目の券」1 枚に替わり、カードは新しい 1 枚に（数え方は前と同じ＝残り ÷ cost が券・あまりがカード） */
     stampTk: '2票目の券', stampTkN: '{t} 枚', stampTkSub: '次の投票で使えます', stampLeft2: 'あと {k} 個で、もう 1 枚',
-    stampFxK: 'スタンプ {c} 個 達成！', stampFxH: '2票目|獲得！', stampFxS: '次の投票から使えます', stampFxN: '新しいスタンプカードを発行しました', stampFxOk: 'OK', stampFxHave: '2票目の券 {t} 枚',
+    stampFxK: 'スタンプ {c} 個 達成！', stampFxH: '2票目|獲得！', stampFxS: '次の投票から使えます', stampFxN: '新しいスタンプカードを発行しました', stampFxOk: 'とじる' /* 2026-12-01 言葉: 英字の「OK」→ 日本語（ボートのあそびかたの「とじる」と同じ） */, stampFxHave: '2票目の券 {t} 枚',
     stampRule: '投票 +{v}|当たり +{w}|1着か2着に1頭 +{n}', stampUseHead: '2票目の券で もう1票', stampUseSub: '' /* 2026-11-28 オーナー「説明多い」: 消した */,
     stampUseBtn: '券を使って2票目をえらぶ', stampTag: 'スタンプ', stampGot: 'スタンプ +{n}', stampVote: '投票', stampWin: '当たり', stampNear: '1・2着に1頭', noStamp: 'スタンプの2票目は使えません',
     vote1: '1票目', vote2: '2票目', pick2Head: '2票目をえらぶ', pick2Sub: '金の点が1票目・同じ組み合わせでもえらべます', vote2Btn: '2票目を投票する',
@@ -65,6 +65,20 @@
 
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  /* 2026-12-01 折れ方（オーナー「意味が切り替わった所で改行する」）: 知らせ・注意書きの文を、句読点（、。！？・）とかっこの切れ目ごとに小さな span（.ph＝display:inline-block）で包む。
+     まとまりが幅に入る間は、まとまりの途中で折れない（前は「…つなぎ直していま／す」のように 1〜2 文字だけ落ちた）。見える文字は 1 文字も変えない（textContent は同じ）。
+     外から来る文字（サーバーの知らせ・名前）もあるので innerHTML は使わず、DOM で作る。中に要素を持つもの・切れ目が 1 つも無い文は何もしない */
+  const PHSEL = '.note, .note b, .note .ln, .err, .lead, .slow, .sub, .vstat';
+  function phrOne(e) {
+    if (!e || e.children.length || !e.firstChild) return; const t = e.textContent, m = t.match(/（[^（）]*）[、。！？・]*|[^、。！？・（\n]+[、。！？・]*|[、。！？・]+|（|\n/g); if (!m || m.length < 2) return;
+    let box = e; e.textContent = ''; if (/flex|grid/.test(getComputedStyle(e).display)) { box = document.createElement('span'); e.appendChild(box); } // 横に並べる箱（flex）の中では、まとまりが 1 つずつ並んでしまうので 1 つに包む
+    m.forEach((x) => { const a = /^\s*/.exec(x)[0], core = x.slice(a.length).replace(/\s+$/, ''), z = x.slice(a.length + core.length);
+      if (a) box.appendChild(document.createTextNode(a)); if (core) { const s = document.createElement('span'); s.className = 'ph'; s.textContent = core; box.appendChild(s); } if (z) box.appendChild(document.createTextNode(z)); });
+  }
+  /* 馬名が 2 行になるとき（.wrap2）は、言葉の切れ目で折る（前は「プリフロ／ップジャム」）。名前の後ろの言葉（js/engine.js の 16 頭）の前に <wbr>。知らない名前はそのまま */
+  const NMCUT = ['ロワイヤル', 'ファントム', 'ジャム', 'レイズ', 'ロケッツ', 'エッジ', 'スタック', 'フラッシュ', 'アップ', 'ブラフ', 'オールイン', 'ミラージュ', 'ランナー', 'フェイス', 'ドリーム'];
+  const nmH = (n) => { n = String(n == null ? '' : n); for (let i = 0; i < NMCUT.length; i++) { const w = NMCUT[i]; if (n.length > w.length && n.slice(-w.length) === w) return esc(n.slice(0, -w.length)) + '<wbr>' + esc(w); } return esc(n); };
+  function phr(root) { if (root) Array.prototype.forEach.call(root.querySelectorAll(PHSEL), phrOne); }
   const qs = new URLSearchParams(location.search);
   const STORE = (qs.get('store') || '').trim().toLowerCase(), TKQ = ((document.currentScript || {}).src || '').replace(/^[^?]*/, '');
   const DC = window.DerbyCloud || null, MV = DC && DC.myVotes, F = window.DerbyForm || null;
@@ -138,7 +152,7 @@
   const comboText = (r, a, b, o) => { const hs = horsesOf(r), h1 = hs[a], h2 = hs[b]; return '1着 ' + (h1 ? h1.no : a + 1) + '番 → 2着 ' + (h2 ? h2.no : b + 1) + '番' + (o ? ' ' + oddsTxt(o) + '倍' : ''); };
   function pickCard(r, a, b, size) { // 「1着 [3] 名前 → 2着 [5] 名前」。size: 'big'＝④確認（馬番 56px）／'mid'＝⑤投票済み・⑥レース中（同じ札。馬番 40px）／なし＝結果の行
     const hs = horsesOf(r), h1 = hs[a], h2 = hs[b], big = size === 'big';
-    const one = (lb, h, i) => '<div class="pp"><span class="lb">' + lb + '</span>' + (h ? waku(h, big ? 'xl' : 'lg') + '<span class="nm" data-fit="13">' + esc(h.name) + '</span>' : '<span class="waku lg">' + (i + 1) + '</span>') + '</div>'; // 馬名は「…」で切らない（入らなければ小さく → 2 行。fitText）
+    const one = (lb, h, i) => '<div class="pp"><span class="lb">' + lb + '</span>' + (h ? waku(h, big ? 'xl' : 'lg') + '<span class="nm" data-fit="13">' + nmH(h.name) + '</span>' : '<span class="waku lg">' + (i + 1) + '</span>') + '</div>'; // 馬名は「…」で切らない（入らなければ小さく → 2 行。fitText）
     return '<div class="pick' + (size ? ' ' + size : '') + '">' + one('1着', h1, a) + '<i class="arw" aria-hidden="true">→</i>' + one('2着', h2, b) + '</div>';
   }
   const arrowNum = (a, b) => '<b class="an">' + (a + 1) + '<i>→</i>' + (b + 1) + '</b>'; // 「3→5」（数字は太い文字・矢印はふつうの文字）
@@ -148,7 +162,7 @@
   const shiftOn = () => { const x = st && st.settings; if (x && typeof x.shiftOn === 'boolean') return x.shiftOn; if (!x || x.shiftUp == null || x.shiftDown == null) return true; return Number(x.shiftUp) > 0 || Number(x.shiftDown) > 0; }; // shiftOn: 倍率が動くか（2026-11-21 から幅の数は配らない）。無ければ前の形の数
 
   /* ================= 画面の部品 ================= */
-  function toast(text, err, ms) { const t = $('toast'); t.textContent = text; t.className = 'toast' + (err ? ' err' : ''); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.add('hidden'), ms || 3200); }
+  function toast(text, err, ms) { const t = $('toast'); t.textContent = text; phrOne(t); t.className = 'toast' + (err ? ' err' : ''); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.add('hidden'), ms || 3200); }
 
   /* ---------- 動き（2026-11-28 オーナー「お客さんの投票画面にワクワクするアニメーションを」。言葉と見た目は v2/bet.css のいちばん下の「動き」の段 ＝ ボート（v2/boat-bet.js）と同じ） ----------
      画面は作り直して描くので、動きは「合図」で出す: 押した所・届いた所で mv('名前') → 次に描いた画面の根（.scr）に mv-名前 が付く（途中で描き直しても --mv-名前 の時間の続きから）。
@@ -293,7 +307,7 @@
     const hs = horsesOf(r), d = draft;
     /* 2026-10-23 見直し: 「調子」「近走」を行ごとに書かず、上に 1 回だけ（列の見出し）。そのぶん馬名の幅を広く（「サッポロユキダ…」と切れていた） */
     const info = '<div class="hinfo"><div class="hh"><span></span><span></span><span class="hc">' + esc(TX.cond) + '</span><span class="hy">' + esc(TX.style) + '</span><span class="hf">' + esc(TX.recent) + '</span></div>' +
-      hs.map((h) => '<div class="hr">' + waku(h, 'sm') + '<span class="hn" data-fit="12">' + esc(h.name) + '</span>' +
+      hs.map((h) => '<div class="hr">' + waku(h, 'sm') + '<span class="hn" data-fit="12">' + nmH(h.name) + '</span>' +
       '<span class="hc"><b>' + esc(h.cond) + '</b></span>' +
       '<span class="hy">' + (h.type ? '<span class="ht" style="background:' + h.typeColor + '">' + esc(h.type) + '</span>' : '') + '</span>' +
       '<span class="hf"><b>' + esc(h.recent) + '</b></span></div>').join('') + '</div>';
@@ -308,7 +322,7 @@
       /* 2026-11-28 採点「調子・脚質・近走が小さい」: 字を 1.2 倍に。調子・脚質を 1 行目、近走を 2 行目に分けて、いつも 2 行（行の高さは増えない。ボートと同じ） */
       const sub = [h.cond, h.type].filter(Boolean).map((x) => '<span class="nw">' + esc(x) + '</span>').join('<i>・</i>') + (h.recent ? '<span class="nw kin">' + esc(TX.recent + ' ' + h.recent) + '</span>' : '');
       return '<div class="btr' + (is1 ? ' s1' : '') + (is2 ? ' s2' : '') + '" role="row">' + waku(h, 'lg') +
-        '<span class="bn"><b data-fit="15">' + esc(h.name) + '</b><small>' + sub + '</small></span>' +
+        '<span class="bn"><b data-fit="15">' + nmH(h.name) + '</b><small>' + sub + '</small></span>' +
         '<button type="button" class="pk k1' + (is1 ? ' on' : '') + '" data-act="p1" data-i="' + h.i + '" aria-pressed="' + is1 + '">' + (is1 ? '<span class="ck" aria-hidden="true">✓</span><b>' + esc(TX.first) + '</b>' : esc(TX.first)) + '</button>' +
         '<button type="button" class="pk k2' + (is2 ? ' on' : '') + (o != null ? ' od' : '') + '" data-act="p2" data-i="' + h.i + '"' + (d.first == null || is1 ? ' disabled' : '') + ' aria-pressed="' + is2 + '" aria-label="2着 ' + h.no + '番 ' + esc(h.name) + (o != null ? ' ' + oddsTxt(o) + '倍' : '') + '">' +
           (is2 ? '<span class="ck" aria-hidden="true">✓</span>' : '') + (o != null ? '<b>' + oddsTxt(o) + '</b><i>倍</i>' : is1 ? '<small>1着</small>' : esc(TX.second)) + '</button></div>';
@@ -605,7 +619,7 @@
     mainEl.scrollTop = keepY; if (keepFx) { const f2 = mainEl.querySelector('.fx'); if (f2) f2.scrollTop = keepFx; }
     const entered = drawn !== screen; // 動き（2026-11-28）: 画面が替わった
     if (entered) { const f = $('main').firstElementChild; if (f) f.classList.add('in'); drawn = screen; }
-    drawTop(); fitText($('main')); fitLevel();
+    drawTop(); phr(mainEl); fitText($('main')); fitLevel();
     { const f = mainEl.firstElementChild; if (f) { /* 動き: 1 画面の詰め（fitLevel）を測ったあとに印を付ける（動きの始まりのずれを「入らない」と測らない）。入り（部品が順に）・結果が出たら当たり／はずれ（レースごとに 1 回。「レースを見る」の窓が上にある間は出さず、閉じたときに出す）・合図の印 */
       if (entered) f.classList.add('mv-in');
       if (screen === 'result' && my && my.vote && my.vote.result && !my.vote.result.refunded && fxFor !== my.raceId) { fxFor = my.raceId; const k = [my.vote, my.vote2].concat(xs()).some((x) => x && x.bptBack !== true && x.result && x.result.win) ? 'win' : 'lose'; if ($('watchOv') || document.hidden) fxDue = k; else mv(k); }
@@ -712,7 +726,7 @@
     } catch (e) {
       busy = false;
       if (['already_paid', 'expired', 'void', 'test_race', 'no_win', 'not_revealed'].indexOf(e && e.code) >= 0) { await loadMine(true); return draw(); }
-      draw(); const er = $('err'); if (er) er.textContent = e && e.status ? ((e.body && e.body.message) || TX.retry) : TX.claimNet;
+      draw(); const er = $('err'); if (er) { er.textContent = e && e.status ? ((e.body && e.body.message) || TX.retry) : TX.claimNet; phrOne(er); }
     }
   }
 
@@ -837,7 +851,7 @@
   /* ================= 操作 ================= */
   let shownAt = 0;
   async function act(a, el) {
-    const err = (t) => { const e = $('err'); if (e) e.textContent = t || ''; };
+    const err = (t) => { const e = $('err'); if (e) { e.textContent = t || ''; phrOne(e); } };
     if (a === 'toPick') {
       if (!draft) return;
       const nk = $('nick'); if (nk) draft.nick = nk.value;
@@ -938,7 +952,7 @@
     const b = document.querySelector('[data-act=vote]'), s = $('vstat');
     if (b) { b.textContent = label || voteLabel(d); b.disabled = !!dis; }
     if (d.multi) document.querySelectorAll('.cartc .cx, .cartc [data-act=toPick2]').forEach((x) => { x.disabled = !!dis; }); // まとめて確認: 送っている途中は取り消し・戻るも押せない
-    if (s) s.textContent = d.sendMsg;
+    if (s) { s.textContent = d.sendMsg; phrOne(s); }
   }
   async function waitUntil(d, I, ok, every) { while (!ok()) { if (d.done || d.intent !== I || now() >= closeAtOf(d)) return false; await nap(every || 1000); } return true; }
   /* 送れたか分からないとき: 保存された自分の票（Firestore 版は匿名ログインの持ち主・模擬クラウドはキーがあるとき）を読んで、押した予想と同じか */
