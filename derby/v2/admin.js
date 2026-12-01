@@ -2020,3 +2020,105 @@
   };
   start();
 })();
+
+/* 日本語を意味の切れ目（文節）で折る（2026-12-01 オーナー「日本語の意味が切り替わった所でちゃんと改行する」）。
+   CSS は word-break: keep-all（字の途中では折れない）。ここで文節の切れ目に <wbr> を入れ、切れてはいけない空白（数字と単位・英字と助詞）を <nobr>（折らない）で包む。
+   見える文字は 1 文字も変えない（<wbr> と span を足すだけ。textContent は同じ）。入力欄・リンク・コードの中は触らない。
+   iPhone でも効くように word-break: auto-phrase には頼らない。window.AdminKugiri.points(文) で切れ目の位置を確かめられる。 */
+(function () {
+  'use strict';
+  const HIRA = /[ぁ-ゖ]/, KANJI = /[一-龥々〆ヶ]/, KATA = /[ァ-ヺ]/, AN = /[A-Za-z0-9]/, OPEN = /[（「『【〔]/, JP = /[ぁ-ゖァ-ヺー一-龥々]/;
+  const PART = 'はがをにでとのもへやか'; // 助詞（送りがなと見分ける）
+  const STOP = /[\s、。）」』】〕・／：〜（「『【〔]/;
+  // ひらがなで始まる言葉（前が助詞・「て」のときだけ、その前で折れる）
+  const HWORDS = ['なめらか', 'きれい', 'ふだん', 'ふつう', 'いちばん', 'ちょうど', 'そのまま', 'ばらつ', 'つなが', 'たまり', 'はずれ', 'そろえ', 'まとめ', 'なければ', 'まだ', 'もう一度', 'ここに', 'ここから', 'それだけ', 'どのくらい', 'できる', 'できます', 'できません', 'しぼれ', 'ずらし', 'お客さん', 'あける', 'あけて', 'すぐ'];
+  // 折ってはいけない つながり（左｜右）。左の終わりと右の始まりがこの形なら折らない
+  const KEEP = [['当たり', '前'], ['決まり', '方'], ['やり', '方'], ['お', ''], ['ご', ''], ['その', '日'], ['この', '日'], ['どの', '店'], ['ほかの', '日'], ['同じ', '日'], ['当たった', '人'], ['渡して', 'いない']];
+  const EXTRA = [['演出', 'なし']]; // この形はここで折ってよい
+  function points(s) {
+    const out = [];
+    for (let i = 1; i < s.length; i++) {
+      const a = s[i - 1], b = s[i], p = s[i - 2] || '', n = s[i + 1] || '';
+      let ok = false;
+      if (HIRA.test(a) && (KANJI.test(b) || KATA.test(b) || AN.test(b))) {
+        ok = true;
+        if (KANJI.test(p) && PART.indexOf(a) < 0 && KANJI.test(b)) ok = false; // 送りがなをはさんだ言葉（取り消す・切り上げ・読み込み直す）
+        if (KANJI.test(b) && !KANJI.test(n) && (n === '' || STOP.test(n) || PART.indexOf(n) >= 0)) ok = false; // 1 字の言葉（〜側・〜方・〜分・その日の）を前から離さない
+        if ('っゃゅょ'.indexOf(a) >= 0) ok = false;
+      } else if (OPEN.test(b) && !OPEN.test(a) && !/\s/.test(a)) ok = true; // かっこの前
+      else if (HIRA.test(b) && (PART.indexOf(a) >= 0 || a === 'て') && HIRA.test(p + a) && HWORDS.some((w) => s.startsWith(w, i))) ok = true;
+      if (!ok && EXTRA.some(([l, r]) => s.slice(0, i).endsWith(l) && s.startsWith(r, i))) { out.push(i); continue; }
+      if (ok && KEEP.some(([l, r]) => s.slice(0, i).endsWith(l) && s.startsWith(r, i))) ok = false;
+      { const tail = s.slice(i).replace(/[\s。、）」]+$/, '').length; if (ok && (tail < 2 || (tail < 3 && s.length > 8))) ok = false; } // 終わりの 1〜2 文字だけを次の行に落とさない
+      if (ok && s.slice(0, i).replace(/^[\s（「]+/, '').length < 2) ok = false;
+      if (ok) out.push(i);
+    }
+    return out;
+  }
+  // 切れてはいけない所（[始まり, 終わり) の組）: 数字と単位の間の空白・英字と助詞の間の空白・英字どうしの空白・数字の範囲（24,000〜36,000pt）・矢印や記号の前の空白
+  function glues(s, before, after, afterLast) {
+    const out = []; let m; before = before || ''; after = after || '';
+    const RANGE = /[−＋+\-]?[0-9][0-9,.:%]*[A-Za-z%]*[〜~][−＋+\-]?[0-9][0-9,.:]*[A-Za-z%]*/g;
+    while ((m = RANGE.exec(s))) out.push([m.index, m.index + m[0].length]);
+    for (let i = 0; i < s.length; i++) {
+      const a = i ? s[i - 1] : before, b = i < s.length - 1 ? s[i + 1] : after;
+      if (i && /[%％）」』]/.test(a) && PART.indexOf(s[i]) >= 0) out.push([i - 1, i + 1]); // 「）と」「% の」: 助詞を前から離さない
+      if (s[i] !== ' ' && s[i] !== '\u00a0') continue;
+      if (!a || !b) continue;
+      if (i === s.length - 1 && JP.test(a) && /[0-9]/.test(b) && after.length <= 6 && afterLast) { out.push([Math.max(0, i - 1), i + 1]); continue; } // 「導入後 <b>0%</b>」で終わる文
+      if (JP.test(a) && /[0-9]/.test(b) && (/^ [0-9][0-9,.]*[A-Za-z%]{0,3}[。、）」\s]*$/.test(s.slice(i)) || /^ [0-9][0-9分秒,.:]*[分秒] ?以[上下内]/.test(s.slice(i)))) { out.push([Math.max(0, i - 1), Math.min(s.length, i + 2)]); continue; } // 文の終わりの数字（導入後 0%）だけを次の行に落とさない
+      if (/[0-9分秒]/.test(a) && /^ 以[上下内]/.test(s.slice(i))) { out.push([Math.max(0, i - 1), Math.min(s.length, i + 2)]); continue; }
+      if ((/[A-Za-z0-9%]/.test(a) && JP.test(b)) || ((/[）」]/.test(a) || JP.test(a)) && HIRA.test(b)) || (/[A-Za-z]/.test(a) && /[A-Za-z]/.test(b)) || /[→＝=×\/／〜）」、。]/.test(b)) out.push([Math.max(0, i - 1), Math.min(s.length, i + 2)]);
+    }
+    out.sort((x, y) => x[0] - y[0]);
+    const mg = []; out.forEach((g) => { const l = mg[mg.length - 1]; if (l && g[0] <= l[1]) l[1] = Math.max(l[1], g[1]); else mg.push(g.slice()); });
+    return mg;
+  }
+  const SKIP = /^(SCRIPT|STYLE|INPUT|TEXTAREA|SELECT|OPTION|CODE|PRE|A|WBR|NOBR|svg|TITLE)$/;
+  function fix(t) {
+    const s = t.nodeValue; if (!s || s.length < 4 || !(JP.test(s) || /[A-Za-z] [A-Za-z]/.test(s) || /[0-9%][〜~][−＋+\-]?[0-9]/.test(s))) return;
+    const pe = t.parentNode; if (!pe || pe.nodeType !== 1 || pe.closest('[data-nokugiri], nobr, a, code, pre, select, textarea, svg, script, style')) return;
+    const sib = (n, dir) => { const x = dir < 0 ? n.previousSibling : n.nextSibling; if (!x) return ''; if (x.nodeType === 3) return dir < 0 ? x.nodeValue.slice(-1) : x.nodeValue.slice(0, 1); if (x.nodeType !== 1 || /^(BR|BUTTON|INPUT|SELECT|WBR)$/.test(x.nodeName) || getComputedStyle(x).display !== 'inline') return ''; const t = x.textContent || ''; return dir < 0 ? t.slice(-1) : t; };
+    { // 「<b>下げ 10%〜上げ 10%</b>の間」: 前の短い太字と、続く助詞を 1 つにまとめて離さない
+      const pv = t.previousSibling;
+      if (pv && pv.nodeType === 1 && /^(B|STRONG)$/.test(pv.nodeName) && !pv.id && PART.indexOf(s[0]) >= 0 && /[%％）」』]$/.test(pv.textContent || '') && (pv.textContent || '').length <= 14 && !pe.closest('nobr') && !/flex|grid/.test(getComputedStyle(pe).display)) {
+        const nb = document.createElement('nobr'); pe.insertBefore(nb, pv); nb.appendChild(pv); nb.appendChild(document.createTextNode(s[0]));
+        const rest = document.createTextNode(s.slice(1)); pe.replaceChild(rest, t); fix(rest); return;
+      }
+    }
+    const bf = sib(t, -1), afAll = sib(t, 1), af = afAll.slice(0, 1), nx = t.nextSibling, afLast = !!nx && nx.nodeType === 1 && (!nx.nextSibling || (nx.nextSibling.nodeType === 3 && !nx.nextSibling.nextSibling && nx.nextSibling.nodeValue.replace(/[\s。、）」]/g, '') === ''));
+    const G = glues(s, bf, nx && nx.nodeType === 1 && afAll.length <= 6 ? afAll : af, afLast), P = points(s).filter((i) => !G.some((g) => i > g[0] && i < g[1]));
+    // となりの太字などとの境目も切れ目にする（「見せていた値から｜<b>下げ…</b>」「<b>…</b>｜入る」）
+    const START = /[一-龥々ァ-ヺA-Za-z0-9（「]/, oku = (p, a, b) => KANJI.test(p) && PART.indexOf(a) < 0 && KANJI.test(b), one = (b, n) => KANJI.test(b) && !KANJI.test(n) && (n === '' || STOP.test(n) || PART.indexOf(n) >= 0); // one ＝ 1 字の言葉（の間・その日）は前から離さない
+    const wEnd = nx && nx.nodeType === 1 && HIRA.test(s.slice(-1)) && START.test(af) && !oku(s.slice(-2, -1), s.slice(-1), af) && !one(af, afAll.slice(1, 2)) && s.trim().length >= 2 && afAll.replace(/[\s。、）」]+$/, '').length >= 2 && !G.some((g) => g[1] === s.length);
+    const pvE = t.previousSibling, wStart = !!pvE && pvE.nodeType === 1 && HIRA.test(bf) && START.test(s[0]) && !OPEN.test(s[0]) && !one(s[0], s[1] || '') && s.replace(/[\s。、）」]+$/, '').length >= 2 && !(G.length && G[0][0] === 0);
+    if (!G.length && !P.length && !wEnd && !wStart) return;
+    const boxed = /flex|grid/.test(getComputedStyle(pe).display); // 親がフレックス・グリッドのとき: 足した部品が別々の箱にならないよう、文を 1 つにまとめる
+    if (boxed && s.trim().length < 10) return;
+    let f = document.createDocumentFragment(), at = 0; const top = f;
+    if (boxed) { f = document.createElement('kg-w'); top.appendChild(f); }
+    if (wStart) f.appendChild(document.createElement('wbr'));
+    const put = (to) => { if (to > at) { f.appendChild(document.createTextNode(s.slice(at, to))); at = to; } };
+    const ev = P.map((i) => [i, 0]).concat(G.map((g) => [g[0], 1, g[1]])).sort((x, y) => x[0] - y[0] || x[1] - y[1]);
+    ev.forEach((e) => {
+      put(e[0]);
+      if (e[1] === 0) f.appendChild(document.createElement('wbr'));
+      else { const sp = document.createElement('nobr'); sp.textContent = s.slice(e[0], e[2]); f.appendChild(sp); at = e[2]; }
+    });
+    put(s.length); if (wEnd) f.appendChild(document.createElement('wbr')); pe.replaceChild(top, t);
+  }
+  function walk(root) {
+    if (!root) return;
+    if (root.nodeType === 3) { fix(root); return; }
+    if (root.nodeType !== 1 || SKIP.test(root.nodeName)) return;
+    const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null), L = []; let n;
+    while ((n = w.nextNode())) L.push(n);
+    L.forEach(fix);
+  }
+  let mo = null;
+  const run = (list) => { if (mo) mo.disconnect(); try { list.forEach(walk); } catch (e) { /* 折り方は見た目だけ。失敗しても画面は動かす */ } if (mo) { mo.takeRecords(); mo.observe(document.body, { childList: true, subtree: true, characterData: true }); } };
+  window.AdminKugiri = { points, glues, apply: (el) => run([el || document.body]) };
+  if (!window.MutationObserver || !document.body) return;
+  mo = new MutationObserver((recs) => { const L = []; recs.forEach((r) => { if (r.type === 'characterData') L.push(r.target); else r.addedNodes.forEach((x) => L.push(x)); }); if (L.length) run(L.filter((x) => x.isConnected)); });
+  run([document.body]);
+})();
