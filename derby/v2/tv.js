@@ -865,7 +865,7 @@
       } else { // 2D（WebGL なし）: ゴール近くまで遅れて見始めたら結果へ。ただし発表（revealAt）までは今の絵のまま
         // （以前はすぐ結果画面になり、サーバーの再起動などで結果が遅れて届いた店のテレビだけ、発表の 20〜35 秒前に勝ち馬・払戻金を出していた。負荷テスト 2026-10-14）
         const el0 = (now() - R.runAt) / 1000;
-        if (el0 > 50) { await until(() => now() >= ((cache[id] && cache[id].revealAt) || R.revealAt || 0) - 900); finishRace(R); return; }
+        if (el0 > 40) { await until(() => now() >= ((cache[id] && cache[id].revealAt) || R.revealAt || 0) - 900); finishRace(R); return; }
         if (el0 > 0.5) run.seek(el0);
       }
       const late = (now() - R.runAt) / 1000;
