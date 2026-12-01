@@ -87,7 +87,7 @@ html.w-port .wrot { display: flex; }
 .wlock.show { display: grid; }
 .wlock .in { display: flex; flex-direction: column; align-items: center; gap: 12px; max-width: 420px; }
 .wlock b { font-size: 20px; font-weight: 900; }
-.wlock span { font-size: 14px; color: #b9c6da; line-height: 1.6; }
+.wlock span { font-size: 14px; color: #b9c6da; line-height: 1.6; line-break: strict; } .wlock span span { display: inline-block; max-width: 100%; } /* 2026-12-01 折れ方: 句読点の切れ目ごとのまとまり（v2/watch.js・boat-watch.js） */
 .wlock span:empty { display: none; }
 .wlock[data-why="load"] .wbig { display: none; }
 .wlock[data-why="load"] b::after { content: ""; display: block; width: 28px; height: 28px; margin: 14px auto 0; border-radius: 50%; border: 3px solid rgba(255, 255, 255, .2); border-top-color: #ffd84a; animation: wSpin .9s linear infinite; }
