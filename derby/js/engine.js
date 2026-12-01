@@ -1,7 +1,7 @@
 /* casa DERBY 抽選エンジン（純粋ロジック。DOM に依存しない。Node でもテスト可）
    「みんなでダービー」に寄せた作り:
    - 6頭立て。馬には脚質4タイプ（逃げ・先行・差し・追込）、★能力、調子、過去成績
-   - 距離は 1000m（約57秒）だけ（オーナー指示）。500m・1200m・1600m の作りも残してある、天候（晴/曇/雨）、馬場（芝/ダート）
+   - 距離は 800m（約45秒）だけ（2026-12-01 オーナー「レースの秒数45秒でいいや」。それまでは 1000m・約57秒）。500m・1000m・1200m・1600m の作りも残してある、天候（晴/曇/雨）、馬場（芝/ダート）
    - 倍率はレースを何千回も試走して求めた確率から作る（払い戻し率 PAYOUT_RATE）。単勝は 6点、馬連は 15点
    - 本番のレースも同じ走り方のモデルで 1 回だけ走らせる（結果は本当に走って決まる。ニンジンの加速も効く）
    - レース後にチャンスボールが貯まるとルーレット → ボーナス牧場 */
@@ -72,7 +72,7 @@
      渡さない・6 頭より少ないときは上の POOL。並べ方と乱数の使い方は同じなので、POOL を渡したときと渡さないときの結果は同じ */
   function makeRace(r, pool) {
     const src = Array.isArray(pool) && pool.length >= 6 ? pool : POOL;
-    const dist = 1000; rnd(r); // オーナー指示「1000m にしよう」（全レース 1000m・約57秒。乱数は 1 つ消費して抽選の並びを保つ）
+    const dist = 800; rnd(r); // 2026-12-01 オーナー「レースの秒数45秒でいいや」→ 全レース 800m・約45秒（速さは 1000m・約57秒のときと同じ）。乱数は 1 つ消費して抽選の並びを保つ
     const weather = pick(['sunny', 'cloudy', 'rain'], r);
     const surface = rnd(r) < 0.7 ? 'turf' : 'dirt';
     const horses = shuffle(src, r).slice(0, 6).map((h, i) => {
@@ -177,7 +177,7 @@
        1・2 番手の馬は、2 番手と 3 番手の差が free(m) を超えたぶんに比例して速さを抑える（1m につき k、上限 max）。top2 が無いレースは前と同じ走り */
     const T2 = M2 && race.tune.top2 && Number(race.tune.top2.k) > 0 ? { k: Number(race.tune.top2.k), free: Number(race.tune.top2.free) || 0, max: Number(race.tune.top2.max) || 0.05, from: Number(race.tune.top2.from) || 0 } : null;
     const form = M2 ? race.horses.map((h) => tv('formSigma', 0.012) * gauss(r) + ((tb && tb[h.type]) || 0)) : null;
-    const length = race.dist >= 1600 ? 95 : race.dist >= 1200 ? 67 : race.dist >= 1000 ? 58 : 29; // ゴールまでの基準時間（秒。本物のタイムに合わせる）
+    const length = race.dist >= 1600 ? 95 : race.dist >= 1200 ? 67 : race.dist >= 1000 ? 58 : race.dist >= 800 ? 46 : 29; // ゴールまでの基準時間（秒。本物のタイムに合わせる）
     const INC = incidentOf(race), out = new Array(n).fill(false), outAt = new Array(n).fill(0);
     const run = { t: 0, done: 0, pos, finish, speed, length, n, out, outAt, incident: INC, fallT: null };
     run.step = function (dt) {
