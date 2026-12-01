@@ -108,7 +108,7 @@
   top.insertBefore(el('<span class="v2bonus" id="v2bonus">初参加は<b>2票！</b></span>'), top.querySelector('#v2testTag').nextSibling);
   /* レースとレースの間（m-wait）: 上の大きな枠（遊び方・前のレースの結果）と、下の大きな時計（次のレース）。リプレイは m-hl・パドックは映像をそのまま見せる */
   stageEl.appendChild(el('<div class="v2wait" id="v2wait">' +
-    '<div class="wpg how" id="v2wpHow"><h3>遊び方</h3><div class="bn" id="v2howBonus"><b>初参加は 2票！</b><span>初めて投票するスマホは もう1票</span></div><ol>' + /* 初参加ボーナス（2026-10-24） */
+    '<div class="wpg how" id="v2wpHow"><h3>あそびかた</h3><div class="bn" id="v2howBonus"><b>初参加は 2票！</b><span>初めて投票するスマホは もう1票</span></div><ol>' + /* 初参加ボーナス（2026-10-24） */
       '<li><b>QR をスマホで読む</b><span>アプリは要りません</span></li>' +
       '<li><b>会計番号と ニックネームを入れる</b></li>' /* 2026-10-24 文字帳 w0217: 「会計番号は 2 けた」を消す */ +
       '<li><b>1着と2着を 順番どおりに当てる</b><span>締切までは 選び直せます</span></li>' +
@@ -162,7 +162,7 @@
   // 発走の時刻を過ぎても結果（seed）がまだ届かないとき（電波が悪い）: 映像の上に小さく。届いたら消えて、その時刻のところから走りを見せる（結果はいつも本物）
   stageEl.appendChild(el('<div class="v2hold" id="v2hold"><b>まもなく スタート</b><span>そのまま お待ちください</span></div>'));
   stageEl.appendChild(el('<div class="v2net" id="v2net">通信中…</div>'));
-  stageEl.appendChild(el('<div class="v2net v2key" id="v2key"><b>このテレビは設定が必要です</b><span>スタッフにお知らせください</span><small>（スタッフの方へ）テレビの合言葉がありません。\n管理画面のテレビの URL で開き直すか、管理画面の「進行役にする」で選んでください</small></div>'));
+  stageEl.appendChild(el('<div class="v2net v2key" id="v2key"><b>このテレビは設定が必要です</b><span>スタッフにお知らせください</span><small>（スタッフの方へ）テレビの合言葉がありません\n管理画面のテレビの URL で開き直すか、管理画面の「進行役にする」で選んでください</small></div>'));
   stageEl.appendChild(el('<div class="v2snd" id="v2snd">決定ボタン（OK）を押すと音が出ます</div>'));
   // 進行役のテレビ（2026-10-19）: 管理画面で「進行役にする」を押されている間だけ、上の帯のまん中に確認の 4 けたの数字（オーナーが管理画面の数字と見くらべる）
   stageEl.appendChild(el('<div class="v2pair" id="v2pair" aria-live="polite"><small id="v2pairLbl">進行役の確認</small><b id="v2pairCode"></b></div>'));
@@ -261,7 +261,7 @@
     if (refreshing && performance.now() - refreshing < 30000) return;
     refreshing = performance.now();
     try { applyState(await C.state()); badStore = false; }
-    catch (e) { sseErr = true; badStore = !!(e && e.code === 'no_store'); if (badStore) { const n = $('v2net'); n.classList.add('show', 'full'); n.innerHTML = '<b>このテレビは設定が必要です</b><span>スタッフにお知らせください</span><small>（スタッフの方へ）店舗「' + esc(STORE) + '」が見つかりません。<br>管理画面のテレビの URL で開き直してください</small>'; } } // 画面全体を覆う（ふつうの画面や QR を出さない）
+    catch (e) { sseErr = true; badStore = !!(e && e.code === 'no_store'); if (badStore) { const n = $('v2net'); n.classList.add('show', 'full'); n.innerHTML = '<b>このテレビは設定が必要です</b><span>スタッフにお知らせください</span><small>（スタッフの方へ）店舗「' + esc(STORE) + '」が見つかりません<br>管理画面のテレビの URL で開き直してください</small>'; } } // 画面全体を覆う（ふつうの画面や QR を出さない）
     finally { refreshing = 0; }
   }
   // 古いレースは捨てる（何日もつけっぱなしのテレビでメモリが増え続けないように）
@@ -1303,7 +1303,7 @@
       if (!$('board').hidden || ph === 'winner' || (ph === 'done' && view && view.runAt && t > view.runAt + 20000)) { tx = 'レース結果'; c = 'res'; } // 2026-10-23 見直し: 勝ち馬のあと〜着順掲示板の 1 秒ほど（done）に「LIVE レース中」へ戻っていた
       else if (ph === 'replay') tx = $('tagPhoto').classList.contains('show') ? (/2着/.test($('tagPhoto').textContent) ? '2着 写真判定中' : '写真判定中') : 'リプレイ'; // v4: 2 着争いの写真判定
       else if (pre || ph === 'idle') { tx = '投票締切・まもなく発走'; c = 'race'; } // 赤のままだと警告に見える（締切の瞬間は「締切ました」が出る）
-      else { tx = stageEl.classList.contains('bc-final') ? 'LIVE　ゴール前' : 'LIVE　レース中'; c = 'live'; }
+      else { tx = stageEl.classList.contains('bc-final') ? 'ゴール前' : 'レース中'; c = 'live'; }
       stageEl.classList.toggle('st-soon', ph === 'replay' && $('board').hidden); // リプレイ・写真判定のあいだは下の帯を「結果はまもなく」に（途中から見た人にも分かる）
     } else if (m === 'result') { tx = '結果発表'; c = 'res'; } // 結果画面の札はずっと「結果発表」（札の右が前のレースの発走時刻なので、次のレースの案内は右下の枠で出す）
     if (m !== 'live') stageEl.classList.remove('st-soon');
