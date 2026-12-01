@@ -396,7 +396,7 @@
   function lock(why) {
     const t = why === 'usage' ? [TX.usage, TX.usageSub] : why === 'nogl' ? [TX.noGl, TX.noGlSub] : why === 'load' ? [TX.loading, ''] : why === 'login' ? [TX.login, TX.loginSub] : why === 'over' ? [TX.over, TX.overSub] : why === 'void' ? [TX.voided, ''] : [TX.noVote, VIEW === 'map' ? TX.noVoteSubMap : TX.noVoteSub3d];
     const k = why + '|' + t[0];
-    if (last.lock !== k) { last.lock = k; $('wLockT').textContent = t[0]; $('wLockS').textContent = t[1]; $('wLock').dataset.why = why; $('wLock').classList.add('show'); $('bwStage').classList.add('w-locked'); $('wMine').hidden = true; }
+    if (last.lock !== k) { last.lock = k; $('wLockT').textContent = t[0]; $('wLockS').textContent = t[1]; (function (e) { /* 2026-12-01 折れ方: 文を句読点の切れ目ごとに span で包み、まとまりの途中で折らない（前は「…テレビと同／じ画面で」）。見える文字は同じ・innerHTML は使わない */ const m = e.textContent.match(/[^、。]+[、。]*|[、。]+/g); if (!m || m.length < 2) return; e.textContent = ''; m.forEach(function (x) { const s = document.createElement('span'); s.textContent = x; e.appendChild(s); }); })($('wLockS')); $('wLock').dataset.why = why; $('wLock').classList.add('show'); $('bwStage').classList.add('w-locked'); $('wMine').hidden = true; }
   }
   function unlock() { if (last.lock !== 'open') { last.lock = 'open'; $('wLock').classList.remove('show'); $('bwStage').classList.remove('w-locked'); $('wMine').hidden = false; } }
   const celeDone = {}; let celeT = 0;
