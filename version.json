@@ -1,9 +1,9 @@
 {
- "v": "b262",
+ "v": "b263",
  "files": [
   {
    "path": "index.html",
-   "sha256": "534257f6f6ca84760f98a5648c890e2d42873d0c52f0da889a5acf64db92c00f"
+   "sha256": "787fa625503a66b558d64a98aea47d9b09344a259f25b2710969c034ee713bd3"
   },
   {
    "path": "manifest.webmanifest",
@@ -315,7 +315,7 @@
   },
   {
    "path": "derby/css/style.css",
-   "sha256": "6ba6fd7949c9fad948e64674c23aaf99b24fa4e386a4a9933ce06bce51040ccf"
+   "sha256": "b8a5e510259023a8aac43899b9024867251aa6fe25e6eba1110c1e9ae90e6172"
   },
   {
    "path": "derby/icon-derby-180.png",
@@ -323,7 +323,7 @@
   },
   {
    "path": "derby/index.html",
-   "sha256": "e14719e48ee2fa9f301772c799c588c528c90b325034c0840fd79ddc438446f3"
+   "sha256": "2740f36da72719824618e4ca49d10a8638fb1efbcd294bb21b88c63ff029ed5f"
   },
   {
    "path": "derby/js/audio.js",
@@ -455,7 +455,7 @@
   },
   {
    "path": "derby/v2/tv-boat.css",
-   "sha256": "e789f21ac052c0ccd5c38a245cecc684c8e1383eb32175e78dc87b6ab01ccd53"
+   "sha256": "b5a5064d53843ed2c05de57323973af2d9bfa964f2d77c9707ec7c83a6581f3d"
   },
   {
    "path": "derby/v2/tv-boat.js",
@@ -463,11 +463,11 @@
   },
   {
    "path": "derby/v2/tv.css",
-   "sha256": "720ad68ae2b6dcecbc4bf252b38e9d55e530ec5f3a776da2d9118dce428ff81b"
+   "sha256": "79d498eb60c7f424d31acaca45289c49330b487876f77a791afb76c1d2ccc3e0"
   },
   {
    "path": "derby/v2/tv.js",
-   "sha256": "5646bcb80e1c39a51a2d6fc3fd89ae3996b9905bf65a1175612538b025d6a9bd"
+   "sha256": "aae8cee078b43016030d644db1f3e8281af88190104b72648a0fbb7501be5dcb"
   },
   {
    "path": "derby/v2/tvhealth.js",
@@ -479,11 +479,11 @@
   },
   {
    "path": "derby/v2/watch.css",
-   "sha256": "19bdbe3243d7ea636e2fb0de557051cc057c5f1f066dcdf836fd41f9a6399b0b"
+   "sha256": "37b864915daa86687d6ae7cf95567e9f19c7c84fe79f112ac477d2f2d22e7e3b"
   },
   {
    "path": "derby/v2/watch.js",
-   "sha256": "99fc003519ead62d7b6215cd47f1a1ce600744509cd56aaeb9c27b7f964862e7"
+   "sha256": "b20b43538b156f6db4679440883b397407434ec455ba249bf3425aa131395789"
   },
   {
    "path": "derby/v2/tv-sound-guard.js",
