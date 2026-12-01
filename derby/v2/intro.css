@@ -48,3 +48,13 @@
 #introOv .skip { margin: -6px 0 0; }
 @media (max-height: 700px) { #introOv .pic, #introOv .pic svg { width: 64px; height: 54px; } #introOv .st { grid-template-columns: 64px minmax(0, 1fr); padding: 8px 10px 8px 6px; } #introOv h1 { font-size: 20px; } #introOv .logo img { width: 120px; } #introOv .in { gap: 10px; } }
 @media (max-height: 600px) { #introOv .logo { display: none; } #introOv .st::before { top: -6px; width: 22px; height: 22px; font-size: 13px; } }
+/* 2026-12-01 AIっぽさ消し（文字と余白）: 説明の文は意味のまとまり（v2/intro.js の PH）の途中で折らない。幅のせまい画面（340px 以下）は今までどおり字の途中でも折る（行を増やさない）。
+   高さに余裕のある画面（680px 以上）だけ、説明の文の行間を日本語向けに広げ（1.4 → 1.6）、板の内側の余白を 4 の倍数にそろえる。低い画面は 1 画面に収める決まりを優先して今までどおり */
+#introOv p span { display: inline-block; }
+#introOv .st p, #introOv .two p { line-break: strict; }
+@media (max-width: 340px) { #introOv p span { display: inline; } }
+@media (min-height: 680px) {
+  #introOv .st p { line-height: 1.6; }
+  #introOv .two p { margin-top: 0; line-height: 1.6; }
+  #introOv .st { padding: 12px 12px 12px 8px; }
+}
