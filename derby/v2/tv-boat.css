@@ -495,3 +495,11 @@
 #boatOv::before { transition: opacity .5s ease; }
 #boatOv.on-film::before { opacity: 0; }
 #boatOv.on-film::after { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 80px; z-index: -1; background: linear-gradient(180deg, #0a2450, #0b2a5c); animation: boFade .5s ease-out both; }
+
+/* ---------- 2026-12-01 AIっぽさ消し（スキル ai-ppusa-keshi）: 字だけ。色・光・動き・題と数字の極太・並べ方は変えない ----------
+   ⑥ 日本語にかかったマイナスの字間を 0 に（得意の札「まくり差し」。QR の下の文 -0.01em は、0 にすると枠の左右いっぱいになるのでそのまま）
+   ⑥ 2 行の説明「スマホで／1着・2着を選ぶ」の行間 1.35 → 1.5
+   折れ方: 2 行になる文は、決めた所でだけ折れる（keep-all。はみ出しそうなら anywhere で折る） */
+.is-vote .bo-ct .ty { letter-spacing: 0; }
+.bo-cd .h { line-height: 1.5; }
+.bo-cd .h, .bo-how .l, .bo-how .hw small, .bo-qrp h3 { word-break: keep-all; overflow-wrap: anywhere; line-break: strict; }
