@@ -1730,3 +1730,21 @@
    QR の一辺は tv.js がマスの整数倍で決める（--qh は CSS で変えられない）ので、箱のほうを細くする: 外側の白いふち 4px をやめ、内側の白い余白を 10→7px（QR のまわりの白は 3 マス＋7px で 4 マス以上のまま）、右へ 4px。下端はそのまま */
 #stage.v2.m-hl .v2qr { right: 9px; top: 596px; padding: 7px; box-shadow: 0 0 0 5px var(--orange), 0 14px 30px rgba(0, 0, 0, .35); }
 #stage.v2.m-hl .v2qr.xshut { box-shadow: 0 0 0 5px #8a96a6, 0 14px 30px rgba(0, 0, 0, .35); }
+
+/* ---------- 2026-12-01 AIっぽさ消し（スキル ai-ppusa-keshi）: 字と余白だけ。色・光・動き・題と数字の極太・並べ方・場面の位置は変えない ----------
+   ⑥ 日本語にかかったマイナスの字間を 0 に（馬の名前・調子の言葉・スタンプの説明。倍率や残り時間は欧文の数字なのでそのまま）
+   ⑥ 2 行になる説明の文の行間を広げる（1.2〜1.4 → 1.5〜1.7。スタンプの枠は高さいっぱいなので変えない）
+   ⑥ 説明の文だけ一段細く（遊び方の 2 行目・スタッフ向けの注意書き: 900 → 700。題・数字・札は 900 のまま）
+   ⑦ 遊び方・演出のヒントの枠の内側の余白の端数を 4 の倍数に（26/22 → 24/24、間 14・18 → 16）
+   折れ方: 2 行になる文は、決めた所（改行）でだけ折れる。幅が足りなくなっても言葉の途中では折らない（keep-all）＋はみ出しそうなら折る（anywhere） */
+#stage.v2 .horse .l1 b { letter-spacing: 0; }
+#stage.v2 .horse .v3cd small { letter-spacing: 0; }
+.v2wait .ecard .r .nm { letter-spacing: 0; }
+.v2wait .stamp .st-box .sb { letter-spacing: 0; }
+.v2info .cd .cdl span { line-height: 1.5; }
+.v2qr .nv .nv2 { line-height: 1.6; }
+.v2net.full small, .v2key small { line-height: 1.7; font-weight: 700; }
+.v2wait .how li span { font-weight: 700; }
+.v2wait .how { padding: 24px 40px; gap: 16px; }
+.v2wait .hint { padding: 24px 40px; gap: 16px; }
+.v2info .cd .cdl span, .v2qr .nv .nv2, .v2net.full small, .v2key small, .v2wait .hint h3, .v2wl .none, .v2res .rsub .thx { word-break: keep-all; overflow-wrap: anywhere; line-break: strict; }
