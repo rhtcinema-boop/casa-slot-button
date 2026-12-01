@@ -22,12 +22,12 @@ main.wide { max-width: 1240px; }
 .panel.sub { background: var(--panel2); margin: 10px 0; }
 .panel.sub h3 { font-size: 14px; }
 .panel.quiet { background: transparent; }
-.hint { color: var(--sub); font-size: 13px; margin: 4px 0 10px; }
+.hint { color: var(--sub); font-size: 13px; line-height: 1.6; margin: 4px 0 10px; }
 .hint b { color: var(--text); }
 .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); }
 .row:first-of-type { border-top: 0; }
 .row .lbl { flex: 1; min-width: 0; }
-.row .lbl small { display: block; color: var(--sub); font-size: 12px; }
+.row .lbl small { display: block; color: var(--sub); font-size: 12px; line-height: 1.6; }
 .btn { height: 44px; padding: 0 16px; border: 0; border-radius: 12px; background: linear-gradient(180deg, #f3d675, #a77a1f); color: #1a1204; font-size: 15px; font-weight: 700; white-space: nowrap; cursor: pointer; }
 .btn.ghost { background: #232329; color: var(--text); border: 1px solid var(--line); }
 .btn.danger { background: #7a211a; color: #fff; }
@@ -47,7 +47,7 @@ label.f span { display: block; color: var(--sub); font-size: 13px; margin-bottom
 .stepper button:active { background: var(--gold); color: #1a1204; }
 .stepper input.pv { width: 84px; height: 40px; text-align: center; font-weight: 700; font-size: 18px; padding: 0 4px; border-radius: 10px; -moz-appearance: textfield; appearance: textfield; }
 .stepper input.pv::-webkit-outer-spin-button, .stepper input.pv::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
-.stepper i { font-style: normal; color: var(--sub); font-size: 12px; min-width: 22px; }
+.stepper i { white-space: nowrap; flex: none; font-style: normal; color: var(--sub); font-size: 12px; min-width: 22px; }
 .err { color: var(--ng); font-size: 14px; margin: 6px 0; }
 .okmsg { color: var(--ok); font-size: 14px; margin: 6px 0; }
 .warnmsg { color: var(--warn); font-size: 14px; margin: 6px 0; }
@@ -96,14 +96,14 @@ tr.now td { background: rgba(233, 194, 94, .07); }
 #login { max-width: 420px; margin: 40px auto; }
 /* 2026-10-20 オーナー「位置を変えて 画面の真ん中に大きく表示」: ログインの枠を画面の上下・左右の真ん中に、文字と入力欄を大きく（admin.js が main に .loginv を付ける） */
 main.loginv { min-height: calc(100vh - 53px); min-height: calc(100dvh - 53px); display: flex; align-items: center; justify-content: center; padding-top: 24px; padding-bottom: 24px; }
-main.loginv #login { width: 100%; max-width: 560px; margin: 0 auto; padding: 32px 36px 30px; border-radius: 22px; }
+main.loginv #login { width: 100%; max-width: 560px; margin: 0 auto; padding: 32px 36px 32px; border-radius: 22px; }
 main.loginv #login h3 { font-size: 30px; margin-bottom: 8px; }
-main.loginv #login .hint { font-size: 18px; margin: 0 0 18px; }
+main.loginv #login .hint { font-size: 18px; margin: 0 0 20px; }
 main.loginv #login label.f span { font-size: 17px; margin-bottom: 6px; }
 main.loginv #login input[type=password] { height: 62px; font-size: 24px; border-radius: 14px; padding: 0 16px; }
 main.loginv #login .err { font-size: 16px; min-height: 24px; }
 main.loginv #login .acts .btn { height: 62px; min-width: 180px; font-size: 20px; border-radius: 14px; }
-@media (max-width: 560px) { main.loginv #login { padding: 24px 20px 22px; } main.loginv #login h3 { font-size: 26px; } main.loginv #login .acts .btn { width: 100%; } }
+@media (max-width: 560px) { main.loginv #login { padding: 24px 20px 24px; } main.loginv #login h3 { font-size: 26px; } main.loginv #login .acts .btn { width: 100%; } }
 .empty { color: var(--sub); text-align: center; padding: 20px 0; }
 .mono { font-family: ui-monospace, Menlo, monospace; font-size: 13px; }
 a { color: var(--info); word-break: break-all; }
@@ -185,7 +185,7 @@ details.fold > .in { padding: 0 0 6px; }
 .bulk input[type=number] { width: 96px; }
 .bulk .t { color: var(--sub); font-size: 13px; padding-bottom: 8px; }
 .pv-list { max-height: 560px; overflow-y: auto; }
-.pv-list td { padding: 5px 6px; }
+.pv-list td { padding: 4px 6px; }
 .side { position: sticky; top: 72px; }
 @media (max-width: 1000px) { .side { position: static; } }
 .status { display: inline-block; min-width: 56px; text-align: center; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 700; white-space: nowrap; }
@@ -203,7 +203,7 @@ header h1.logo-h1 img { display: block; width: 98px; height: 32px; pointer-event
 /* 詳細の調整（店舗には見せない）: 演出は 1 行に「出す」「当たる」の 2 つ */
 .cue-row { display: flex; align-items: center; gap: 10px 14px; padding: 10px 0; border-top: 1px solid var(--line); flex-wrap: wrap; }
 .cue-row .cn { flex: 1 1 220px; min-width: 0; font-weight: 700; font-size: 15px; }
-.cue-row .cn small { display: block; color: var(--sub); font-weight: 400; font-size: 12px; }
+.cue-row .cn small { display: block; color: var(--sub); font-weight: 400; font-size: 12px; line-height: 1.6; }
 .cue-row .cs { display: flex; gap: 12px; flex-wrap: wrap; }
 .mini { display: flex; align-items: center; gap: 6px; }
 .mini > span { color: var(--sub); font-size: 13px; min-width: 40px; }
@@ -226,7 +226,7 @@ header h1.logo-h1 img { display: block; width: 98px; height: 32px; pointer-event
   header h1.logo-h1 img { width: 80px; height: 26px; }
   header .lab, #who { display: none; }
   nav.tabs { padding: 8px 10px 0; gap: 4px; }
-  nav.tabs button { font-size: 14px; height: 44px; border-radius: 10px; }
+  nav.tabs button { flex: 1 1 auto; font-size: 14px; height: 44px; border-radius: 10px; } /* 2026-12-01: 字数に合わせた幅（「スタンプ」が切れていた） */
   main { padding: 8px 10px 60px; }
   .panel { padding: 12px; border-radius: 14px; }
   .savebar { margin: 12px -10px 0; padding-left: 10px; padding-right: 10px; }
@@ -267,7 +267,7 @@ header h1.logo-h1 img { display: block; width: 98px; height: 32px; pointer-event
 .pair { margin-top: 12px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel2); }
 .pair .phd { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
 .pair .phd b { font-size: 16px; color: var(--text); }
-.pair .phd small { color: var(--sub); font-size: 13px; }
+.pair .phd small { color: var(--sub); font-size: 13px; line-height: 1.6; }
 .pair .phd .sp { flex: 1; }
 .pair .pnow { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 8px 0 4px; font-size: 15px; }
 .pair .pnow b { font-size: 16px; }
@@ -309,7 +309,7 @@ button.rowlink i { font-style: normal; font-size: 24px; color: var(--dim); }
   .tvrow .nm { font-size: 15px; line-height: 1.25; }
   .tvrow .nm .chip { display: block; width: max-content; margin: 2px 0 0; }
   .tvrow .seg { display: inline-flex; }
-  .tvrow .seg button { min-width: 0; flex: none; padding: 0 9px; font-size: 13px; height: 40px; }
+  .tvrow .seg button { min-width: 0; flex: none; padding: 0 8px; font-size: 13px; height: 40px; }
   .tvrow .seg button.on::before { content: '✓'; margin-right: 2px; }
   table.cards td:empty { display: none; }
   .tvrow [data-act="tv-reload"] { padding: 0 8px; font-size: 13px; }
@@ -391,8 +391,8 @@ h3 .qsub { font-size: 13px; font-weight: 400; color: var(--sub); margin-left: 6p
   .seg.q3 button { min-width: 0; font-size: 14px; }
   .seg.q4 button { padding: 0 4px; font-size: 12px; line-height: 1.25; white-space: normal; }
   /* 2026-10-28: 5 択（最もなめらか（演出なし）を足した）。スマホは 1 列のまま 2〜3 行に折り返す */
-  .seg.q5 button { height: auto; min-height: 56px; padding: 4px 3px; font-size: 11px; line-height: 1.2; word-break: break-all; }
-  .tvrow .tvq .seg.q5r button { height: auto; min-height: 40px; padding: 3px 2px; font-size: 11px; line-height: 1.2; white-space: normal; word-break: break-all; }
+  .seg.q5 button { height: auto; min-height: 56px; padding: 4px 3px; font-size: 11px; line-height: 1.2; }
+  .tvrow .tvq .seg.q5r button { height: auto; min-height: 40px; padding: 3px 2px; font-size: 11px; line-height: 1.2; white-space: normal; }
 }
 
 /* 2026-10-20 オーナー決定: 金額の単位「pt」（数字のすぐ後ろ・数字より少し小さく） */
@@ -442,7 +442,9 @@ details.fold > .in.explain { margin: 0 0 6px; }
 
 /* ===== 2026-10-23 デザインの見直し（オーナー「レイアウトからはみ出てるとかある」）: 見た目はそのまま、はみ出し・切れ・ずれを直す ===== */
 /* 日本語は言葉の切れ目で折り返す（「看/板」「ま/だ」のような切れ方をなくす。対応していないブラウザは今まで通り）。長い英数字は箱の中で折り返す */
-body { word-break: auto-phrase; overflow-wrap: break-word; }
+body { word-break: keep-all; overflow-wrap: anywhere; line-break: strict; } /* 2026-12-01: 字の途中では折らない。折れる所は admin.js の AdminKugiri が文節の切れ目に入れる <wbr> と、句読点・空白（iPhone で効かない auto-phrase はやめた） */
+nobr { white-space: nowrap; }
+.hint, .explain .exl li, .qnotes li, .row .lbl small { text-wrap: pretty; }
 .nw { display: inline-block; max-width: 100%; }
 /* お知らせ（下の黒い帯）: 画面の半分の幅で細長く折り返していた → 文の長さに合わせて最大 560px */
 #toast { width: max-content; max-width: min(560px, calc(100vw - 32px)); text-align: center; }
@@ -606,7 +608,7 @@ details.fold > summary small { color: var(--sub); font-size: 13px; }
   nav.tabs button { height: 48px; font-size: 16px; }
   main { max-width: 1000px; padding: 8px 24px 96px; }
   main.wide { max-width: 1160px; }
-  .panel { padding: 22px 24px; margin: 24px 0; border-radius: 16px; }
+  .panel { padding: 24px; margin: 24px 0; border-radius: 16px; }
   .panel h3 { font-size: 22px; font-weight: 900; margin: 0 0 14px; letter-spacing: .02em; }
   .panel h3 .auto { font-size: 13px; color: var(--sub); }
   .panel.sub h3 { font-size: 18px; }
@@ -629,7 +631,7 @@ details.fold > summary small { color: var(--sub); font-size: 13px; }
 
   /* 表（共通）: 見出し 14px・本文 15px・1 行 44px 以上・数字は右ぞろえ */
   table { font-size: 15px; }
-  th, td { padding: 11px 10px; border-top-color: var(--line); }
+  th, td { padding: 12px 10px; border-top-color: var(--line); }
   th { font-size: 14px; color: var(--sub); font-weight: 700; }
   td.n { font-size: 15px; }
   td small.pt { font-size: .75em; }
@@ -647,8 +649,8 @@ details.fold > summary small { color: var(--sub); font-size: 13px; }
   /* 今日 */
   .tvstrip { gap: 8px; margin: 0 0 16px; }
   .tvstrip .lb { font-size: 14px; }
-  .tvstrip .chip { font-size: 14px; padding: 5px 12px; }
-  .nowcard { padding: 16px 22px; margin: 0 0 4px; border-radius: 16px; }
+  .tvstrip .chip { font-size: 14px; padding: 4px 12px; }
+  .nowcard { padding: 16px 24px; margin: 0 0 4px; border-radius: 16px; }
   .nowcard .big { font-size: 22px; font-weight: 900; }
   .nowcard .big .mono { font-size: 30px; font-weight: 900; }
   .nowcard .sub { font-size: 15px; margin-top: 4px; }
@@ -736,7 +738,7 @@ details.fold > summary small { color: var(--sub); font-size: 13px; }
   .tvrow .tvq .seg button { height: 40px; min-width: 120px; font-size: 14px; }
   .tvqhint { margin-top: 16px; }
   .tvall { margin-top: 12px; }
-  .pair { margin-top: 24px; padding: 18px 20px; border-radius: 16px; }
+  .pair { margin-top: 24px; padding: 20px; border-radius: 16px; }
   .pair .phd b { font-size: 18px; }
   .pair .phd small, .pair .pnow small { font-size: 14px; }
   .pair .pnow { font-size: 16px; }
@@ -752,7 +754,7 @@ details.fold > summary small { color: var(--sub); font-size: 13px; }
   /* 調整: 設定名 16px・説明 13px・数値 18px 太字・±ボタン 44px・数字の欄は全部同じ幅で右の 1 列にそろえる・1 行 72px */
   .row { min-height: 72px; padding: 14px 0; gap: 24px; }
   .row .lbl { font-size: 16px; font-weight: 700; line-height: 1.45; }
-  .row .lbl small { font-size: 13px; font-weight: 500; margin-top: 2px; line-height: 1.5; }
+  .row .lbl small { font-size: 13px; font-weight: 500; margin-top: 2px; line-height: 1.6; }
   .row > .stepper, .row.fixed .fixv, .row > .check.tog { width: 252px; justify-content: flex-end; }
   .stepper { gap: 6px; }
   .stepper button { width: 44px; height: 44px; font-size: 16px; border-radius: 12px; }
@@ -870,7 +872,7 @@ nav.tabs button.on, .btn[aria-pressed="true"], .wdays label.on { background: lin
   .tt-rows input.pay { font-weight: 900; }
   .tt-rows th { font-size: 14px; }
   .tpl .tt-rows tr:first-child th:nth-child(2) { font-size: 14px; font-weight: 700; color: var(--sub); }
-  .bulk .btn, .bulk .btn.sm { height: 44px; font-size: 16px; padding: 0 18px; }
+  .bulk .btn, .bulk .btn.sm { height: 44px; font-size: 16px; padding: 0 16px; }
   .side .panel > h3 { font-size: 20px; gap: 10px; }
   .pv-list th { font-size: 14px; padding: 8px 6px; }
   .pv-list td { height: 50px; padding: 4px 6px; font-size: 16px; border-top-color: var(--line); }
@@ -879,7 +881,7 @@ nav.tabs button.on, .btn[aria-pressed="true"], .wdays label.on { background: lin
   .tt-layout ~ .savebar #ttsave::before { margin-right: 0; }
 
   /* テレビ: 店の行 約 110px（店名＋今のゲームは左に 2 段、右は 上 SLOT/DERBY・読み込み直す／下 画質）・店名 20px・今のゲーム 16px 太字・区切りをはっきり */
-  .tvrow { grid-template-columns: minmax(0, 1fr) auto auto; grid-template-areas: "nm seg rl" "nm q q"; padding: 9px 0; gap: 8px 12px; min-height: 0; border-top: 1px solid var(--line2); }
+  .tvrow { grid-template-columns: minmax(0, 1fr) auto auto; grid-template-areas: "nm seg rl" "nm q q"; padding: 8px 0; gap: 8px 12px; min-height: 0; border-top: 1px solid var(--line2); }
   .tvrow:first-of-type { border-top: 1px solid var(--line2); }
   #tvPanel > .hint:first-of-type { margin-bottom: 16px; }
   .tvrow .nm { align-self: center; font-size: 20px; line-height: 1.3; }
@@ -1171,14 +1173,14 @@ input.tm { font-variant-numeric: tabular-nums; text-align: center; }
   table.ppl td.bal .pbar { width: 64px; height: 6px; }
   table.ppl td:not(.head):not(.bal) { font-size: 12px; }
 }
-.stpdays tr.offnote td { font-size: 12px; color: var(--dim); padding: 6px 4px; border: 0; background: transparent; }
-@media (max-width: 640px) { table.stpdays tr.offnote { padding: 6px 2px; border-top: 0; } }
+.stpdays tr.offnote td { font-size: 12px; line-height: 1.6; color: var(--dim); padding: 6px 4px; border: 0; background: transparent; }
+@media (max-width: 640px) { table.stpdays tr.offnote { padding: 6px 2px; border-top: 0; } table.stpdays tr.offnote td:not(.head):not(.k3):not(.rc) { line-height: 1.6; } }
 /* スタンプ 3 回目（ChatGPT 93 点の指摘） */
 .stpmove .stat small b.em { color: var(--text); font-weight: 800; }
 .cmp .was { line-height: 1.4; }
 @media (max-width: 640px) {
-  .cmpgrid { gap: 7px; }
-  .cmp { padding: 12px 11px; gap: 3px; }
+  .cmpgrid { gap: 8px; }
+  .cmp { padding: 12px; gap: 4px; }
   .cmp .was { font-size: 12px; }
   /* 日ごと（カード）: 日付とレース数 → 主な 3 つ（投票数・参加人数・1 人あたり）を大きく 3 列 → ほかは小さく 2 行 */
   table.stpdays tr.pre, table.stpdays tr.post { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px 10px; padding: 12px 4px 14px; }
