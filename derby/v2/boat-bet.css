@@ -414,3 +414,8 @@ body.boat .mine.tk .mk { color: var(--ink); } body.boat .mine.tk .mk .vn, body.b
 /* 結果の券: 1 枚まるごと見える大きさにしたら、狭い画面で小さくなりすぎた → 幅の 70% より小さくしない（入らない分は欄の中で動く・下の端はうすく消える） */
 .scr.b-result .btks .mine.tk .tkt { width: min(100%, max(80%, calc((100cqh - 26px) * 1.594))); }
 .os-s .scr.b-result .btks .mine.tk .tkt { width: min(100%, max(80%, calc((100cqh - 22px) * 1.594))); }
+/* ---------- 2026-12-01 折れ方（オーナー「意味が切り替わった所で改行する」） ----------
+   あそびかた（4 枚）の文は意味のまとまり（v2/boat-bet.js の INTRO の ph）で包み、途中で折らない（前は「…読むだけ。1／レースに」）。340px 以下の画面は今までどおり（行を増やさない） */
+.b-intro .icard p span { display: inline-block; max-width: 100%; }
+@media (max-width: 340px) { .b-intro .icard p span { display: inline; } }
+.howcard .hw span, .b-intro .icard p, .bnote, .hitmsg { line-break: strict; }
