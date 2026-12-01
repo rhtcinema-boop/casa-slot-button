@@ -1002,7 +1002,7 @@ b[data-bt] { display: inline-block; }
    近走を 2 行目に分けていつも 2 行にし（.kin。前は長い物だけ 3 行に折れていた）、点の間・行の間を詰めたので、行の高さは前より高くならない */
 .btr .bn { gap: 2px; }
 .btr .bn b { line-height: 1.35; }
-.btr .bn small { font-size: 13.5px; line-height: 1.2; letter-spacing: -.01em; }
+.btr .bn small { font-size: 13.5px; line-height: 1.2; letter-spacing: 0; } /* 2026-12-01 日本語にマイナスの字間をかけない（前 -.01em） */
 .btr .bn small i { margin: 0 -.12em; }
 .btr .bn small .kin { display: block; }
 .os-s .btr { padding-top: 0; padding-bottom: 0; }
@@ -1044,3 +1044,13 @@ b[data-bt] { display: inline-block; }
 .dock .vstat { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } @media (max-width: 360px) { .dock .vstat { font-size: 12.5px; } }
 .bonusbox .btn { grid-column: 2; grid-row: 1 / 3; width: auto; min-height: 46px; padding: 6px 14px; }
 .bonusbox .btn, .os-s .bonusbox .btn { grid-row: 1; } .bonusbox > b { align-self: center; } /* 説明の行を消したので 1 段だけ（2 段目の空きを作らない） */
+/* ---------- 2026-12-01 AIっぽさ消し（文字）＋折れ方（オーナー「意味が切り替わった所で改行する」） ----------
+   .ph: 知らせ・注意書きの文を句読点の切れ目ごとに包んだまとまり（v2/bet.js・boat-bet.js の phrOne）。まとまりの途中では折れない（幅に入らない長いまとまりだけ、中で折れる）
+   .wrap2（2 行になる馬名・名前）: 言葉の切れ目（<wbr>）と空白だけで折る。入らない長い名前は今までどおり字の途中でも折る（overflow-wrap: anywhere）。小さい「ッ」「ー」を行の頭に置かない
+   .err: 2 行になることがある注意書きの行間を日本語向けに（前は指定なし≒1.45） */
+.ph { display: inline-block; max-width: 100%; }
+.wrap2 { word-break: keep-all; line-break: strict; }
+.btr .bn b { word-break: keep-all; overflow-wrap: anywhere; line-break: strict; }
+.note, .err, .lead, .sub, .vstat, .toast, .splash .slow { line-break: strict; }
+.err { line-height: 1.6; }
+.splash .slow, .lead { text-wrap: balance; }
