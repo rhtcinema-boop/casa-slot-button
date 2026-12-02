@@ -63,13 +63,17 @@ button { font-family: inherit; }
 .win .wl { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "bill nk nk" "bill meta wa"; column-gap: 12px; row-gap: 2px; align-items: center; }
 .win .bill { grid-area: bill; min-width: 64px; text-align: center; font-family: var(--display); font-weight: 900; font-size: 40px; line-height: 1.05; color: #fff; font-variant-numeric: tabular-nums; }
 .win .nk { grid-area: nk; min-width: 0; font-size: 17px; color: #fff; overflow: hidden; white-space: nowrap; line-height: 1.3; }
-.win .meta { grid-area: meta; min-width: 0; font-size: 13px; color: var(--dim); line-height: 1.6; }
+.win .meta { grid-area: meta; min-width: 0; font-size: 13px; color: var(--dim); line-height: 1.6; line-break: strict; }
+/* 2026-12-02: 補足と額は 1 つの段（.r2）に並べる。補足は 1 行のまま（時刻・組み合わせ・札の途中で折らない）。額が大きくて横に入らないときは、額だけが次の行の右端へ下がる */
+.win .r2 { grid-column: 2 / -1; grid-row: 2; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; column-gap: 12px; row-gap: 2px; }
+.win .r2 .meta { flex: 0 1 auto; }
+.win .r2 .wa { flex: none; margin-left: auto; align-self: flex-end; }
 .win .wa { grid-area: wa; justify-self: end; align-self: end; white-space: nowrap; font-family: var(--display); font-weight: 900; font-size: 28px; line-height: 1.1; color: #fff; font-variant-numeric: tabular-nums; }
 .win .wa small { font-family: var(--body); font-size: 13px; color: var(--gold); margin-left: 2px; font-weight: 700; }
-.win .meta .nw { white-space: normal; word-break: keep-all; overflow-wrap: anywhere; } /* 「21:00 のレース」「1→4」の途中では折り返さない（狭いときは空白か「・」で） */
+.win .meta .nw { white-space: nowrap; } /* 「21:00 のレース」「1→4」の途中では折り返さない（2026-12-02: 空白でも折らない。入らないときは額が下がる） */
 .win .meta .via { display: block; color: var(--dim); font-weight: 500; }
-/* まだ渡していない: 明るい面＋金の枠 2px（2026-10-23 デザイン見直し 1 回目） */
-.win.unpaid { border: 2px solid var(--gold); background: var(--card2); box-shadow: 0 0 18px rgba(255, 215, 115, .14); }
+/* まだ渡していない: 明るい面＋金の枠 2px（2026-10-23 デザイン見直し 1 回目。2026-12-02: まわりの金のにじみは外した。区別は枠の色と太さで） */
+.win.unpaid { border: 2px solid var(--gold); background: var(--card2); }
 /* 渡した: 暗い面と線だけ・「渡した 2:15」を緑の文字で。金は使わない */
 .win.paid { padding: 10px 16px; background: #0d1628; border: 1px solid var(--line); }
 .win.paid .bill { font-size: 28px; min-width: 52px; color: var(--dim); }
