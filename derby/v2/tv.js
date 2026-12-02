@@ -153,7 +153,7 @@
   stageEl.appendChild(el('<div class="v2bigT" id="v2bigT"><small>ビッグレース</small><b id="v2bigTN"></b></div>'));
   stageEl.appendChild(el('<div class="v2bigConf" id="v2bigConf"><i class="g1"></i><i class="g2"></i><i class="g3"></i><i class="g4"></i><i class="g5"></i><i class="g6"></i><i class="g7"></i><i class="g8"></i><i class="g9"></i><i class="g10"></i><i class="g11"></i><i class="g12"></i><i class="g13"></i><i class="g14"></i><i class="g15"></i><i class="g16"></i><i class="g17"></i><i class="g18"></i><i class="g19"></i><i class="g20"></i><i class="g21"></i><i class="g22"></i><i class="g23"></i><i class="g24"></i><i class="g25"></i><i class="g26"></i><i class="g27"></i><i class="g28"></i></div>'));
   stageEl.appendChild(el('<div class="v2res" id="v2res"><div class="col l"><div class="rhd"><div class="v2st" id="v2st2"><i></i><b id="v2st2T"></b></div><h2 id="v2resTtl">レース結果</h2><span class="v2testtag" id="v2resTest" hidden>テストレース</span></div><div class="ord" id="v2resOrd"></div><div class="pay" id="v2resPay"></div><div class="foot" id="v2resFoot"><div class="nx" id="v2resNx"></div><div class="cdn"><small id="v2resNxL"></small><b id="v2resNxN"></b></div><div class="rest"><span id="v2resRestL"></span><span class="bar"><i id="v2resBar"></i></span><b id="v2resRestN"></b></div><div class="today" id="v2resToday" hidden></div></div></div>' + /* v2resToday: 下の帯の 2 行目「本日のレース 13:00 ✓ …」（2026-10-27） */
-    '<div class="col r"><div class="head"><h3>全店の当たった人<small>当選額</small></h3><span id="v2resCnt"></span><span class="pg"></span></div><div class="v2wl" id="v2resList"><div class="inner"></div></div><div class="ract" id="v2resAct"><i class="phone" aria-hidden="true"><s></s></i><div><b id="v2resActB">当たった方は</b><span id="v2resAct1">スマホの画面を</span><span id="v2resAct2">スタッフへ見せてください</span></div></div><div class="rnote" id="v2resNote">本日中に リングチップでお渡し</div><div class="rhold" id="v2resHold" hidden></div><div class="rsub" id="v2resSub"></div></div>' +
+    '<div class="col r"><div class="head"><h3>全店の当たった人<small>当たり</small></h3><span id="v2resCnt"></span><span class="pg"></span></div><div class="v2wl" id="v2resList"><div class="inner"></div></div><div class="ract" id="v2resAct"><i class="phone" aria-hidden="true"><s></s></i><div><b id="v2resActB">当たった方は</b><span id="v2resAct1">スマホの画面を</span><span id="v2resAct2">スタッフへ見せてください</span></div></div><div class="rnote" id="v2resNote">本日中に リングチップでお渡し</div><div class="rhold" id="v2resHold" hidden></div><div class="rsub" id="v2resSub"></div></div>' +
     /* この店の当たった人を先に大きく（2026-11-07 オーナー）: 結果の画面の上に 8 秒だけ重ねる。v2/tv.js の localWin */
     '<div class="lw" id="v2resLw" hidden><div class="lw-in"><div class="lw-hd"><small>casa DERBY</small><h3 id="v2lwTtl"></h3><span class="lw-sub" id="v2lwSub"></span></div><div class="lw-cards" id="v2lwCards"></div><div class="lw-more" id="v2lwMore"></div><div class="lw-ft">スマホの画面を スタッフへ見せてください</div></div></div></div>'));
   // 通信が 15 秒以上切れたとき: 上に大きな帯（レース映像の真ん中は覆わない。QR はそのまま＝お客さんのスマホはテレビと別に通信している）
@@ -364,6 +364,10 @@
     if (!e) return; e.style.fontSize = max + 'px'; if (!e.clientWidth) return;
     let f = max; while (f > min && e.scrollWidth > e.clientWidth + 1) { f -= 1; e.style.fontSize = f + 'px'; }
   }
+  /* 2026-12-02: fitText は幅を整数に丸めて 1px の余りを許すので、1px 足らずのはみ出しを見逃すことがある。「…」で切る枠ではそれだけで 1 文字まるごと欠ける
+     （受け取り待ちの枠で 7 文字の名前が「ポーカーキ…」）→ 字の幅を小数まで測り、入るまでもう少しだけ小さく */
+  function overBy(e) { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect().width - e.getBoundingClientRect().width; }
+  function fitTight(e, min) { if (!e || !e.clientWidth) return; let f = parseFloat(getComputedStyle(e).fontSize) || min; while (f > min && (overBy(e) > 0.05 || e.scrollWidth > e.clientWidth)) { f -= 1; e.style.fontSize = f + 'px'; } }
   function fitNames() { document.querySelectorAll('#horses .horse .l1 b').forEach((b) => fitText(b, 38, 22)); } // 2026-10-19: 店内モニター向けに大きく。v4: 倍率の列がないぶん 38px まで
   /* 2026-10-23 見直し（オーナー「レイアウトからはみ出てる」）: CSS の大きさのまま入らないときだけ小さくする（最小は 6 割）。
      大きな数字（残り時間が 10 分以上・1 時間以上の「1:59:59」）と、当たった人のニックネーム（8 文字・当選額 100,000pt でも「…」で切らない） */
@@ -1053,7 +1057,7 @@
       $('v2resOrd').querySelectorAll('.nm').forEach((e, k) => fitText(e, k === 0 ? 42 : k === 1 ? 36 : 30, 20));
       // 2 連単の組み合わせ（2026-10-21 オーナー「1着 3番 → 2着 5番 12.4倍」）＋当選額（100pt × 倍率 の 100pt 切り上げ。出てから 0.6 秒だけ 1.08 倍に弾む）
       const c = comboOf(R);
-      $('v2resPay').innerHTML = c ? '<span class="k">2連単</span><span class="cmb">' + comboH(R, c.first, c.second, 0) + '</span><b class="o">' + ox(c.odds) + '<small class="bai">倍</small></b><span class="x"><small>当選額</small><b>' + ptH(payFor(c.odds)) + '</b></span>' : '';
+      $('v2resPay').innerHTML = c ? '<span class="k">2連単</span><span class="cmb">' + comboH(R, c.first, c.second, 0) + '</span><b class="o">' + ox(c.odds) + '<small class="bai">倍</small></b><span class="x"><small>当たり</small><b>' + ptH(payFor(c.odds)) + '</b></span>' : '';
       const list = R.winners || [];
       $('v2resCnt').innerHTML = R.refunded ? '' : R.winners ? '<b>' + list.length + '</b>人' : '集計中…'; // 2026-11-28 採点の直し ⑧: 見出しが「全店の当たった人」なので、人数に「全店で」を重ねない（「全店の当たった人 2人」）
       // 受け取りの案内（当たった人がいるときだけ）: v4 はお客さんのスマホのスライドをスタッフが動かす。テストレースは受け取りなし
@@ -1097,12 +1101,15 @@
       hb.innerHTML = '<div class="ht"><i class="phone" aria-hidden="true"><s></s></i><div><b>受け取りがまだの方</b><span>スマホの画面をスタッフへ見せてください</span></div></div>' +
         '<div class="hl n' + show.length + '">' + show.map((x) => '<div class="hp"><b class="nk">' + esc(x.nick || '') + '</b><span class="bl">会計番号 <b>' + esc(billTx(x.bill)) + '</b></span></div>').join('') + (more > 0 ? '<div class="hm">ほか ' + more + ' 人</div>' : '') + '</div>';
       hb.hidden = false; // 先に出してから測る（隠れたままだと幅 0 で小さくできない。2026-11-15 と同じ）
-      hb.querySelectorAll('.hp .nk').forEach((e) => { fitText(e, show.length <= 2 ? 40 : 32, 18); if (e.scrollWidth > e.clientWidth + 1) e.classList.add('w2'); }); // それでも入らない名前は 2 行に（切らない）
+      hb.querySelectorAll('.hp .nk').forEach((e) => { fitText(e, show.length <= 2 ? 40 : 32, 18); fitTight(e, 18); if (overBy(e) > 0.05 || e.scrollWidth > e.clientWidth) e.classList.add('w2'); }); // それでも入らない名前は 2 行に（切らない）
     } else hb.innerHTML = '';
     hb.hidden = !on;
     // 右の一覧: この店のまだの人の行に印（名前ではなく 店＋会計番号 で見分ける）
     const mine = {}; wait.forEach((x) => { mine[billTx(x.bill)] = 1; });
-    $('v2resList').querySelectorAll('.row').forEach((r) => { const b = r.dataset.bill, st = r.dataset.st; r.classList.toggle('unp', on && st === STORE && !!mine[b]); });
+    let unpCh = false; // 2026-12-02: 印「受け取り待ち」は名前のすぐ後ろに足す字（.nk::after）。名前の大きさは印の無い幅で決めてあるので、印が付いた・外れた行があれば測り直す（前は印や名前の終わりが「…」で欠けた）
+    $('v2resList').querySelectorAll('.row').forEach((r) => { const b = r.dataset.bill, st = r.dataset.st, u = on && st === STORE && !!mine[b]; if (r.classList.contains('unp') !== u) { r.classList.toggle('unp', u); unpCh = true; } });
+    { const LB = $('v2resList'), r0 = LB.querySelector('.row'), st2 = on && !!r0 && r0.offsetHeight >= 66; if (LB.classList.contains('unp2') !== st2) { LB.classList.toggle('unp2', st2); unpCh = true; } } // 行が高いときは印を名前の下の段に（v2/tv.css .unp2）
+    if (unpCh) { fitNicks($('v2resList')); $('v2resList').querySelectorAll('.row.unp .nk:not(.w2)').forEach((e) => { let f = parseFloat(getComputedStyle(e).fontSize), n = 0; while (e.clientWidth && e.scrollWidth > e.clientWidth && n++ < 3) { f -= 1; e.style.fontSize = f + 'px'; } }); } // fitNicks は 1px の余りを許す → 印つきの行はちょうど入るまで（あと 1〜3px）
   }
   function fillResWinners(R) {
     const L = $('v2resList');
