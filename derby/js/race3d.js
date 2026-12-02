@@ -2490,7 +2490,8 @@ window.Race3D = (function () {
     const panel = (h) => { c.fillStyle = 'rgba(20,36,54,.86)'; roundRect(c, bx, y, bw, h, 4); c.fill(); c.fillStyle = '#f2b705'; c.fillRect(bx, y, 4, h); };
     panel(40);
     const TB = !!this.tvHud; // 店内テレビ: 見出し（TIME・残り）を 1920 の画面で 22px 以上に（2026-10-23 デザイン見直し）
-    c.textBaseline = 'middle'; c.textAlign = 'left'; c.font = '900 ' + (TB ? 15 : 12) + 'px ' + CLK_FONT; c.fillStyle = TB ? '#c9d6ee' : '#9fb3d9'; c.fillText(TB ? 'TIME' : 'T I M E', bx + 14, y + 21);
+    c.font = '900 28px ' + CLK_FONT; const numW = c.measureText('0:00.0').width; // 2026-12-02 見出しを「TIME」→「タイム」に: 数字の左に 3 文字ぶん（15px なら 45px）の場所が無いとき（字体がまだ読めていなくて数字の幅が広い間）は、数字に重ならないよう 13px に
+    c.textBaseline = 'middle'; c.textAlign = 'left'; const tight = TB && bw - 26 - numW < 53; c.font = '900 ' + (TB ? (tight ? 13 : 15) : 12) + 'px ' + CLK_FONT; c.fillStyle = TB ? '#c9d6ee' : '#9fb3d9'; c.fillText('タイム', bx + (tight ? 10 : 14), y + 21);
     c.textAlign = 'right'; c.font = '900 28px ' + CLK_FONT; c.fillStyle = done ? '#ffd54f' : '#ffffff'; c.fillText(fmtRace(t, done), bx + bw - 12, y + 21.5);
     y += 44;
     rows.forEach((r) => {
