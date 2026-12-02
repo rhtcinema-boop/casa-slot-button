@@ -4892,6 +4892,11 @@ b[data-bt] {
 .note, .err, .lead, .sub, .vstat, .toast, .splash .slow { line-break: strict; }
 .err { line-height: 1.6; }
 .splash .slow, .lead { text-wrap: balance; }
+/* 2026-12-02 初参加ボーナスの見出しがボタンの下にもぐらないように（v2/bet.css のいちばん下と同じ） */
+.bonusbox > b { white-space: normal; word-break: keep-all; overflow-wrap: anywhere; line-break: strict; line-height: 1.3; }
+.bonusbox.stampuse .btn { padding: 6px 10px; font-size: 16px; }
+@media (max-width: 389px) { .bonusbox.stampuse .btn { font-size: 15px; } }
+@media (max-width: 340px) { .bonusbox.stampuse .btn { padding: 6px 8px; font-size: 13px; } }
 </style><!-- v2/bet.css を埋め込んだもの（tools/build-derby-deploy.js） -->
 <script>/* 2026-11-18 オーナー「1 画面で全部・Safari の下のバーより少し上まで」: 見える高さ（innerHeight）を --appH に。bet.css が画面の高さに使う（無い端末は 100svh）。
    2026-11-18 b220 オーナー「実際のサファリはこんな感じ」（iOS 26 の写真）: iOS 26 の Safari は下のアドレス欄・戻るボタンが浮いたバーで、ページの上にかぶさる（innerHeight は減らない・safe-area はホームバーの 34px だけ）。
@@ -4953,7 +4958,7 @@ window.DERBY_LINE = { liffId: '2012817848-mLpbgONy', loginUrl: 'https://script.g
 <script>/* 2026-10-28 b155 速さの見直し 2: 画面のスクリプトは、起動の画面（ロゴ）が出てから読む（それまでの通信はページ・ロゴだけ＝最初の表示とロゴを待たせない）。
    ロゴが 1.5 秒で出なくても読み始める。前に開いた端末（店の状態を覚えている）はロゴを待たずにすぐ。Firebase のときは、つなぎの部品（client.js が同じ URL で使う）もここで同時に読み始める。実行は入れた順（async=false） */
 (function () {
-  var V = '?v=v4q49', S = 'https://www.gstatic.com/firebasejs/10.12.2/', h = document.head, done = false;
+  var V = '?v=v4q50', S = 'https://www.gstatic.com/firebasejs/10.12.2/', h = document.head, done = false;
   function sc(u) { var s = document.createElement('script'); s.src = u; s.async = false; h.appendChild(s); }
   function pre(u) { var l = document.createElement('link'); l.rel = 'preload'; l.as = 'script'; l.href = u; h.appendChild(l); }
   function go() {
