@@ -1,9 +1,9 @@
 {
- "v": "b264",
+ "v": "b265",
  "files": [
   {
    "path": "index.html",
-   "sha256": "1b4c4836f5185dce5cda0b223abe6bdbbe6a80c611c03699dfe84d23e9eed8c1"
+   "sha256": "67175d83870e7f31e84c83755856c6cbb08df9ff2da15ac36240e8898f1abd74"
   },
   {
    "path": "manifest.webmanifest",
@@ -303,7 +303,7 @@
   },
   {
    "path": "derby/boat/race-boat.js",
-   "sha256": "ad1ea407a27d679ae300eb8c835c90515daf7ddd23eadc549a53644cb93cda64"
+   "sha256": "f90d1bcc3323769a22bc5e35a6d7b82d2a389cfeb1d0ab3587a2839b84c5b741"
   },
   {
    "path": "derby/boat/sound.js",
@@ -323,7 +323,7 @@
   },
   {
    "path": "derby/index.html",
-   "sha256": "f993c7d076f96bbe039f746c03532d75596f5620e86c3738a1f93ce589f1b2bf"
+   "sha256": "63545ee6f81f8a48e442043b358a39d210e39699900c26731debf09edaa30a75"
   },
   {
    "path": "derby/js/audio.js",
@@ -387,7 +387,7 @@
   },
   {
    "path": "derby/js/race3d.js",
-   "sha256": "9db0a1ae43ec8622ae223d5a6f1eaf716980a5a9dfa47c2ba49a4d8ab3c299c2"
+   "sha256": "b15e647cc1b123819f602f46c61734b125a59107b592448e165607062d3c163c"
   },
   {
    "path": "derby/js/splash3d.js",
@@ -455,7 +455,7 @@
   },
   {
    "path": "derby/v2/tv-boat.css",
-   "sha256": "b5a5064d53843ed2c05de57323973af2d9bfa964f2d77c9707ec7c83a6581f3d"
+   "sha256": "a96c3ad46eccd6503c57ef99d170fd2f27d28411ae8ab4a3db3fadd48a4bb644"
   },
   {
    "path": "derby/v2/tv-boat.js",
@@ -463,11 +463,11 @@
   },
   {
    "path": "derby/v2/tv.css",
-   "sha256": "79d498eb60c7f424d31acaca45289c49330b487876f77a791afb76c1d2ccc3e0"
+   "sha256": "9a577b50d17f4bc9637394dcb0eda6d92ed0c316ffa2f3dbbf3c3e0daefb0937"
   },
   {
    "path": "derby/v2/tv.js",
-   "sha256": "91732155993b37df37175b1418f285e16a1912e01676b5c2bf4954227859847a"
+   "sha256": "1edb93c1fdb1527102cfc600a943a65ea194ce76f8d17e5f6269b5c88739f767"
   },
   {
    "path": "derby/v2/tvhealth.js",
@@ -479,11 +479,11 @@
   },
   {
    "path": "derby/v2/watch.css",
-   "sha256": "37b864915daa86687d6ae7cf95567e9f19c7c84fe79f112ac477d2f2d22e7e3b"
+   "sha256": "f3b6726be1ba7f1f8a0c43436e65fb872ae16b3dfe7726ace85debe39bfd4685"
   },
   {
    "path": "derby/v2/watch.js",
-   "sha256": "b20b43538b156f6db4679440883b397407434ec455ba249bf3425aa131395789"
+   "sha256": "5ea2941920a897160168122ba534959072402f8e66f83af5a37470c7d3065fea"
   },
   {
    "path": "derby/v2/tv-sound-guard.js",
