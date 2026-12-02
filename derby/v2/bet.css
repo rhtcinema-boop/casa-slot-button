@@ -1054,3 +1054,9 @@ b[data-bt] { display: inline-block; }
 .note, .err, .lead, .sub, .vstat, .toast, .splash .slow { line-break: strict; }
 .err { line-height: 1.6; }
 .splash .slow, .lead { text-wrap: balance; }
+/* 2026-12-02 初参加ボーナス・スタンプの券の見出しが、右のボタンの下にもぐっていた（375・390 幅。11/28 に説明の行を消して 1 段にしてから）→ 入らない幅では「：」のあとで 2 行に折る（言葉は同じ・箱の高さはボタンの高さのまま）。1 画面に詰める画面（.os-s）は今までどおり 1 行 */
+.bonusbox > b { white-space: normal; word-break: keep-all; overflow-wrap: anywhere; line-break: strict; line-height: 1.3; }
+/* スタンプの券の箱はボタンの字が長い（券を使って2票目を選ぶ）: ボタンを少し小さくして、見出しが「2票目の券で／もう1票」の 2 行で入るように（前は見出しの大半がボタンの下） */
+.bonusbox.stampuse .btn { padding: 6px 10px; font-size: 16px; }
+@media (max-width: 389px) { .bonusbox.stampuse .btn { font-size: 15px; } }
+@media (max-width: 340px) { .bonusbox.stampuse .btn { padding: 6px 8px; font-size: 13px; } }
