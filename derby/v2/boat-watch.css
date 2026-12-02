@@ -38,7 +38,13 @@ html.bw-map #bwHold b { font-size: 13px; padding: 5px 12px; margin-bottom: 4px; 
 .wv.back { opacity: .9; }
 .word .r.out { opacity: .6; }
 .wr .bk, .wr .cp { flex-basis: 100%; font-size: 12px; font-weight: 700; }
+.word { grid-template-columns: repeat(3, minmax(0, 1fr)); } /* 2026-12-02 競馬は 2 列にした（v2/watch.css）。ボートは選手名が短く 3 列で全部読めるので今までどおり */
 .word .r { padding: 3px 5px; gap: 4px; }
+/* 2026-12-02 見られないとき: 投票ページ（boat-bet.css）と同じ水色の地・黄色の押すボタン（競馬の色は v2/watch.css） */
+html.bw .wlock:not([data-why="load"]) { background: repeating-conic-gradient(from 0deg at 50% 30%, rgba(255, 255, 255, .14) 0deg 6deg, transparent 6deg 16deg), radial-gradient(ellipse 130% 75% at 50% 14%, #b3e9ff, #62c4f7 50%, #35a2ea); color: #06284f; }
+html.bw .wlock:not([data-why="load"]) span { color: #0a3260; }
+html.bw .wlock .wbig { background: linear-gradient(180deg, #ffe36e, #ffb800); color: #06233a; box-shadow: inset 0 2px 0 rgba(255, 255, 255, .5), 0 0 0 2px #b87a00, 0 5px 0 #b87a00, 0 9px 12px rgba(0, 0, 0, .2); }
+html.bw .wlock .wbig:active { box-shadow: inset 0 2px 0 rgba(255, 255, 255, .5), 0 0 0 2px #b87a00, 0 2px 0 #b87a00; }
 .word .r .nm { font-size: 11px; text-overflow: clip; letter-spacing: -.02em; }
 .wk { color: #111; } /* 色は艇ごとに入れる（1 白・2 黒・3 赤・4 青・5 黄・6 緑） */
 .word .r .wk, .wv .wk { box-shadow: 0 0 0 1px rgba(255, 255, 255, .35), 0 0 0 1px rgba(0, 0, 0, .35) inset; }
