@@ -1536,7 +1536,7 @@
 .v2res .lw-cards.n2 .c, .v2res .lw-cards.n3 .c { padding: 23px 28px 30px; gap: 12px; } .v2res .lw-cards.n2 .c .bl, .v2res .lw-cards.n3 .c .bl { margin-bottom: 7px; } .v2res .lw-cards.n2 .c .am, .v2res .lw-cards.n3 .c .am { margin-top: -5px; } /* 会計番号を 7px 上・金額を 5px 上（採点 2 回目） */ /* 2〜3 人: 上下の余白と名前・金額の間を広く（2026-11-07 採点の指摘） */
 .v2res .lw-cards .c .am { display: block; max-width: 100%; font-family: var(--font-num); font-weight: 900; font-style: normal; line-height: 1.1; white-space: nowrap; overflow: hidden; font-variant-numeric: tabular-nums; color: #4a2c00; }
 .v2res .lw-cards .c .am small.pt { font-size: .4em; margin-left: 6px; }
-.v2res .lw-cards .c .am small.tst { font-size: .6em; padding: 2px 14px; border-radius: 8px; background: #c62828; color: #fff; }
+.v2res .lw-cards .c .am small.tst { display: inline-block; font-size: .6em; line-height: 1.3; padding: 2px 14px; border-radius: 8px; background: #c62828; color: #fff; } /* 2026-12-02: 行の中の札のままだと、赤い地の下が .am（はみ出しを隠す・行の高さ 1〜1.1）で少し切れる → 札を箱にして、行の高さに札の地を入れる */
 .v2res .lw-cards.n1 .c { padding: 23px 40px 28px; gap: 8px; } .v2res .lw-cards.n1 .c .bl { margin-bottom: 5px; } /* 会計番号を 5px 上・名前と金額の間 8px（採点 2 回目） */ .v2res .lw-cards.n1 .c .nk { line-height: 1.04; } .v2res .lw-cards.n1 .c .am { line-height: 1; } .v2res .lw-cards.n1 .c .bl { height: 40px; font-size: 30px; } .v2res .lw-cards.n1 .c .bl b { font-size: 42px; }
 .v2res .lw-cards.n4 .c .bl, .v2res .lw-cards.n5 .c .bl, .v2res .lw-cards.n6 .c .bl { height: 28px; font-size: 20px; } .v2res .lw-cards.n4 .c .bl b, .v2res .lw-cards.n5 .c .bl b, .v2res .lw-cards.n6 .c .bl b { font-size: 28px; }
 .v2res .lw-more { min-height: 36px; font: 900 30px/1.2 var(--font-tv); color: #ffe14d; }
@@ -1680,12 +1680,19 @@
 .v2res .rhold .hm { grid-column: 1 / 3; align-self: center; font: 900 22px/1 var(--font-tv); color: #ffe14d; text-align: right; }
 /* 右の一覧: まだの人の行（この店・その会計番号） */
 .v2res .r .v2wl .row.unp { box-shadow: inset 6px 0 0 #f2b705; background: rgba(242, 183, 5, .14); }
+.v2res .r .v2wl .row.unp .nk { text-overflow: clip; } /* 2026-12-02: 印まで入る大きさに測り直す（v2/tv.js resHold）。1px 足らずの余りで印の終わりが「…」にならないように */
 .v2res .r .v2wl .row.unp .nk::after { content: "受け取り待ち"; opacity: 1; margin-left: 10px; padding: 2px 8px; border-radius: 6px; background: #f2b705; color: #3a2600; font-size: 16px; vertical-align: middle; }
+/* 2026-12-02: 当たった人が少なく行が高いとき（行の高さ 66px〜。v2/tv.js resHold が .unp2 を付ける）は、印を名前の下の段に置く（横に並べると、印の幅のぶん名前を 24px・20px まで小さくしないと入らなかった） */
+.v2res .r .v2wl.unp2 .row.unp .nk { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 4px; line-height: 1.05; }
+.v2res .r .v2wl.unp2 .row.unp .nk::after { margin-left: 0; line-height: 1.2; }
 /* 下の帯の右: 「受け取り待ち ○人」（バーは金色で満たしたまま点滅しない） */
 .v2res.hold .foot .rest { display: flex; color: #ffe14d; font: 900 22px/1 var(--font-tv); } /* ふだんは出していない（「この画面 あと」）。延長中だけ「受け取り待ち ○人」 */
 .v2res.hold .foot .rest b { color: #ffe14d; font-size: 30px; }
 .v2res.hold .foot .rest .bar i { background: #f2b705; transition: none; }
 .v2res .rhold .hp .nk.w2 { white-space: normal; overflow-wrap: anywhere; word-break: break-all; text-overflow: clip; line-height: 1.05; }
+/* 2026-12-02: 2 人のときは枠が高い → 会計番号を名前の下の段に（横に並べると、7〜8 文字の名前が 24px・21px まで小さくなっていた。名前の大きさは今までどおり v2/tv.js resHold が 40px から入るまで） */
+.v2res .rhold .hl.n2 .hp { flex-direction: column; align-items: flex-start; justify-content: center; gap: 6px; }
+.v2res .rhold .hl.n2 .hp .nk { flex: none; width: 100%; }
 
 /* ---------- 2026-11-23 casa BOAT とつなぐ（オーナー「次は競馬なんだ、次はボートのレースなんだ、が全部分かるように」。v2/tv.js の boatNexts） ----------
    「本日のレース」の帯にまぜるボートの時刻（水色の札「ボート」。次に来るのがボートなら「次」の金の枠はそのまま）と、結果の画面の下の帯の「このあと ボート ○:○○」の札。
