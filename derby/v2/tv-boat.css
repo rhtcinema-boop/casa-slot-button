@@ -487,7 +487,8 @@
 .is-vote .bo-qrp .bo-qr { width: 252px; height: 252px; } .is-vote .bo-qrp .bo-qr svg { width: 248px; height: 248px; }
 .bo-note { font-size: 30px; font-weight: 900; }
 .bo-res { padding-top: 16px; } .bo-order { gap: 5px 26px; } .bo-inc { font-size: 26px; } .bo-inc b { font-size: 30px; } /* 知らせが 2 行出るレースでも、下の 1 文（30px）が切れない詰め方 */
-.is-vote .bo-ct .hd, .is-vote .bo-ct .rw { grid-template-columns: 8px 50px minmax(0, 1fr) 50px 116px 98px 126px; } /* 調子の言葉「いまひとつ」（5 字・19px）が欄に入る幅 */
+.is-vote .bo-ct .hd, .is-vote .bo-ct .rw { grid-template-columns: 8px 50px minmax(0, 1fr) 50px 116px 116px 126px; } /* 調子の言葉「いまひとつ」（5 字・19px＝95px）の左右を空ける（2026-12-02。前は 98px で両隣の欄にほぼ接していた。名前の欄から 18px もらう） */
+.bo-card .bo-ct .hd, .bo-card .bo-ct .rw { grid-template-columns: 8px 52px minmax(0, 1fr) 48px 110px 112px 112px; } /* 締切の出走表も同じ（21px＝105px が 90px の欄からはみ出していた）。級と近3走の欄の余りからもらう（名前の欄の幅は同じ） */
 .bo-wins h3 { font-size: 32px; }
 
 /* 2026-11-28 オーナー「今のレース画面の上のバーの部分の背景画像ダサい。レース中はあれじゃない方がいい」:
