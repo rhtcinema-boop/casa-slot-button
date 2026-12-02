@@ -13,9 +13,9 @@
     test: 'テストレース',
     waitHead: '次のレース', waitVoteFrom: '投票は {t} から', waitLeft: '受付開始まで あと', dayOver: '本日のレースは終わりました', /* 2026-11-23 残り時間の言い方を競馬とボートでそろえた（ref/boat/つなぐ設計案_2026-11-23.jpg）: 待ち「受付開始まで あと」→ 投票中「締切まで あと」→ 締切後「まもなく発走」。前は「投票の始まりまで」「締切まで」 */
     prep: '準備中です' /* 2026-11-28 オーナー「無駄に説明多い」: 消した */, prepStaff: 'スタッフにお知らせください', /* 2026-10-28: 投票の始まりを過ぎたのにレースがまだできていない（0:00 のまま止まって見えた） */
-    billHead: '会計番号', nickHead: 'ニックネーム', nickChange: '変える', nickSaved: '前回の名前で投票します', nickSub: '' /* 2026-11-28 消した */, toPick: '予想をえらぶ',
+    billHead: '会計番号', nickHead: 'ニックネーム', nickChange: '変える', nickSaved: '前回の名前で投票します', nickSub: '' /* 2026-11-28 消した */, toPick: '予想を選ぶ',
     errBill: '会計番号を 2 けたで入れてください', errNick: 'ニックネームを入れてください',
-    pickHead: '1着と2着をえらぶ', pvHorse: '馬を選ぶ', pvPop: '人気順で選ぶ', first: '1着', second: '2着', colNo: '馬番', colName: '馬名', colOdds: 'の倍率', pickStep1: '① 1着になる馬を選んでください', pickStep2: '② 2着になる馬を選んでください', toConfirm: 'この予想で次へ', ifHit: '的中すると', pickDone: '予想が決まりました', pick2SubT: '同じ組み合わせでもえらべます', pickAxis: '上が1着・左が2着', pickTap: 'マスを押してください', cond: '調子', style: '脚質', recent: '近走',
+    pickHead: '1着と2着を選ぶ', pvHorse: '馬を選ぶ', pvPop: '人気順で選ぶ', first: '1着', second: '2着', colNo: '馬番', colName: '馬名', colOdds: 'の倍率', pickStep1: '① 1着になる馬を選んでください', pickStep2: '② 2着になる馬を選んでください', toConfirm: 'この予想で次へ', ifHit: '的中すると', pickDone: '予想が決まりました', pick2SubT: '同じ組み合わせでも選べます', pickAxis: '上が1着・左が2着', pickTap: 'マスを押してください', cond: '調子', style: '脚質', recent: '近走',
     confHead: 'この予想で投票しますか？', ifWin: '当たれば', shiftNote: '' /* 2026-11-28 オーナー「無駄に説明多い」: 消した */,
     backS: '戻る', /* 2026-11-18 1 画面: 予想の画面のいちばん上の小さなボタン（読み上げは back のまま） */
     voteBtn: '投票する', changeBtn: 'この予想に変える', back: '投票画面に戻る', sending: '送っています…',
@@ -33,23 +33,23 @@
     unpaid: '受け取っていない当たりがあります', unpaidBtn: '{b}番 {a} を受け取る', keepTill: '' /* 2026-11-28 消した */,
     claimNet: '通信できませんでした。もう一度スライドしてください',
     /* 初参加ボーナス（2026-10-24 オーナー決定: そのスマホで初めて投票するレースで、その日その番号で 1 回だけ 2 票） */
-    bonusHead: '初参加ボーナス：もう1票', bonusSub: '' /* 2026-11-28 消した */, bonusBtn: 'もう1票えらぶ', bonusTag: '初参加ボーナス',
+    bonusHead: '初参加ボーナス：もう1票', bonusSub: '' /* 2026-11-28 消した */, bonusBtn: 'もう1票選ぶ', bonusTag: '初参加ボーナス',
     /* スタンプラリー（2026-11-02 オーナー「10 個で 2 票目」。仮・デモで確かめる）: 端末ごとにためる（v2/core.js の「スタンプラリー」） */
     stampHead: 'スタンプカード', stampLeft: 'あと {k} 個で、2票目が入れられます', stampReady: '{c} 個達成！|次の投票で 2票目が使えます',
     /* 2026-11-15 オーナー「10 個たまったら演出で『2票目獲得』・次から使えます・次のスタンプカードが発行される・使ったら減る」: 10 個で「2票目の券」1 枚に替わり、カードは新しい 1 枚に（数え方は前と同じ＝残り ÷ cost が券・あまりがカード） */
     stampTk: '2票目の券', stampTkN: '{t} 枚', stampTkSub: '次の投票で使えます', stampLeft2: 'あと {k} 個で、もう 1 枚',
     stampFxK: 'スタンプ {c} 個 達成！', stampFxH: '2票目|獲得！', stampFxS: '次の投票から使えます', stampFxN: '新しいスタンプカードを発行しました', stampFxOk: 'とじる' /* 2026-12-01 言葉: 英字の「OK」→ 日本語（ボートのあそびかたの「とじる」と同じ） */, stampFxHave: '2票目の券 {t} 枚',
     stampRule: '投票 +{v}|当たり +{w}|1着か2着に1頭 +{n}', stampUseHead: '2票目の券で もう1票', stampUseSub: '' /* 2026-11-28 オーナー「説明多い」: 消した */,
-    stampUseBtn: '券を使って2票目をえらぶ', stampTag: 'スタンプ', stampGot: 'スタンプ +{n}', stampVote: '投票', stampWin: '当たり', stampNear: '1・2着に1頭', noStamp: 'スタンプの2票目は使えません',
-    vote1: '1票目', vote2: '2票目', pick2Head: '2票目をえらぶ', pick2Sub: '金の点が1票目・同じ組み合わせでもえらべます', vote2Btn: '2票目を投票する',
+    stampUseBtn: '券を使って2票目を選ぶ', stampTag: 'スタンプ', stampGot: 'スタンプ +{n}', stampVote: '投票', stampWin: '当たり', stampNear: '1・2着に1頭', noStamp: 'スタンプの2票目は使えません',
+    vote1: '1票目', vote2: '2票目', pick2Head: '2票目を選ぶ', pick2Sub: '金の点が1票目・同じ組み合わせでも選べます', vote2Btn: '2票目を投票する',
     redo1: '1票目を選び直す', redo2: '2票目を選び直す', noBonus: '初参加ボーナスの2票目は使えません',
     times: '{a} × {n}票', hitMark: '当たり', missMark: 'はずれ', slideAll: 'スライドして{n}票分受け取り',
     /* BPT（ボートレースポイント）の追加の票（2026-11-18）。画面に「ポイント」とは書かない（競馬の当たりは pt、ボートは BPT）。2026-11-23: 「券・枚」→「票」 */
-    bptHead: 'BPT で票を追加（あと{n}票）', bptLeft: '1票 100 BPT・残り {b} BPT', bptTag: 'BPT の票', bptPickHead: '追加の票をえらぶ', bptPickSub: '同じ組み合わせでもOK・1票 100 BPT', bptGo: '{n}票 追加する',
+    bptHead: 'BPT で票を追加（あと{n}票）', bptLeft: '1票 100 BPT・残り {b} BPT', bptTag: 'BPT の票', bptPickHead: '追加の票を選ぶ', bptPickSub: '同じ組み合わせでもOK・1票 100 BPT', bptGo: '{n}票 追加する',
     bptAdding: '票を追加しています…', bptDone: 'BPT で{n}票 追加しました', bptPart: 'BPT で{n}票 追加しました（残り{m}票は追加できませんでした）', /* 2026-11-20: 何枚か入ったところで締め切られたとき */ bptNo: 'BPT の票は追加できませんでした', bptBack: 'BPT の{n}票は返還（{b} BPT を戻しました）', bptBackCut: 'BPT の{n}票は返還（{b} BPT を戻しました。BPT が上限に達したため）' /* 2026-11-23 オーナー決定: 上限の数字（3,000）は画面に出さない */, /* 2026-11-20: 返還した追加の券（上限のため・取り消したレース。券の bptBack の印） */ bptN: '×{n}票', bptSum: '（{n}票分）',
     /* 2026-11-24 オーナー決定「ボートと同じ形」: 最初の「予想をえらぶ」画面から、BPT で組み合わせを複数えらぶ（1 つ目は無料・2 つ目から 1票 100 BPT）。
        えらんだ組み合わせは画面の下に並べる（押すと消せる）→ まとめて確認 → 投票。BPT を持っている人だけ（BPT 0 の人には出さない）。足せる数は今の決まり（bptLeftFor）のまま */
-    cartAdd: '＋ もう1つ えらぶ', cartGo: '確認へ（{n}票）', cartFree: '無料', cartBpt: '100 BPT', cartDel: '取り消す', cartMax: 'BPT の票は ここまで',
+    cartAdd: '＋ もう1つ 選ぶ', cartGo: '確認へ（{n}票）', cartFree: '無料', cartBpt: '100 BPT', cartDel: '取り消す', cartMax: 'BPT の票は ここまで',
     cartHead: 'この{n}票で投票しますか？', cartBal: 'BPT 残り {a} → {b}', cartVote: 'まとめて投票する（{n}票）',
     /* この店は投票できないレース（2026-10-26 オーナー: レースごとに投票できる店を選べる）。待ち画面の上の知らせと、送ってしまったときのお知らせ */
     watchOnly: 'いまの {t} のレースは {s} だけの開催です', notMyStore: 'このレースはこの店では投票できません',
@@ -329,7 +329,7 @@
     }).join('');
     const step = d.first == null ? 1 : d.second == null ? 2 : 0;
     const head = '<div class="bth" role="row"><span>' + esc(TX.colNo) + '</span><span>' + esc(TX.colName) + '</span><span class="c' + (step === 1 ? ' now' : '') + '">' + esc(TX.first) + '</span><span class="c' + (step === 2 ? ' now' : '') + '">' + esc(TX.second) + (d.first != null ? '<small>' + esc(TX.colOdds) + '</small>' : '') + '</span></div>';
-    const horseView = '<div class="bt step' + step + '" role="table" aria-label="2連単 1着と2着をえらぶ"' + (pv === 'horse' ? '' : ' hidden') + '>' + head + rows + '</div>';
+    const horseView = '<div class="bt step' + step + '" role="table" aria-label="2連単 1着と2着を選ぶ"' + (pv === 'horse' ? '' : ' hidden') + '>' + head + rows + '</div>';
     const pop = []; hs.forEach((a) => hs.forEach((b) => { if (a.i !== b.i) pop.push({ a, b, o: exOdds(r, a.i, b.i) }); }));
     pop.sort((x, y) => (x.o || 1e9) - (y.o || 1e9) || x.a.i - y.a.i || x.b.i - y.b.i);
     const popView = '<ol class="poplist"' + (pv === 'pop' ? '' : ' hidden') + '>' + pop.map((x, k) => { const sel = d.first === x.a.i && d.second === x.b.i, m1 = v1 && v1.first === x.a.i && v1.second === x.b.i;
