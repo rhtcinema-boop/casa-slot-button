@@ -46,7 +46,7 @@
     '<button type="button" class="wb fit" id="wFit">' + esc(TX.fitWide) + '</button><button type="button" class="wb snd off" id="wSnd" aria-label="' + esc(TX.sndOn) + '"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="spk" d="M4 9h4l5-4v14l-5-4H4z"/><path class="wave" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12"/><path class="x" d="M16 9l6 6M22 9l-6 6"/></svg></button></div>' +
     '<div class="wmine" id="wMine" hidden><div class="wbn" id="wBonus"></div><div class="word" id="wOrd"></div><div class="wh" id="wHype" aria-live="polite"></div><div class="wl" id="wLines"></div><div class="wres" id="wRes"></div></div>' +
     '<div class="wrot" id="wRot"><i aria-hidden="true">⟳</i>' + esc(TX.rotate) + '</div>' +
-    '<div class="wlock show" id="wLock" role="status"><div class="in"><b id="wLockT">' + esc(TX.loading) + '</b><span id="wLockS"></span><button type="button" class="wbig" id="wLockB">' + esc(TX.backBig) + '</button></div></div>' +
+    '<div class="wlock show" id="wLock" role="status" data-why="load"><div class="in"><b id="wLockT">' + esc(TX.loading) + '</b><span id="wLockS"></span><button type="button" class="wbig" id="wLockB">' + esc(TX.backBig) + '</button></div></div>' +
     '<div class="wcele" id="wCele" hidden></div>';
   document.body.appendChild(ui);
   const sizer = document.createElement('div'); sizer.id = 'wSizer'; const vp = $('viewport'); if (vp) vp.appendChild(sizer);
