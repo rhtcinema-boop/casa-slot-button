@@ -35,6 +35,9 @@ main { display: grid; grid-template-columns: 1fr; gap: 8px; padding: 8px; }
 .ord .r .nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ord .r.lead b { color: var(--gold); }
 .ord .r.me { border-color: var(--gold); box-shadow: 0 0 10px rgba(255, 216, 74, .45); }
+/* 2026-12-02 3 列だと馬名が「ナッ…」と切れた → 縦向きは 2 列で行を低く（9 文字の馬名が全部入る。6 頭で前より +14px）。横向きは下の決まりで 1 列のまま */
+@media (orientation: portrait), (max-width: 559px) { .ord { grid-template-columns: repeat(2, minmax(0, 1fr)); } .ord .r { gap: 4px; padding: 2px 5px; } .ord .r b { width: 2.1em; } .ord .wk { min-width: 20px; height: 20px; padding: 0; font-size: 13px; } }
+@media (orientation: portrait) and (max-height: 700px) { .ord .r { padding: 0 5px; } } /* 低い画面（375×667・390×690）は行をさらに低く（3 行で 74px ＝ 前の 2 行 72px とほぼ同じ。「あと少し！」が出ても下の「当たれば」が欄から押し出されない） */
 .left { font-size: 13px; color: var(--sub); text-align: right; } .left b { color: #fff; font-size: 18px; }
 .left:empty { display: none; }
 .wk { display: inline-grid; place-items: center; min-width: 24px; height: 24px; padding: 0 3px; border-radius: 6px; font-style: normal; font-weight: 900; font-size: 15px; box-shadow: 0 0 0 1px rgba(0, 0, 0, .35) inset; flex: none; }
@@ -73,6 +76,13 @@ main { display: grid; grid-template-columns: 1fr; gap: 8px; padding: 8px; }
 .lock .in { display: flex; flex-direction: column; align-items: center; gap: 12px; max-width: 420px; }
 .lock b { font-size: 20px; } .lock span { font-size: 14px; color: var(--sub); line-height: 1.6; } .lock span:empty { display: none; }
 .lock[data-why="load"] .wbig { display: none; }
+/* 2026-12-02 オーナー「ゲームの画面は暗くしない」: 見られないとき（終わった・投票していない）は投票ページと同じ明るい地・同じ押すボタン（v2/watch.css の .wlock と同じ）。読み込み中は今までどおり */
+.lock:not([data-why="load"]) { background: repeating-conic-gradient(from 0deg at 50% 30%, rgba(255, 255, 255, .11) 0deg 6deg, transparent 6deg 16deg), radial-gradient(ellipse 130% 75% at 50% 24%, #b6ee88, #7ccc4c 55%, #5cb03a); color: #10280a; }
+.lock:not([data-why="load"]) .in { width: 100%; }
+.lock:not([data-why="load"]) b { text-shadow: 0 1px 0 rgba(255, 255, 255, .45); }
+.lock:not([data-why="load"]) span { color: #183a0c; }
+.lock .wbig { align-self: stretch; height: auto; min-height: 58px; margin-top: 8px; padding: 14px; border-radius: 14px; font-size: 19px; background: linear-gradient(180deg, #ffc14d, #ff8a00); color: #2a1a0e; box-shadow: inset 0 2px 0 rgba(255, 255, 255, .5), 0 0 0 2px #b85c00, 0 5px 0 #b85c00, 0 9px 12px rgba(0, 0, 0, .2); }
+.lock .wbig:active { transform: translateY(3px); box-shadow: inset 0 2px 0 rgba(255, 255, 255, .5), 0 0 0 2px #b85c00, 0 2px 0 #b85c00; }
 .cele { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; background: rgba(4, 8, 16, .55); overflow: hidden; }
 .cele[hidden] { display: none; }
 .cele .cf { position: absolute; inset: 0; pointer-events: none; }
@@ -139,6 +149,6 @@ main { display: grid; grid-template-columns: 1fr; gap: 8px; padding: 8px; }
 <script src="form.js?v=m2"></script>
 <script src="../js/engine.js?v=m3"></script>
 <script src="../js/r3d/course.js?v=m2"></script>
-<script src="watchmap.js?v=m2"></script>
+<script src="watchmap.js?v=m3"></script>
 </body>
 </html>
