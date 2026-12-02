@@ -1638,12 +1638,15 @@
       '<div class="stat"><small>' + fmtDay(R.day) + ' の獲得</small><b>' + fmtN(to.todayEarned) + '<span class="u">個</span></b><small>' + fmtN(to.todayPeople) + ' 人が獲得</small></div></div>';
     const maxV = Math.max(1, ...R.days.map((x) => x.votes));
     const cell = (l, v, cls) => '<td class="n' + (cls ? ' ' + cls : '') + '" data-l="' + l + '">' + v + '</td>';
-    const offDays = R.days.filter((x) => !x.races), shown = R.days.filter((x) => x.races || x.after); // レースの無い日（導入前）は 1 行にまとめる
-    const rows = (offDays.filter((x) => !x.after).length ? '<tr class="offnote"><td colspan="9">' + offDays.filter((x) => !x.after).map((x) => fmtDay(x.date)).join('・') + ' はレースが無かったので省いています</td></tr>' : '') + shown.map((x, k) => (x.after && (k === 0 || !shown[k - 1].after) ? '<tr class="launch"><td colspan="9"><span>▼ ここからスタンプ導入後</span></td></tr>' : '') +
-      '<tr class="' + (x.after ? 'post' : 'pre') + (x.races ? '' : ' off') + '"><td class="head"><b>' + fmtDay(x.date) + '</b>' + (x.races ? '' : '<small class="dim"> レースなし</small>') + '</td>' +
+    // 2026-12-02: レースも票もスタンプも無い日は箱にしない。続く空の日は「11/4(水)〜11/9(月) はレースなし」の 1 行にまとめる（数字のある日は今までどおり。数え方は変えない）
+    const emptyDay = (x) => !x.races && !x.votes && !x.earned && !x.usedVotes;
+    const dayRow = (x) => '<tr class="' + (x.after ? 'post' : 'pre') + (x.races ? '' : ' off') + '"><td class="head"><b>' + fmtDay(x.date) + '</b>' + (x.races ? '' : '<small class="dim"> レースなし</small>') + '</td>' +
       '<td class="n vbar k3" data-l="投票数"><span class="bar" style="width:' + Math.round(x.votes / maxV * 100) + '%"></span><b>' + fmtN(x.votes) + '</b></td>' +
       cell('参加人数', fmtN(x.people), 'k3') + cell('1 人あたり', num1(x.perPerson), 'k3') + cell('2 レース以上', x.people ? pctTxt(x.multiRate) : '—') + cell('以前も参加', x.people ? pctTxt(x.backRate) : '—') +
-      cell('レース', fmtN(x.races), 'rc') + cell('獲得', x.after ? fmtN(x.earned) + '<small>個</small>' : '—') + cell('2 票目', x.after ? fmtN(x.usedVotes) + '<small>回</small>' : '—') + '</tr>').join('');
+      cell('レース', fmtN(x.races), 'rc') + cell('獲得', x.after ? fmtN(x.earned) + '<small>個</small>' : '—') + cell('2 票目', x.after ? fmtN(x.usedVotes) + '<small>回</small>' : '—') + '</tr>';
+    const groups = []; R.days.forEach((x) => { const g = groups[groups.length - 1]; if (emptyDay(x) && g && g.empty && g.after === !!x.after) g.list.push(x); else groups.push({ empty: emptyDay(x), after: !!x.after, list: [x] }); });
+    const rows = groups.map((g, k) => (g.after && (k === 0 || !groups[k - 1].after) ? '<tr class="launch"><td colspan="9"><span>▼ ここからスタンプ導入後</span></td></tr>' : '') +
+      (g.empty ? '<tr class="offnote"><td colspan="9"><nobr>' + fmtDay(g.list[0].date) + (g.list.length > 1 ? '〜' + fmtDay(g.list[g.list.length - 1].date) : '') + '</nobr> はレースなし</td></tr>' : dayRow(g.list[0]))).join('');
     const daysTbl = '<h4 class="sumh">日ごと</h4><div class="tbl"><table class="cards days stpdays"><tr class="hd"><th>日付</th><th class="n">投票数</th><th class="n">参加人数</th><th class="n">1 人あたり</th><th class="n">2 レース以上</th><th class="n">以前も参加</th><th class="n">レース</th><th class="n">獲得スタンプ</th><th class="n">使った 2 票目</th></tr>' + rows + '</table></div>';
     const dayOpts = postDays.slice().reverse().map((x) => '<option value="' + x.date + '"' + (x.date === R.day ? ' selected' : '') + '>' + fmtDay(x.date) + '</option>').join('');
     const got = R.people.filter((w) => w.today > 0).sort((a, b) => b.today - a.today || (a.id < b.id ? -1 : 1)), gotMax = Math.max(1, ...got.map((w) => w.today));
