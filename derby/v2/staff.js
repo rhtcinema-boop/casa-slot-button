@@ -271,14 +271,14 @@
   function winRow(w) {
     const meta = (w.raceAt ? '<span class="nw">' + esc(fill(TX.race, { t: hhmm(w.raceAt) })) + '</span>' : '') + (combo(w) ? (w.raceAt ? '・' : '') + '<span class="nw">' + esc(combo(w)) + '</span>' : '') + (w.n === 2 ? '<span class="v2t">' + esc(TX.vote2) + '</span>' : w.bpt ? '<span class="v2t">' + esc(TX.bptTk) + '</span>' : ''); // 折り返すときは「・」で。初参加ボーナスの 2 票目には小さな札
     /* 2026-10-23 見直し: 1 行目＝ニックネーム（幅いっぱい・「…」で切らない）、2 行目＝レース・組み合わせと額。番号は左に 2 行ぶん */
-    const head = '<span class="bill">' + esc(w.bill) + '</span><b class="nk" data-fit="12">' + esc(w.nick) + '</b><small class="meta">';
+    const head = '<span class="bill">' + esc(w.bill) + '</span><b class="nk" data-fit="12">' + esc(w.nick) + '</b><span class="r2"><small class="meta">'; // .r2 ＝ 補足と額の段（2026-12-02。額が横に入らないときは額だけ次の行へ）
     const wa = '<span class="wa">' + amt(w.amount) + '<small>pt</small></span>';
     if (w.status === 'unpaid') {
-      return '<div class="win unpaid" data-pid="' + esc(w.pid) + '"><div class="wl">' + head + meta + '</small>' + wa + '</div>' +
+      return '<div class="win unpaid" data-pid="' + esc(w.pid) + '"><div class="wl">' + head + meta + '</small>' + wa + '</span></div>' +
         '<div class="slider" data-pid="' + esc(w.pid) + '" role="slider" aria-label="' + esc(w.bill + '番 ' + TX.slide) + '" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="fillbar"></div><span class="lbl">' + esc(TX.slide) + ' ›››</span><div class="knob" aria-hidden="true">›</div></div></div>';
     }
     const sub = w.status === 'paid' ? esc(fill(TX.paidAt, { t: hhmm(w.paidAt) })) + '<span class="via">' + esc(w.paidVia === 'self' ? TX.viaSelf : TX.viaStaff) + '</span>' : esc(w.status === 'expired' ? TX.expired : TX.voided);
-    return '<div class="win ' + esc(w.status) + '" data-pid="' + esc(w.pid) + '"><div class="wl">' + head + sub + (w.n === 2 ? '<span class="v2t">' + esc(TX.vote2) + '</span>' : w.bpt ? '<span class="v2t">' + esc(TX.bptTk) + '</span>' : '') + '</small>' + wa + '</div></div>';
+    return '<div class="win ' + esc(w.status) + '" data-pid="' + esc(w.pid) + '"><div class="wl">' + head + sub + (w.n === 2 ? '<span class="v2t">' + esc(TX.vote2) + '</span>' : w.bpt ? '<span class="v2t">' + esc(TX.bptTk) + '</span>' : '') + '</small>' + wa + '</span></div></div>';
   }
   function drawMain() {
     const m = $('main'); if (!m || !saved) return;
