@@ -1,7 +1,7 @@
 /* casa BOAT のスマホの投票（2026-11-19）: v2/boat.html。決まりごとは v2/boat-core.js、つなぎ先は v2/client.js（模擬クラウド v2/boat-server.js・Firestore v2/boat-firestore.js）。
    画面と言葉は本物の舟券・公式のネット投票にそろえた（ref/boat/research/26_舟券と投票画面.md）:
      予想 … マークカードの 2 連単の欄（1着・2着の行に 1〜6）。組番は「1-4」（ハイフン）
-     確認 … 「投票内容の確認」の表（No・勝式・組番・オッズ・購入金額）＋「合計ベット数」「購入金額」＋［投票内容を修正する］［投票する］
+     確認 … 「投票内容の確認」の表（No・勝式・組番・倍率・投票）＋「合計」「投票」（2026-12-02 言葉: 前は オッズ・購入金額・合計ベット数。「購入」はお金を連想させるので競馬の確認と同じ言い方に）＋［投票内容を修正する］［投票する］
      投票後 … 「投票結果」「ご投票ありがとうございました。」＋青い紙の舟券（競馬の馬券と同じ紙。paper・papers。2026-11-23 オーナー決定「ボートを全部青い紙に」で前の白い券の形はやめた）
      当たり … 「的中ベットがありました。おめでとうございます！」＋額
    決まり: 2 連単だけ。無料の券 1 枚（締切まで組番を変えられる）＋ BPT 100 ごとに 1 枚（何通りにでも・同じ組番に重ねてもよい・持っている BPT まで何枚でも（2026-11-19 オーナー決定）・足した券は消せない）。BPT は 3,000 まで（2026-11-20）。
@@ -269,7 +269,7 @@
         '<button type="button" class="pk k1' + (is1 ? ' on' : '') + '" data-f="' + i + '" aria-pressed="' + is1 + '">' + (is1 ? '<span class="ck" aria-hidden="true">✓</span><b>1着</b>' : '1着') + '</button>' +
         '<button type="button" class="pk k2' + (is2 ? ' on' : '') + (o != null ? ' od' : '') + '" data-s="' + i + '"' + (k1 == null || is1 ? ' disabled' : '') + ' aria-pressed="' + is2 + '">' + (is2 ? '<span class="ck" aria-hidden="true">✓</span>' : '') + (o != null ? '<b>' + o + '</b><i>倍</i>' : is1 ? '<small>1着</small>' : '2着') + '</button></div>';
     }).join('');
-    return '<div class="bt step' + step + '" role="table" aria-label="2連単 1着と2着をえらぶ"><div class="bth" role="row"><span>艇番</span><span>選手</span><span class="c' + (step === 1 ? ' now' : '') + '">1着</span><span class="c' + (step === 2 ? ' now' : '') + '">2着' + (k1 != null ? '<small>の倍率</small>' : '') + '</span></div>' + rows + '</div>';
+    return '<div class="bt step' + step + '" role="table" aria-label="2連単 1着と2着を選ぶ"><div class="bth" role="row"><span>艇番</span><span>選手</span><span class="c' + (step === 1 ? ' now' : '') + '">1着</span><span class="c' + (step === 2 ? ' now' : '') + '">2着' + (k1 != null ? '<small>の倍率</small>' : '') + '</span></div>' + rows + '</div>';
   }
   const myVote = () => (S.mine && S.mine.vote) || null;
   const hasFree = () => !!myVote();
@@ -326,11 +326,11 @@
     const cut = over;
     for (let i = S.cart.length - 1; i >= 0 && over > 0; i--) { const x = S.cart[i]; if (x.free) continue; const n = x.n || 1, d = Math.min(n, over); over -= d; if (d >= n) S.cart.splice(i, 1); else x.n = n - d; }
     saveCart(); if (!S.cart.length && S.screen === 'confirm') S.screen = 'pick';
-    toast('BPT の残りに合わせて、えらんだ票を ' + cut + ' 票へらしました', { ms: 5000 });
+    toast('BPT の残りに合わせて、選んだ票を ' + cut + ' 票へらしました', { ms: 5000 });
   }
   function cartLine() { // えらんだ券（下の帯の上に 1 行・押すと消せる）
     if (!S.cart.length) return '';
-    return '<div class="cartl" data-scrollarea><span class="clh">えらんだ票</span>' /* 2026-11-28 採点: 下の「いまの組番」と見分ける見出し（同じ行の頭＝高さは増えない） */ + S.cart.map((x, i) => { const p = x.k.split('-').map(Number); return '<button type="button" class="cc" data-del="' + i + '" aria-label="取り消す">' + waku(p[0], 'sm') + '<i>→</i>' + waku(p[1], 'sm') + '<small>' + (x.free ? '無料' : '×' + (x.n || 1)) + '</small><em>×</em></button>'; }).join('') + '</div>';
+    return '<div class="cartl" data-scrollarea><span class="clh">選んだ票</span>' /* 2026-11-28 採点: 下の「いまの組番」と見分ける見出し（同じ行の頭＝高さは増えない） */ + S.cart.map((x, i) => { const p = x.k.split('-').map(Number); return '<button type="button" class="cc" data-del="' + i + '" aria-label="取り消す">' + waku(p[0], 'sm') + '<i>→</i>' + waku(p[1], 'sm') + '<small>' + (x.free ? '無料' : '×' + (x.n || 1)) + '</small><em>×</em></button>'; }).join('') + '</div>';
   }
 
   /* ---------- 画面 ---------- */
@@ -376,7 +376,7 @@
     return '<p class="nextr">次のボートレース <b>' + hm(n.at) + '</b><br>（投票は ' + hm(n.openAt) + ' から）' + (n.openAt > t ? '<span class="nc">受付開始まで あと <b' + cd(n.openAt, t) + '</b></span>' : '') + '</p>';
   }
   function vNoDerby() { // 競馬に参加していない: 競馬に投票したら自動で投票に戻る（F10。えらんだ券はそのまま）
-    return scr('mid b-noderby', '<div class="waitbox"><p class="wk">ボートの投票</p><p class="wv" data-wrap>今日の競馬に参加したスマホで投票できます</p></div><div class="note">ボートに投票できるのは、<b>今日の casa DERBY（競馬）に会計番号で投票したスマホ</b>だけです。競馬に投票すると、この画面は自動でボートの投票に戻ります' + (S.cart.length ? '（えらんだ票はそのまま）' : '') + '。</div><a class="btn ghost" href="bet.html?store=' + encodeURIComponent(STORE) + '">競馬の投票へ</a>');
+    return scr('mid b-noderby', '<div class="waitbox"><p class="wk">ボートの投票</p><p class="wv" data-wrap>今日の競馬に参加したスマホで投票できます</p></div><div class="note">ボートに投票できるのは、<b>今日の casa DERBY（競馬）に会計番号で投票したスマホ</b>だけです。競馬に投票すると、この画面は自動でボートの投票に戻ります' + (S.cart.length ? '（選んだ票はそのまま）' : '') + '。</div><a class="btn ghost" href="bet.html?store=' + encodeURIComponent(STORE) + '">競馬の投票へ</a>');
   }
   function vNick() {
     return scr('b-nick', '<h1>ニックネーム</h1><input id="nk" class="nkin" type="text" maxlength="40" autocomplete="off" autocapitalize="off" enterkeyhint="done" placeholder="8 文字まで" value="' + esc(savedNick()) + '"><div class="dock"><button class="btn" data-act="nick">決める</button></div>');
@@ -404,9 +404,9 @@
   function vPick() {
     const k = S.f != null && S.s != null ? S.f + '-' + S.s : null, change = S.mode === 'change';
     const needFree = !hasFree() && !freeInCart(), bl = bptLeft();
-    const head = '<div class="pkh2"><h1>' + (change ? '組番を変える（無料の票）' : needFree ? '2連単をえらぶ' : 'BPT で票を追加') + '</h1>' + testTag(S.race) /* 見出しの行の中（高さを増やさない） */ + (change || needFree ? '' :'<span class="bpts">BPT 残り <b>' + (S.bpt ? amt(bptRest()) : '…') + '</b></span>') + '</div>';
+    const head = '<div class="pkh2"><h1>' + (change ? '組番を変える（無料の票）' : needFree ? '2連単を選ぶ' : 'BPT で票を追加') + '</h1>' + testTag(S.race) /* 見出しの行の中（高さを増やさない） */ + (change || needFree ? '' :'<span class="bpts">BPT 残り <b>' + (S.bpt ? amt(bptRest()) : '…') + '</b></span>') + '</div>';
     let dock;
-    if (!k) dock = '<p class="pdh">' + (S.f == null ? '1着の艇をえらんでください' : '<span class="pdn">1着 ' + waku(S.f, 'sm') + '</span><i aria-hidden="true">→</i>2着をえらんでください' /* 2026-11-28 採点: 選び終わった 1 着を見せて、次に選ぶ物を言う */) + '</p>' + (S.cart.length && !change ? '<button class="btn" data-act="confirm">確認へ（' + (cartN() + (freeInCart() ? 1 : 0)) + '件）</button>' : hasFree() ? '<button class="btn ghost" data-act="back">もどる</button>' : '');
+    if (!k) dock = '<p class="pdh">' + (S.f == null ? '1着の艇を選んでください' : '<span class="pdn">1着 ' + waku(S.f, 'sm') + '</span><i aria-hidden="true">→</i>2着を選んでください' /* 2026-11-28 採点: 選び終わった 1 着を見せて、次に選ぶ物を言う */) + '</p>' + (S.cart.length && !change ? '<button class="btn" data-act="confirm">確認へ（' + (cartN() + (freeInCart() ? 1 : 0)) + '件）</button>' : hasFree() ? '<button class="btn ghost" data-act="back">もどる</button>' : '');
     else {
       const o = odds(k), q = Math.max(1, Math.min(S.qty || 1, Math.max(1, bl))), n = change || needFree ? 1 : q;
       /* 当たれば増える BPT は 3,000 までの空きで（2026-11-21 H7）: 空き ＝ 3,000 −（この券まで買ったあとの残り）。空きが足りないときは「上限」と分かる文 */
@@ -422,8 +422,8 @@
   function vConfirm() {
     const rows = S.cart.map((x, i) => { const p = x.k.split('-').map(Number); return '<tr><td>' + (i + 1) + '</td><td>2連単</td><td class="kb">' + waku(p[0], 'sm') + '-' + waku(p[1], 'sm') + '</td><td class="n">' + odds(x.k) + '</td><td class="n">' + (x.free ? '無料' : amt((x.n || 1) * 100) + '<small>BPT</small>' + (x.n > 1 ? '<br><small>' + x.n + ' 票</small>' : '')) + '</td></tr>'; }).join('');
     const nB = cartN(), nAll = nB + (freeInCart() ? 1 : 0), lock = S.busy || !!S.pend; // 送信中・届いたか確かめ中は、修正も投票もできない（B4・F3）
-    return scr('b-confirm', testTag(S.race) + '<h1>投票内容の確認</h1><div class="ctab fx" data-scrollarea><table><thead><tr><th>No</th><th>勝式</th><th>組番</th><th class="n">オッズ</th><th class="n">購入金額</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
-      '<div class="csum"><div><span>合計ベット数</span><b>' + nAll + '</b>件</div><div><span>購入金額</span><b>' + amt(nB * 100) + '</b><small>BPT</small>' + (freeInCart() ? '<em>＋無料の 1 票</em>' : '') + '</div>' + (nB ? '<div class="dim"><span>BPT 残り</span>' + amt((S.bpt ? S.bpt.bal : 0)) + ' → <b>' + amt(Math.max(0, (S.bpt ? S.bpt.bal : 0) - nB * 100)) + '</b></div>' : '') + '</div>' +
+    return scr('b-confirm', testTag(S.race) + '<h1>投票内容の確認</h1><div class="ctab fx" data-scrollarea><table><thead><tr><th>No</th><th>勝式</th><th>組番</th><th class="n">倍率</th><th class="n">投票</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
+      '<div class="csum"><div><span>合計</span><b>' + nAll + '</b>件</div><div><span>投票</span><b>' + amt(nB * 100) + '</b><small>BPT</small>' + (freeInCart() ? '<em>＋無料の 1 票</em>' : '') + '</div>' + (nB ? '<div class="dim"><span>BPT 残り</span>' + amt((S.bpt ? S.bpt.bal : 0)) + ' → <b>' + amt(Math.max(0, (S.bpt ? S.bpt.bal : 0) - nB * 100)) + '</b></div>' : '') + '</div>' +
       (S.pend ? '<p class="sub" role="status" data-wrap>投票が届いたか確かめています…</p>' : '') + (S.err ? '<p class="err" data-wrap>' + esc(S.err) + '</p>' : '') +
       '<div class="btnrow"><button class="btn ghost" data-act="fix"' + (lock ? ' disabled' : '') + '>投票内容を修正する</button><button class="btn" data-act="vote"' + (lock ? ' disabled' : '') + '>' + (S.busy ? '送信中…' : S.pend ? '確かめ中…' : '投票する') + '</button></div>');
   }
@@ -795,7 +795,7 @@
       if (!v0 && fixFree()) saveCart();
       sent = S.cart.slice(); if (!sent.length) return;
       const free = sent.find((x) => x.free), add = []; sent.forEach((x) => { if (!x.free) for (let i = 0; i < (x.n || 1); i++) add.push(x.k); });
-      if (!v0 && !free) { S.err = '先に無料の票の組番をえらんでください'; S.screen = 'pick'; return draw(); }
+      if (!v0 && !free) { S.err = '先に無料の票の組番を選んでください'; S.screen = 'pick'; return draw(); }
       o.code = keyFor(r.id); o.nick = savedNick() || (v0 && v0.nick); o.add = add;
       if (free) { const p = free.k.split('-').map(Number); o.first = p[0]; o.second = p[1]; }
     }
@@ -902,7 +902,7 @@
     if (c === 'no_derby') { S.noderby = r.id; S.dvSig = derbyVotes().join(','); return; } // えらんだ券は残す（競馬に参加したら自動で戻る。F10）
     if (c === 'closed' || r.status !== 'upcoming' || now() >= r.closeAt) { S.cart = []; saveCart(); S.f = S.s = null; S.mode = 'buy'; S.err = ''; toast('締め切りました'); return; }
     if (c === 'bad_code' || (c === 'denied' && first)) { // 合言葉ちがい: QR を読み直してもらう。えらんだ券は消さない（B9）
-      dropKey(r.id); S.err = (c === 'bad_code' ? 'QR が合いませんでした。' /* 2026-12-01 言葉: 裏の仕組みの言葉「合言葉」をお客さんに見せない（前: QR の合言葉がちがいました。） */ : '投票できませんでした。') + 'テレビの QR を読み直すと、えらんだ票のまま投票できます'; return;
+      dropKey(r.id); S.err = (c === 'bad_code' ? 'QR が合いませんでした。' /* 2026-12-01 言葉: 裏の仕組みの言葉「合言葉」をお客さんに見せない（前: QR の合言葉がちがいました。） */ : '投票できませんでした。') + 'テレビの QR を読み直すと、選んだ票のまま投票できます'; return;
     }
     if (c === 'bad_nick') { ls.set(NKEY, ''); memNick = ''; toast('ニックネームを入れ直してください'); return; }
     if (c === 'denied') { S.err = 'BPT の票を追加できませんでした。BPT の残りを確かめてください'; loadMine(true, true); return; } // 投票済みの人（合言葉は要らない）が断られた ＝ BPT
