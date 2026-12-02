@@ -271,7 +271,7 @@
     drawFrame(R, pos, info);
     if (ts - lastUi < 200) return; lastUi = ts;
     // 上の札と時計
-    const TAG = { open: ['投票受付中', ''], gate: ['締切・まもなく発走', 'hot'], hold: ['まもなく スタート', 'hot'], run: ['LIVE レース中', 'live'], finish: ['ゴール', 'live'], result: ['レース結果', 'res'] }[phase];
+    const TAG = { open: ['投票受付中', ''], gate: ['締切・まもなく発走', 'hot'], hold: ['まもなく スタート', 'hot'], run: ['レース中', 'live'], finish: ['ゴール', 'live'], result: ['レース結果', 'res'] }[phase];
     setTxt('mTag', TAG[0]); $('mTag').className = 'tag ' + TAG[1];
     setTxt('mTitle', (R.surface === 'dirt' ? 'ダート' : '芝') + R.dist + 'm');
     setHtml('mClk', phase === 'open' ? '<small>締切まで</small>' + mmss(R.closeAt - t) : phase === 'gate' ? '<small>発走まで</small>' + mmss(R.runAt - t) : phase === 'run' || phase === 'finish' ? (Math.max(0, (t - R.runAt) / 1000)).toFixed(1) + '<small>秒</small>' : '');
