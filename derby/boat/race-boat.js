@@ -686,7 +686,7 @@ BOAT.Race = (function () {
         const lap = Math.min(LAPS, 1 + Math.floor(Math.max(0, ld) * LAPS + 1e-6)), fin = tt >= G, t = Math.max(0, Math.min(tt, G));
         const bw = 176, bx = W - 14 - bw; let y = 10;
         const panel = (h) => { c.fillStyle = 'rgba(20,36,54,.86)'; rr(bx, y, bw, h, 4); c.fill(); c.fillStyle = '#f2b705'; c.fillRect(bx, y, 4, h); };
-        panel(40); c.textBaseline = 'middle'; c.textAlign = 'left'; c.font = '900 11px ' + NOTO; c.fillStyle = '#9fb3d9'; c.fillText('TIME', bx + 12, y + 21);
+        panel(40); c.textBaseline = 'middle'; c.textAlign = 'left'; c.font = '900 12px ' + NOTO; c.fillStyle = '#9fb3d9'; c.fillText('タイム', bx + 12, y + 21);
         const tf = (fin ? Math.round(t * 10) : Math.floor(t * 10)) / 10, mm = Math.floor(tf / 60), ss = tf - mm * 60;
         c.textAlign = 'right'; c.font = '900 26px ' + NOTO; c.fillStyle = fin ? '#ffd54f' : '#ffffff'; c.fillText(mm + ':' + (ss < 10 ? '0' : '') + ss.toFixed(1), bx + bw - 10, y + 21.5, bw - 58);
         y += 44;
