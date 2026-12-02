@@ -90,6 +90,15 @@ html.w-port .wrot { display: flex; }
 .wlock span { font-size: 14px; color: #b9c6da; line-height: 1.6; line-break: strict; } .wlock span span { display: inline-block; max-width: 100%; } /* 2026-12-01 折れ方: 句読点の切れ目ごとのまとまり（v2/watch.js・boat-watch.js） */
 .wlock span:empty { display: none; }
 .wlock[data-why="load"] .wbig { display: none; }
+/* 2026-12-02 オーナー「ゲームの画面は暗くしない」: 見られないとき（レースが終わった・投票していない・映像を出せない）は、投票ページと同じ明るい地・同じ押すボタン
+   （v2/bet.css の #app・.btn と同じ色。ボートは boat-watch.css で水色と黄色）。読み込み中（data-why="load"）は映像が出る前の一瞬なので今までどおり。字の大きさ・折れ方は変えていない */
+.wlock:not([data-why="load"]) { background: repeating-conic-gradient(from 0deg at 50% 30%, rgba(255, 255, 255, .11) 0deg 6deg, transparent 6deg 16deg), radial-gradient(ellipse 130% 75% at 50% 24%, #b6ee88, #7ccc4c 55%, #5cb03a); color: #10280a; }
+.wlock:not([data-why="load"]) .in { width: 100%; }
+.wlock:not([data-why="load"]) b { text-shadow: 0 1px 0 rgba(255, 255, 255, .45); }
+.wlock:not([data-why="load"]) span { color: #183a0c; }
+.wlock .wbig { align-self: stretch; height: auto; min-height: 58px; margin-top: 8px; padding: 14px; border-radius: 14px; font-size: 19px; background: linear-gradient(180deg, #ffc14d, #ff8a00); color: #2a1a0e; box-shadow: inset 0 2px 0 rgba(255, 255, 255, .5), 0 0 0 2px #b85c00, 0 5px 0 #b85c00, 0 9px 12px rgba(0, 0, 0, .2); }
+#wLock .wbig { font-size: 19px; font-weight: 900; } /* 上の #wUi button { font: inherit } より強く（投票ページのボタンと同じ太さ・大きさ） */
+.wlock .wbig:active { transform: translateY(3px); box-shadow: inset 0 2px 0 rgba(255, 255, 255, .5), 0 0 0 2px #b85c00, 0 2px 0 #b85c00; }
 .wlock[data-why="load"] b::after { content: ""; display: block; width: 28px; height: 28px; margin: 14px auto 0; border-radius: 50%; border: 3px solid rgba(255, 255, 255, .2); border-top-color: #ffd84a; animation: wSpin .9s linear infinite; }
 @keyframes wSpin { to { transform: rotate(360deg); } }
 /* 結果の知らせ（短く。紙吹雪は CSS だけ） */
@@ -116,14 +125,15 @@ html.w-bot .wcele .box .t, html.w-fill .wcele .box .t, html.w-side .wcele .box .
 /* ---------- 2026-10-30 オーナー「画面いっぱいに: 上がレースの絵・まん中に順位の表・下に大きく自分の予想」 ----------
    順位の表（#wOrd）: レース中はいまの順位・ゴールのあとは着順・それより前は出走馬。自分の予想の馬は金の枠。
    縦向き（w-port）: 自分の予想の欄を下まで伸ばし、数字・番号・倍率・当選額・いまの順位を大きく（票が 2 つなら半分ずつ） */
-.word { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
+.word { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; } /* 2026-12-02 3 列だと馬名が「ラストオー…」と切れた → 2 列（9 文字の馬名が順位つきでも全部入る。ボートは名前が短いので boat-watch.css で 3 列のまま） */
 .word:empty { display: none; }
-.word .r { display: flex; align-items: center; gap: 5px; min-width: 0; padding: 4px 6px; border-radius: 9px; background: #141e31; border: 1px solid rgba(255, 255, 255, .12); font-size: 12px; }
+.word .r { display: flex; align-items: center; gap: 4px; min-width: 0; padding: 4px 5px; border-radius: 9px; background: #141e31; border: 1px solid rgba(255, 255, 255, .12); font-size: 12px; }
 .word .r b { flex: none; width: 2.1em; color: #b9c6da; font-size: 12px; }
 .word .r .nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .word .r.lead b { color: #ffd84a; }
 .word .r.me { border-color: #ffd84a; box-shadow: 0 0 10px rgba(255, 216, 74, .45); }
 .word .wk { min-width: 22px; height: 22px; font-size: 14px; }
+html.watch:not(.bw).w-port .word .r { padding: 2px 5px; } html.watch:not(.bw).w-port .word .wk { min-width: 20px; height: 20px; font-size: 13px; } /* 2026-12-02 競馬の縦向き: 2 列にして 1 行増えた分、行を低く（6 頭で前より +18px。下の券が欄から押し出されないように） */
 .wbn:empty { display: none; }
 .wbonus { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 12px; border: 0; border-radius: 12px; background: linear-gradient(180deg, #ffe46a, #ffb300); color: #3a2400; font-weight: 900; font-size: 14px; }
 .wbonus span { font-size: 12px; }
