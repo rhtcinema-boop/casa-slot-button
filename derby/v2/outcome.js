@@ -44,6 +44,87 @@
 
   function mulberry(seed) { let a = (seed >>> 0) || 0x9e3779b9; return function () { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
   function hash() { let h = 2166136261 >>> 0; for (let k = 0; k < arguments.length; k++) { const s = String(arguments[k]); for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } h ^= 0x2c; h = Math.imul(h, 16777619) >>> 0; } return h >>> 0; }
+  /* ---------- salt を使う種（2026-12-05 セキュリティ）: HMAC-SHA256 ----------
+     以前は hash(salt, id, …)（32 ビットの FNV。salt を先に混ぜる）だったので、salt を読み終えた所の 32 ビットの中身を、当たりの id や公開の結果から総当たりで出せ、
+     そこから先のレースの種（決める種・脱落・馬・倍率）が全部分かった。→ 鍵 ＝ salt、中身 ＝ 残りの引数を区切ってつないだ物 の HMAC-SHA256 の先頭 32 ビットにする
+     （1 本のレースの種が総当たりで分かっても、HMAC は逆にたどれない＝ほかのレースの種は分からない）。
+     切り替えはレースの予定時刻で決める（KEYED_FROM より前のレースは今までの計算のまま＝決めたあとに計算し直しても同じ値）。
+     同期で動く純 JS（crypto.subtle は非同期なので使わない。Fire TV の古い WebView でも動くよう、配列と Math.imul だけ） */
+  const KEYED_FROM = Date.UTC(2026, 11, 4, 22, 0, 0); // 日本時間 2026-12-05 07:00。これ以降のレースから新しい計算（1 か所だけ）
+  const SHA_K = [0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5, 0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+    0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da, 0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+    0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85, 0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+    0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3, 0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2];
+  // 文字 → UTF-8 のバイト（TextEncoder の無い古い WebView でも同じ）
+  function utf8(s) {
+    s = String(s); const out = [];
+    for (let i = 0; i < s.length; i++) {
+      let c = s.charCodeAt(i);
+      if (c >= 0xd800 && c <= 0xdbff && i + 1 < s.length && s.charCodeAt(i + 1) >= 0xdc00 && s.charCodeAt(i + 1) <= 0xdfff) { c = 0x10000 + ((c - 0xd800) << 10) + (s.charCodeAt(i + 1) - 0xdc00); i++; }
+      else if (c >= 0xd800 && c <= 0xdfff) c = 0xfffd; // 片方だけのサロゲートは TextEncoder と同じく U+FFFD
+      if (c < 0x80) out.push(c);
+      else if (c < 0x800) out.push(0xc0 | (c >> 6), 0x80 | (c & 63));
+      else if (c < 0x10000) out.push(0xe0 | (c >> 12), 0x80 | ((c >> 6) & 63), 0x80 | (c & 63));
+      else out.push(0xf0 | (c >> 18), 0x80 | ((c >> 12) & 63), 0x80 | ((c >> 6) & 63), 0x80 | (c & 63));
+    }
+    return out;
+  }
+  // SHA-256（バイトの配列 → 32 ビットの数 8 つ）
+  function sha256(bytes) {
+    const m = bytes.slice(), bitLen = bytes.length * 8;
+    m.push(0x80); while (m.length % 64 !== 56) m.push(0);
+    const hi = Math.floor(bitLen / 4294967296), lo = bitLen >>> 0;
+    m.push((hi >>> 24) & 255, (hi >>> 16) & 255, (hi >>> 8) & 255, hi & 255, (lo >>> 24) & 255, (lo >>> 16) & 255, (lo >>> 8) & 255, lo & 255);
+    const H = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19], w = new Array(64);
+    const rotr = (x, n) => (x >>> n) | (x << (32 - n));
+    for (let off = 0; off < m.length; off += 64) {
+      for (let i = 0; i < 16; i++) w[i] = (m[off + i * 4] << 24) | (m[off + i * 4 + 1] << 16) | (m[off + i * 4 + 2] << 8) | m[off + i * 4 + 3];
+      for (let i = 16; i < 64; i++) { const a = w[i - 15], b = w[i - 2]; w[i] = (w[i - 16] + (rotr(a, 7) ^ rotr(a, 18) ^ (a >>> 3)) + w[i - 7] + (rotr(b, 17) ^ rotr(b, 19) ^ (b >>> 10))) | 0; }
+      let a = H[0], b = H[1], c = H[2], d = H[3], e = H[4], f = H[5], g = H[6], h = H[7];
+      for (let i = 0; i < 64; i++) {
+        const t1 = (h + (rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25)) + ((e & f) ^ (~e & g)) + SHA_K[i] + w[i]) | 0;
+        const t2 = ((rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22)) + ((a & b) ^ (a & c) ^ (b & c))) | 0;
+        h = g; g = f; f = e; e = (d + t1) | 0; d = c; c = b; b = a; a = (t1 + t2) | 0;
+      }
+      H[0] = (H[0] + a) | 0; H[1] = (H[1] + b) | 0; H[2] = (H[2] + c) | 0; H[3] = (H[3] + d) | 0; H[4] = (H[4] + e) | 0; H[5] = (H[5] + f) | 0; H[6] = (H[6] + g) | 0; H[7] = (H[7] + h) | 0;
+    }
+    return H.map((x) => x >>> 0);
+  }
+  const wordsToBytes = (W) => { const o = []; W.forEach((x) => o.push((x >>> 24) & 255, (x >>> 16) & 255, (x >>> 8) & 255, x & 255)); return o; };
+  // HMAC-SHA256（鍵・中身は文字）→ 32 ビットの数 8 つ。同じ鍵の内側・外側の詰め物は覚えておく（決める係は 1 レースに何十回も呼ぶ）
+  let padKey = null, padI = null, padO = null;
+  function hmacWords(key, msg) {
+    key = String(key);
+    if (key !== padKey) {
+      let k = utf8(key); if (k.length > 64) k = wordsToBytes(sha256(k));
+      while (k.length < 64) k.push(0);
+      padI = k.map((x) => x ^ 0x36); padO = k.map((x) => x ^ 0x5c); padKey = key;
+    }
+    return sha256(padO.concat(wordsToBytes(sha256(padI.concat(utf8(msg))))));
+  }
+  // 中身: 残りの引数を文字にして区切り（\u001f）でつなぐ（レースの id・票の id・種類の言葉には入らない文字）
+  const keyedMsg = (parts) => parts.map((x) => String(x)).join('\u001f');
+  // レースの予定時刻（id から読める物だけ）: 時刻表のレース 20261205-2130（日本時間。25 時表記もある）・ボート b20261205-2130・テストの競馬 x-<ミリ秒の 36 進>…。読めなければ null
+  function raceTimeOf(id) {
+    const s = String(id == null ? '' : id);
+    let m = /^b?(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})/.exec(s);
+    if (m) return Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4] - 9, +m[5]);
+    m = /^b?(\d{4})(\d{2})(\d{2})-/.exec(s); // 日付だけ読める id（試験のレースなど）: その日の 0 時（日本時間）
+    if (m) return Date.UTC(+m[1], +m[2] - 1, +m[3], -9, 0);
+    m = /^x-([0-9a-z]{8})/.exec(s); // 競馬のテスト（core.js の testRaceId・管理画面のテスト）: x- のあとに作った時刻（ミリ秒）の 36 進
+    if (m) { const t = parseInt(m[1], 36); if (t > 1.5e12 && t < 4e12) return t; }
+    return null;
+  }
+  // そのレースが新しい計算か（id から時刻が読めなければ、いまの時刻で）
+  function keyedFor(id, nowMs) { const t = raceTimeOf(id); return (t != null ? t : nowMs != null ? Number(nowMs) : Date.now()) >= KEYED_FROM; }
+  /* salt を使う種: keyed(salt, レースの id, …)。新しい計算のレースは HMAC-SHA256(鍵 salt, [id, …]) の先頭 32 ビット、前のレースは今までの hash(salt, id, …) */
+  function keyed(salt, id) {
+    const rest = Array.prototype.slice.call(arguments, 1);
+    if (!keyedFor(id)) return hash.apply(null, [salt].concat(rest));
+    return hmacWords(salt, keyedMsg(rest))[0] >>> 0;
+  }
+  // 32 ビットより長く要る所（当たりの id）: 新しい計算の 32 ビットの数を n 個
+  function keyedWords(salt, parts, n) { return hmacWords(salt, keyedMsg(parts)).slice(0, n || 2); }
   const toT = (o) => Math.round(Number(o) * 10);
   const ekey = (a, b) => a + '-' + b;
   const parseKey = (k) => { const m = /^(\d+)-(\d+)$/.exec(String(k || '')); return m ? [Number(m[1]), Number(m[2])] : null; };
@@ -288,5 +369,6 @@
   }
 
   return { chooseCombo, spreadFactor, spreadOf, SPREAD_MAX, shapeExacta, findSeedPair, resolveExacta, groupVotes, weightOf, shiftOf, rangeT, levelsOf, payFor, amountT, stakePayout, perTicket, roundPay, ekey, parseKey, allKeys,
-    PAY_STEP, STAKE, UNIT: STAKE, hash, mulberry, MIN_T, MAX_T, toT };
+    PAY_STEP, STAKE, UNIT: STAKE, hash, mulberry, MIN_T, MAX_T, toT,
+    keyed, keyedWords, keyedFor, raceTimeOf, hmacWords, sha256, utf8, KEYED_FROM }; // keyed…: salt を使う種（2026-12-05 セキュリティ）
 });
