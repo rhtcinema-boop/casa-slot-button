@@ -84,7 +84,9 @@
   }
   /* 2026-12-05 PIN の総当たりよけ（casa DERBY の v2/client-firestore.js の staffEnsure と同じ形）: 先に店ごとの「試しの札」derbyStaffTry/<店> に
      { uid: 自分, pin: 打った PIN, at: サーバーの時刻 } を書いてから derbyStaff を書く。今の本番の決まりでは札は断られる（403）→ 無視して今までどおり登録。
-     札も登録も断られたとき（決まりを貼ったあと、同じ店のだれかが 3 秒以内に試した）だけ、3.2 秒あけて 1 回やり直す。札は登録と別の commit（決まりの get は書く前の中身を見るため） */
+     札も登録も断られたとき、このスマホで前に札が書けたことがある（＝決まりを貼ったあと。同じ店のだれかが 3 秒以内に試した）ときだけ、3.2 秒あけて 1 回やり直す。
+     今の本番の決まりでは札は一度も書けないので、PIN が違うときは待たずにすぐ「違います」（b266 と同じ速さ。2026-12-05 総点検）。札は登録と別の commit（決まりの get は書く前の中身を見るため） */
+  const TRY_OK_KEY = 'casa.derbyStaffTryOk'; // このスマホで札が書けたことがあるか（決まりを貼ったあとだけ '1' になる）
   async function staffTag(s, id, pin) {
     try {
       const { r } = await post(FS + ':commit', { writes: [{
@@ -99,9 +101,10 @@
     if (s.staff === k) return s;
     for (let n = 0; ; n++) {
       const tagged = await staffTag(s, id, pin);
+      if (tagged && lsGet(TRY_OK_KEY) !== '1') lsSet(TRY_OK_KEY, '1');
       const { r } = await post(FS + ':commit', { writes: [{ update: { name: DB + '/derbyStaff/' + s.uid, fields: { storeId: { stringValue: id }, pin: { stringValue: String(pin) }, at: { integerValue: String(Date.now()) } } } }] }, s.idToken);
       if (r.ok) { s.staff = k; return s; }
-      if (r.status === 403 && !tagged && n < 1) { await new Promise((res) => setTimeout(res, 3200)); continue; }
+      if (r.status === 403 && !tagged && n < 1 && lsGet(TRY_OK_KEY) === '1') { await new Promise((res) => setTimeout(res, 3200)); continue; }
       if (r.status === 403) { const e = new Error('casa DERBY のスタッフ PIN が違います。'); e.code = 'bad_pin'; throw e; }
       throw new Error('casa DERBY にログインできませんでした（' + r.status + '）。');
     }
