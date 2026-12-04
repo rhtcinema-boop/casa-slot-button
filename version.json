@@ -1,9 +1,9 @@
 {
- "v": "b265",
+ "v": "b266",
  "files": [
   {
    "path": "index.html",
-   "sha256": "67175d83870e7f31e84c83755856c6cbb08df9ff2da15ac36240e8898f1abd74"
+   "sha256": "d8393fc7d2e2dbac82f868c3f25a1ca4308961bee4f9e63e2e51ed1fa1a428cd"
   },
   {
    "path": "manifest.webmanifest",
@@ -323,7 +323,7 @@
   },
   {
    "path": "derby/index.html",
-   "sha256": "63545ee6f81f8a48e442043b358a39d210e39699900c26731debf09edaa30a75"
+   "sha256": "48287a20cd36ac3a916a10bbf7329aab7b59208ceef43269de35895f13273628"
   },
   {
    "path": "derby/js/audio.js",
