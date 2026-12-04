@@ -27,7 +27,9 @@
   /* 2026-11-27 総点検: 赤字は 2 行に決めて書く（\n で改行。幅のせまいスマホで文の途中で折れない・出たときに画面が動かない）。
      errSrv ＝ ログイン係の中の失敗（電波のせいではないので「電波を確認」と書かない）・errStop ＝ LINE を途中でやめて戻った */
   const TX = { title: 'ログイン', lead: 'LINEでログインしてください' /* 2026-11-28 オーナー「説明に余計な日本語は要らない。ふつうのでいい」 */, btn: 'LINEでログイン', busy: 'ログイン中…', again: 'もう一度',
-    errNet: '通信できませんでした。\n電波を確認して、もう一度押してください', errLine: 'ログインできませんでした。\nもう一度押してください', errLoad: 'LINE の読み込みに失敗しました。\nもう一度押してください',
+    errNet: '通信できませんでした。\n電波を確認して、もう一度押してください', errLine: 'ログインできませんでした。\nもう一度押してください', errLoad: 'LINE の読み込みに失敗しました。\nWi-Fi を切って、もう一度押してください',
+    /* 2026-12-04 渋谷で LINE へ移れない人が続いた（12/3 成功 0・店のネットが LINE を通さない見込み）: 8 秒たっても移れないときは、モバイル回線で試すよう赤字で出す */
+    errMove: 'LINE を開けませんでした。\nWi-Fi を切って、もう一度押してください',
     errSrv: 'ログインできませんでした。\n少し待って、もう一度押してください', errStop: 'ログインが完了していません',
     /* 2026-11-28 オーナー「メール・パスワードを入れる画面は無し。LINE のアプリで許可するだけ」: LINE のアプリが自動で開かなかった人（シークレットモードなど）には、
        LINE 側のページにメール・パスワードの欄が出る（こちらからは消せない）。そのページのいちばん下に「LINEアプリでログイン」がある → LINE から戻ってきた人にだけ案内する */
@@ -194,11 +196,11 @@
         const fail = (msg) => { diag('ln_err', { e: errKey(msg), tries }); return show({ err: msg, retry: true, onTap: () => go(true) }); };
         /* LINE へ移る（2026-11-27 総点検）: 移れなかった（何も起きない・LINE の画面からブラウザの「戻る」で前の画面がそのまま戻った）ときに「ログイン中…」のまま止まらないよう、
            8 秒たっても同じページにいる・pageshow（persisted）が来た → ボタンを押せる形に戻す */
-        const comeBack = () => { if (!away) return; away = false; clearTimeout(leaveT); const L = awayL; diag('ln_stay', { tries }); show({ tip: true, onTap: () => leave(L) }); }; // ln_stay: LINE へ移れなかった・戻るで戻った
+        const comeBack = (timer) => { if (!away) return; away = false; clearTimeout(leaveT); const L = awayL; diag('ln_stay', { tries, tm: !!timer }); show({ tip: true, err: timer ? TX.errMove : '', onTap: () => leave(L) }); }; // ln_stay: LINE へ移れなかった・戻るで戻った
         function leave(L) {
           show({ busy: true }); away = true; awayL = L; diag('ln_leave', { tries });
           try { toLine(L); } catch (e) { away = false; return fail(TX.errLine); }
-          clearTimeout(leaveT); leaveT = later(comeBack, LEAVE_MS); if (leaveT && leaveT.unref) leaveT.unref();
+          clearTimeout(leaveT); leaveT = later(() => comeBack(true), LEAVE_MS); if (leaveT && leaveT.unref) leaveT.unref();
         }
         try { if (W.addEventListener) W.addEventListener('pageshow', (ev) => { if (ev && ev.persisted) comeBack(); }); } catch (e) { /* noop */ }
         async function go(tapped) {
