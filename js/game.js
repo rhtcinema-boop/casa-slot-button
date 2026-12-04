@@ -388,10 +388,10 @@ const Game = (function () {
   const INSERT_GRACE_MS = 5000; // 待機に戻る途中（結果の片付け中など）に届いた投入は、少し待ってから判定する
   let insertQueue = Promise.resolve();
   /* 2026-12-05 守り: 紙幣（inserts）・指示（cmds）は誰でも書ける場所に届く。スマホの紙幣ページ（js/bill.js）が送る形だけを受け取り、ほかは黙って捨てる。
-     時刻: 数で、端末の時計より 10 分を超えて先でないこと（古いほうは今までどおり、紙幣は 30 秒・指示は 60 秒より前を断る）。
+     時刻: 数で、端末の時計より 60 分を超えて先でないこと（古いほうは今までどおり、紙幣は 30 秒・指示は 60 秒より前を断る）。
      紙幣: stage は無いか 1〜3、会計番号は無いか数字 1〜10 桁（bill.js の数字ボタンは 10 桁まで）、phone は文字。
      指示: 種類は bill.js が送る 6 つだけ。中身（data）も bill.js が送る形だけ（preset {id} / volume {v: 0〜1} / door {i: 0〜2} / statsReset・update・logout は空） */
-  const FUTURE_MS = 10 * 60 * 1000;
+  const FUTURE_MS = 60 * 60 * 1000; // 見直し 2 回目: 端末の時計が遅れていても本物を捨てないよう 60 分（js/cloud.js の AHEAD_MS と同じ）
   const tsFine = (t) => typeof t === 'number' && isFinite(t) && t <= Date.now() + FUTURE_MS;
   const plainObj = (o) => !!o && typeof o === 'object' && !Array.isArray(o);
   function insertOk(d) {
@@ -750,28 +750,33 @@ const Game = (function () {
     if (!recentFlowing) startRecentFlow();
   }
   /* 2026-12-05 守り: 全店舗の配当履歴（feed）は誰でも足せる。テレビ（配当履歴の欄・他店の当たりの知らせ）には、
-     店名が本物の店舗の名前（stores の name）と同じ・金額が 1〜Engine.MAX_VALUE の整数・時刻が数で未来（10 分を超えて先）でない行だけを出す。
-     店舗の一覧が読めないとき（圏外など）は、店名の確かめだけ飛ばす（今までどおり出す） */
-  let feedNames = null, feedNamesAt = 0, feedRaw = null;
+     店舗 ID（storeId）が本物の店舗の一覧にある・金額が 1〜Engine.MAX_VALUE の整数・時刻が数で未来（60 分を超えて先）でない行だけを出す。
+     出す店名は店舗の一覧の今の名前（無ければ行の名前）。店名を変えた・31 字以上の店名でも、その店の当たりはそのまま出る（見直し 2 回目）。
+     一覧に無い店舗 ID が来たら、2 分に 1 回まで一覧を読み直す（新しく足した店がすぐ出るように）。一覧が読めないとき（圏外など）は店舗の確かめだけ飛ばす（今までどおり出す） */
+  const FEED_AHEAD_MS = 60 * 60 * 1000;
+  let feedStores = null, feedStoresAt = 0, feedRaw = null; // feedStores = { 店舗ID: 今の名前 }
   function feedRowOk(x) {
-    if (!x || typeof x.ts !== 'number' || !isFinite(x.ts) || x.ts <= 0 || x.ts > Date.now() + 10 * 60 * 1000) return false;
+    if (!x || typeof x.ts !== 'number' || !isFinite(x.ts) || x.ts <= 0 || x.ts > Date.now() + FEED_AHEAD_MS) return false;
     if (typeof x.value !== 'number' || !Number.isInteger(x.value) || x.value < 1 || x.value > Engine.MAX_VALUE) return false;
-    if (typeof x.store !== 'string' || typeof x.storeId !== 'string') return false;
-    return !feedNames || feedNames.indexOf(x.store) >= 0;
+    if (typeof x.storeId !== 'string' || !x.storeId) return false;
+    if (feedStores && !Object.prototype.hasOwnProperty.call(feedStores, x.storeId)) { loadFeedStores(2 * 60 * 1000); return false; }
+    return true;
   }
-  function loadFeedNames() {
-    if (Date.now() - feedNamesAt < 30 * 60 * 1000) return;
-    feedNamesAt = Date.now();
+  const feedRowShow = (x) => { const nm = feedStores && feedStores[x.storeId]; return nm && nm !== x.store ? Object.assign({}, x, { store: nm }) : x; };
+  function loadFeedStores(gap) {
+    if (Date.now() - feedStoresAt < (gap || 30 * 60 * 1000)) return;
+    feedStoresAt = Date.now();
     Cloud.listStores().then((list) => {
-      const names = (list || []).map((s) => s && s.name).filter((n) => typeof n === 'string' && n);
-      if (!names.length) return;
-      feedNames = names;
+      const m = {};
+      (list || []).forEach((s) => { if (s && typeof s.id === 'string' && s.id) m[s.id] = typeof s.name === 'string' ? s.name : ''; });
+      if (!Object.keys(m).length) return;
+      feedStores = m;
       if (feedRaw) onFeed(feedRaw);
-    }).catch(() => { feedNamesAt = 0; });
+    }).catch(() => { feedStoresAt = 0; });
   }
   function onFeed(listOrNull) {
     feedRaw = Array.isArray(listOrNull) ? listOrNull : null;
-    const ok = feedRaw ? feedRaw.filter(feedRowOk) : null;
+    const ok = feedRaw ? feedRaw.filter(feedRowOk).map(feedRowShow).filter((x) => typeof x.store === 'string') : null;
     if (ok) hitFeed(ok); // b112: 他店の当たりの知らせ
     feed = ok ? dedupeFeed(ok).slice(0, RECENT_MAX) : null;
     if (feed && !feed.length && (Store.state.recent || []).length) feed = null; // 全店舗の履歴がまだ空なら、この端末の履歴を出す（空の枠を見せない。b75）
@@ -783,9 +788,9 @@ const Game = (function () {
   function startFeed() {
     stopFeed();
     if (!storeMode()) return;
-    loadFeedNames(); // 2026-12-05: 本物の店名の一覧（30 分ごとに読み直す）
+    loadFeedStores(); // 2026-12-05: 本物の店舗の一覧（30 分ごとに読み直す）
     unFeed = Cloud.watchFeed(RECENT_MAX + 20, (listOrNull) => { // 二重の行をまとめると減るので、少し多めに読む
-      if (Array.isArray(listOrNull)) loadFeedNames();
+      if (Array.isArray(listOrNull)) loadFeedStores();
       onFeed(listOrNull);
     });
   }
