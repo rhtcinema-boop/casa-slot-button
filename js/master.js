@@ -46,8 +46,16 @@
   async function reload() {
     const st = await Cloud.listStores();
     stores = await Promise.all(st.map((s) => Cloud.getStore(s.id)));
+    stores.forEach(fixActive); // 2026-12-05
     presets = (await Cloud.listPresets()).sort((a, b) => (a.name || '').localeCompare(b.name || '', 'ja'));
     try { meter = await Cloud.getMeter(); } catch (e) { meter = null; } // b101
+  }
+  /* 2026-12-05 守り: activePresetId は端末・スマホが書ける項目（誰でも書き換えられる）。配ったもの（presetIds）に無い ID は信じない。
+     この画面の中だけ、端末が実際に使っている設定（stat.presetId。これも presetIds の中だけ）か「未設定」として扱う（保存で presetIds に足されてしまわないように） */
+  function fixActive(s) {
+    if (!s) return;
+    const ids = Array.isArray(s.presetIds) ? s.presetIds : [];
+    if (s.activePresetId && ids.indexOf(s.activePresetId) < 0) { const sp = s.stat && s.stat.presetId; s.activePresetId = typeof sp === 'string' && ids.indexOf(sp) >= 0 ? sp : null; }
   }
   const presetName = (id) => { const p = presets.find((x) => x.id === id); return p ? p.name : '（未設定）'; };
 
@@ -166,17 +174,19 @@
   const presetColor = (id) => { const p = presets.find((x) => x.id === id); return p ? (p.color || PRESET_COLORS[0][0]) : 'transparent'; };
   /* b101: ハズレメーター（全店舗共有）。全店舗のハズレが target 回溜まると、全店舗合計 superPlays 回のスーパーモード（superPresetId のプリセットで抽選＋派手な演出） */
   function viewMeter() {
-    const m = meter || { enabled: false, target: 300, superPlays: 10, superPresetId: null, miss: 0, superLeft: 0 };
+    const m0 = meter || { enabled: false, target: 300, superPlays: 10, superPresetId: null, miss: 0, superLeft: 0 };
+    const nn = (v, d) => (typeof v === 'number' && isFinite(v) ? v : d); // 2026-12-05 守り: miss・superLeft は誰でも書ける。数以外は画面に入れない
+    const m = Object.assign({}, m0, { miss: nn(m0.miss, 0), superLeft: nn(m0.superLeft, 0), target: nn(m0.target, 300), superPlays: nn(m0.superPlays, 10) });
     const opts = '<option value="">（切り替えない。演出だけ）</option>' + presets.filter((p) => !p.test || p.id === m.superPresetId).map((p) => '<option value="' + esc(p.id) + '"' + (p.id === m.superPresetId ? ' selected' : '') + '>' + esc(p.name) + (p.test ? '（テスト用・使えません）' : '') + '</option>').join('');
-    const head = '<h3>ハズレが貯まるとボーナスタイム<small>スーパーメーター・全店共通</small></h3><span class="fsum">' + onOff(m.enabled) + ' ハズレ ' + (m.miss || 0) + ' / ' + (m.target || 300) + '・いまは' + (m.superLeft > 0 ? 'ボーナスタイム中（残り ' + m.superLeft + ' 回）' : 'ふつう') + '</span>';
+    const head = '<h3>ハズレが貯まるとボーナスタイム<small>スーパーメーター・全店共通</small></h3><span class="fsum">' + onOff(m.enabled) + ' ハズレ ' + Number(m.miss || 0) + ' / ' + Number(m.target || 300) + '・いまは' + (m.superLeft > 0 ? 'ボーナスタイム中（残り ' + Number(m.superLeft) + ' 回）' : 'ふつう') + '</span>';
     return fold('meter', head,
       '<p class="hint">全店のハズレが決めた回数に達すると、決めた回数だけ「ボーナスタイム（スーパーモード）」になります。</p>' +
       more('meter-help', 'その間は選んだ当たりの設定で抽選し、画面が派手になります。お客さんにはメーターの溜まり具合だけ見え、数字は出ません。') +
       '<label class="check"><input type="checkbox" id="mon" ' + (m.enabled ? 'checked' : '') + '> スーパーメーターを使う</label>' +
-      '<div class="cols"><label class="f"><span>何回ハズレたら始まるか（全店の合計）</span><input type="number" id="mtarget" min="10" max="100000" value="' + (m.target || 300) + '"></label>' +
-      '<label class="f"><span>ボーナスタイムの回数（全店の合計）</span><input type="number" id="mplays" min="1" max="1000" value="' + (m.superPlays || 10) + '"></label>' +
+      '<div class="cols"><label class="f"><span>何回ハズレたら始まるか（全店の合計）</span><input type="number" id="mtarget" min="10" max="100000" value="' + Number(m.target || 300) + '"></label>' +
+      '<label class="f"><span>ボーナスタイムの回数（全店の合計）</span><input type="number" id="mplays" min="1" max="1000" value="' + Number(m.superPlays || 10) + '"></label>' +
       '<label class="f"><span>ボーナスタイム中の当たりの設定</span><select id="mpreset">' + opts + '</select></label></div>' +
-      '<p class="hint">いま: ハズレ <b style="color:var(--text)">' + (m.miss || 0) + ' / ' + (m.target || 300) + '</b>　ボーナスタイム: <b style="color:var(--text)">' + (m.superLeft > 0 ? '残り ' + m.superLeft + ' 回' : 'なし') + '</b></p>' +
+      '<p class="hint">いま: ハズレ <b style="color:var(--text)">' + Number(m.miss || 0) + ' / ' + Number(m.target || 300) + '</b>　ボーナスタイム: <b style="color:var(--text)">' + (m.superLeft > 0 ? '残り ' + Number(m.superLeft) + ' 回' : 'なし') + '</b></p>' +
       '<div class="acts"><button class="btn ghost" data-act="meter-reset">ハズレを 0 に戻す</button><button class="btn ghost" data-act="meter-start">いますぐボーナスタイムにする</button><button class="btn" data-act="meter-save">保存</button></div>', { cls: 'panel' });
   }
   /* 店舗のタブ（2026-10-19 並べ替え）: ①店舗の状態（＋全店舗のアップデート）→ ②テレビのゲーム（js/derbyswitch-master.js が ① のすぐ下に入れる）→ ③スーパーメーター（畳み） */
@@ -267,7 +277,7 @@
     const presetIds = Array.from(document.querySelectorAll('[data-pid]:checked')).map((x) => x.dataset.pid);
     let active = $('sactive').value;
     if (s.id && active === (s.activePresetId || '')) { // b99: フォームを開いている間に端末・スマホが使用中プリセットを変えていたら、それを上書きしない
-      try { const fresh = await Cloud.getStore(s.id); if (fresh && (fresh.activePresetId || '') !== (s.activePresetId || '')) active = fresh.activePresetId || ''; } catch (e) { /* 取れなければフォームの値 */ }
+      try { const fresh = await Cloud.getStore(s.id); fixActive(fresh); if (fresh && fresh.activePresetId && fresh.activePresetId !== (s.activePresetId || '')) active = fresh.activePresetId; } catch (e) { /* 取れなければフォームの値 */ } // 2026-12-05: 配ったものの中の変更だけ引き継ぐ（fixActive）
     }
     const presetPub = {}; // 公開期間（2026-10-24）
     { let bad = '';
@@ -509,7 +519,7 @@
       (all ? '<h4 style="margin:14px 0 6px">お店ごと</h4><table><tr><th>お店</th><th class="n">プレイ数</th><th class="n">当たり数</th><th class="n">当たり額</th></tr>' + d.byStore.map((x) => '<tr><td>' + esc(x.name) + '</td><td class="n">' + fmtN(x.plays) + '</td><td class="n">' + fmtN(x.wins) + '</td><td class="n">' + fmtN(x.awarded) + '</td></tr>').join('') + '</table><h4 style="margin:14px 0 6px">日ごと（全店舗の合計）</h4>' : '') +
       '<table><tr><th>日</th><th class="n">プレイ数</th><th class="n">当たり数</th><th class="n">当たり額</th></tr>' + ((all ? d.dayTotals : d.days).length ? (all ? d.dayTotals : d.days).map((x) => '<tr><td>' + fmtDay(x.day) + '</td><td class="n">' + fmtN(x.plays || 0) + '</td><td class="n">' + fmtN(x.wins || 0) + '</td><td class="n">' + fmtN(x.awarded || 0) + '</td></tr>').join('') : '<tr><td colspan="4" class="empty">この期間のデータはありません</td></tr>') + '</table></div>' +
       fold('st-plays', '<h3>1回ずつの記録</h3><span class="fsum">' + (d.plays.length ? '新しい順に ' + fmtN(d.plays.length) + ' 件' : 'なし') + '</span>', (tot.plays > d.plays.length && d.plays.length >= PLAY_MAX ? '<p class="hint">この期間のプレイは ' + fmtN(tot.plays) + ' 回あります。新しい ' + PLAY_MAX + ' 件を表示しています。</p>' : '') +
-      '<div class="tscroll"><table><tr><th>日時</th>' + (all ? '<th>店舗</th>' : '') + '<th>STAGE</th><th class="n">当たり額</th><th>当たりの設定</th></tr>' + (d.plays.length ? d.plays.map((x) => '<tr><td>' + fmtDate(x.ts) + '</td>' + (all ? '<td>' + esc(nameOf(x.storeId)) + '</td>' : '') + '<td>STAGE ' + x.stage + '</td><td class="n">' + (x.text ? esc(x.text) : fmtN(x.value)) + '</td><td>' + esc(presetName(x.presetId)) + '</td></tr>').join('') : '<tr><td colspan="4" class="empty">この期間のプレイはありません</td></tr>') + '</table></div>', { cls: 'panel' });
+      '<div class="tscroll"><table><tr><th>日時</th>' + (all ? '<th>店舗</th>' : '') + '<th>STAGE</th><th class="n">当たり額</th><th>当たりの設定</th></tr>' + (d.plays.length ? d.plays.map((x) => '<tr><td>' + fmtDate(x.ts) + '</td>' + (all ? '<td>' + esc(nameOf(x.storeId)) + '</td>' : '') + '<td>STAGE ' + esc(Number(x.stage) || '') + '</td><td class="n">' + (x.text ? esc(x.text) : fmtN(x.value)) + '</td><td>' + esc(presetName(x.presetId)) + '</td></tr>').join('') : '<tr><td colspan="4" class="empty">この期間のプレイはありません</td></tr>') + '</table></div>', { cls: 'panel' });
   }
   async function loadStats(id, range) {
     if (id !== statsStore) statsRange = null; // 店舗を変えたら、期間は直近31日に戻す
