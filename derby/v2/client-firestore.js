@@ -22,7 +22,9 @@
   /* 会員 ID の書き方をそろえる（2026-11-26）: 「4821」「c4821」「Ｃ－４８２１」→ 'C-4821'。数字 4〜6 桁でなければ null */
   const memberCode = (v) => { const s = String(v == null ? '' : v).replace(/[０-９]/g, (d) => String.fromCharCode(d.charCodeAt(0) - 0xfee0)).replace(/[Ｃｃ]/g, 'C').replace(/[－ー−‐-]/g, '').replace(/\s+/g, '').toUpperCase(); const m = /^C?([1-9]\d{3,5})$/.exec(s); return m ? 'C-' + m[1] : null; };
   /* 乱数の文字（salt・投票の合言葉など）。2026-12-05 セキュリティ: crypto.getRandomValues（推し量れない乱数）。使えない環境では今までどおり Math.random */
-  const rand01 = () => { try { const a = new Uint32Array(1); globalThis.crypto.getRandomValues(a); return a[0] / 4294967296; } catch (e) { return Math.random(); } };
+  /* 2026-12-05 見直し: 古い Fire TV（Chrome 70 前後）には globalThis が無い → self.crypto・window.crypto・globalThis.crypto の順に探す（無ければ null） */
+  const cryptoOf = () => { try { const c = (typeof self !== 'undefined' && self.crypto) || (typeof window !== 'undefined' && window.crypto) || (typeof globalThis !== 'undefined' && globalThis.crypto) || null; return c && typeof c.getRandomValues === 'function' ? c : null; } catch (e) { return null; } };
+  const rand01 = () => { try { const c = cryptoOf(); if (c) { const a = new Uint32Array(1); c.getRandomValues(a); return a[0] / 4294967296; } } catch (e) { /* 下へ */ } return Math.random(); };
   const randId = (p, n) => { let s = ''; const a = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789'; for (let i = 0; i < n; i++) s += a[Math.floor(rand01() * a.length)]; return p + s; };
 
   /* ---------- 入れ子の配列の変換（2026-10-18 本番で発覚） ----------
@@ -62,7 +64,7 @@
      ③ 1 台の 1 日の上限: 端末ごと・種類ごとに、その日（太平洋時間）の自分の読み取りを localStorage 'casa.derby.usage.dev' に覚え、CAPS を超えたら定期の読み直しと観戦を止める。
         進行役（見回りが動いているテレビ）と、お客さんが自分で押した操作（投票・受け取り）は止めない。localStorage が使えない端末は覚えない（＝止めない）。
      画面は usage.tick(key, 間隔)（定期の読み直しをしてよいか）・usage.watchOk()（観戦してよいか）だけを見る。 */
-  const USAGE = { COL: 'derbyUsage', LIMIT: 50000, SAVE_AT: 30000, MIN_AT: 40000, FLUSH_N: 100, FLUSH_MS: 10 * 60000, POLL_MS: 5 * 60000, MAX_INC: 5000, SLOW: 4, TRUST_STEP: 2500 /* 2026-12-05: 進行役が 5 分ごとに信じる増え方の上限（下の usageTrusted） */,
+  const USAGE = { COL: 'derbyUsage', LIMIT: 50000, SAVE_AT: 30000, MIN_AT: 40000, FLUSH_N: 100, FLUSH_MS: 10 * 60000, POLL_MS: 5 * 60000, MAX_INC: 5000, SLOW: 4, TRUST_FIRST: 2500, TRUST_SLACK: 1500, TRUST_MUL: 3, TRUST_KMAX: 6 /* 2026-12-05: 進行役が信じる増え方（下の usageTrusted） */,
     /* 1 台の 1 日の上限（測定 2026-11-25・1 台 1 時間: スマホ待ち 30・投票後 64・ボート 13〜38／観戦 46〜175・ボート観戦 36〜78／スタッフ 4〜20／ほかのテレビ 14〜74。店は最長 19 時間あく）:
        phone 1,000 ＝ 投票後の多い時間（64）でも 15 時間・ページを約 75 回開ける（2026-11-27 オーナー決定: 400 → 1,000。400 は約 30 回開くと当たった）／watch 300 ＝ 観戦 2〜6 時間／staff 600 ＝ 20 × 19 時間 ＋ 余り／tv 1,500 ＝ 74 × 19 時間 ＋ 余り。
        進行役・予備（見回りが動いているテレビ）と管理画面は上限なし */
@@ -71,7 +73,7 @@
     /* ログインした人なら決まりが get を使わずに読める置き場（進行役のテレビがここを読むときは決まりの中の読み取りが無い） */
     PUB: { derbyLive: 1, derbyRaces: 1, derbyCounts: 1, derbyStores: 1, derbySchedule: 1, derbyLock: 1, derbyClock: 1, boatRaces: 1, boatLive: 1, boatCounts: 1 },
     TXT_WATCH: '混み合っているため、観戦は休止中です' };
-  const LSQ = 'casa.derby.usage.q', LSD = 'casa.derby.usage.dev', LST = 'casa.derby.usage.trust';
+  const LSQ = 'casa.derby.usage.q', LSD = 'casa.derby.usage.dev';
   let ptFmt = null;
   /* 太平洋時間の日付 'YYYY-MM-DD'（無料枠は太平洋時間の 0 時＝日本時間 17:00（夏は 16:00）にリセット） */
   function ptDay(ms) {
@@ -884,17 +886,21 @@
     async function staffEnsure(pin) {
       await ready();
       const k = store + '|' + pin; if (staffOk === k) return;
-      /* 2026-12-05 セキュリティ（PIN の総当たりよけ）: 先に店ごとの「試しの札」derbyStaffTry/<店> を書く（中身: 自分の uid・打った PIN・サーバーの時刻）。
-         決まりの下書き（scratchpad の sec-draft2）を貼ると、札は店ごとに 3 秒に 1 回しか書けず、derbyStaff は「札が自分・同じ PIN・30 秒以内」のときだけ作れる＝1 店 1 時間 1,200 回まで。
-         今の本番の決まりでは札は断られる → 断られても無視して今までどおり登録（何も変わらない）。
-         札が断られて登録も断られたとき（決まりを貼ったあと、同じ店のだれかが 3 秒以内に試した）だけ、3.2 秒あけて 1 回やり直す */
+      /* 2026-12-05 セキュリティ（PIN の総当たりよけ。見直し 2 回目で順番を変えた）:
+         ① まず今までどおり登録（derbyStaff/<自分>）。今の決まりでも、決まりの下書き sec-draft3 でも、「店と PIN が今と同じ」登録し直しは札なしで通る
+            （画面の見直し staff.js の wins・権限エラーのあとの登録し直しが、だれかが札を書き続けても止まらない）。
+         ② 断られたら、店ごとの「試しの札」derbyStaffTry/<店>（自分の uid・打った PIN・サーバーの時刻）を書いてからもう一度（sec-draft3 を貼ったあとの新しい登録・PIN が変わったとき）。
+            札は店ごとに 3 秒に 1 回＝1 店 1 時間 1,200 回まで。今の決まりでは札は断られる（無視）。
+         ③ 札が断られて登録も断られたとき（同じ店のだれかが 3 秒以内に試した）だけ、3.2 秒あけて札からもう 1 回 */
       const tryTag = () => doc(COL.staffTry, store).set({ uid: uid(), pin: String(pin || ''), at: FieldValue.serverTimestamp() }).then(() => true, () => false);
       const enroll = () => doc(COL.staff, uid()).set({ storeId: store, pin: String(pin || ''), at: now() });
+      const denied = (e) => { if (e && e.code === 'permission-denied') return true; throw mapErr(e); };
+      try { await enroll(); staffOk = k; return; } catch (e) { denied(e); }
       for (let n = 0; ; n++) {
         const tagged = await tryTag();
         try { await enroll(); staffOk = k; return; }
         catch (e) {
-          if (!(e && e.code === 'permission-denied')) throw mapErr(e);
+          denied(e);
           if (tagged || n >= 1) throw E(401, 'bad_pin', '暗証番号がちがいます');
           await new Promise((res) => setTimeout(res, 3200));
         }
@@ -1272,31 +1278,34 @@
       const t = now(); if (UP.at && t - UP.at < USAGE.POLL_MS) return false; UP.at = t;
       const day = ptDay(t); let d = null;
       try { d = data(await withTimeout(doc(USAGE.COL, day).get(), READ_MS, 'usage')); } catch (e) { UP.at = t - USAGE.POLL_MS + 60000; return false; }
-      const raw = (Number(d && d.r) || 0) + (Number(d && d.e) || 0), base = usageTrusted(day, raw, t, (Number(meter.st.r) || 0) + (Number(meter.st.e) || 0));
+      const raw = (Number(d && d.r) || 0) + (Number(d && d.e) || 0), base = await usageTrusted(day, raw, t);
       const est = usageEstimate({ r: base, e: 0 }, uPending(day)), m = usageModeOf(est), was = usageMode();
       meter.st.est = { day, est, r: Number(d && d.r) || 0, e: Number(d && d.e) || 0, mode: m, at: t, trusted: base };
       UP.mode = m; meter.see(m);
       if (m !== was) logD([t, 'usage ' + m + ' est=' + est]);
       return m !== was;
     }
-    /* 2026-12-05 セキュリティ（無料枠の連打よけ）: 合計の書類 derbyUsage はログインした人ならだれでも足せる（決まりは 1 回 5,000 まで・回数は止めない）。
-       大きく足されると、進行役が「節約・最低限」と思い込み、テレビの見張り・観戦を止められた。→ 進行役は 5 分ごとに信じる増え方を TRUST_STEP（2,500）までにする
-       （ふだんの増え方は多い時間でも 5 分に数百。測定 2026-11-25）。それより多い分は信じない（ただし自分が数えた分＝確かな分は必ず足す）。
-       覚えた値はこの端末（localStorage）に。その日の最初に読んだときは、太平洋時間の 0 時からの時間 × TRUST_STEP までを信じる */
-    function ptMinutes(ms) {
-      try { const f = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', hour: 'numeric', minute: 'numeric', hour12: false }).formatToParts(new Date(ms)), g = (k) => Number((f.find((x) => x.type === k) || {}).value); const h = g('hour') % 24, mi = g('minute'); if (h >= 0 && mi >= 0) return h * 60 + mi; } catch (e) { /* 下へ */ }
-      const x = new Date(ms - 8 * 3600000); return x.getUTCHours() * 60 + x.getUTCMinutes();
-    }
+    /* 2026-12-05 セキュリティ（無料枠の連打よけ。見直し 2 回目で固くした）: 合計の書類 derbyUsage はログインした人ならだれでも足せる（決まりは 1 回 5,000 まで・回数は止めない）。
+       大きく・ゆっくり足されると、進行役が「節約・最低限」と思い込み、テレビの見張り・観戦を止められた。→ 進行役は信じた合計（trust）を自分で持つ:
+       - その日の最初（だれもまだ覚えていない）: 自分（この端末）がその日に数えた分 ＋ TRUST_FIRST（2,500）まで
+       - 次から: 前の読みからの増え方のうち「自分が数えた分 × 3 ＋ 1,500 × 経った 5 分の数（最大 6）」までを信じる（ふだんの全部の端末の合計は多い時間でも 5 分に数百〜1 千。測定 2026-11-25）
+       覚えた値は決める係だけが読み書きできる derbyStats/ut-<太平洋時間の日付> に書く（予備へ引き継いでも・電源を入れ直しても続きから。date の項目が無いので集計には入らない）。
+       読めない・書けないときは、このページの覚えだけで続ける */
     let UTm = null;
-    function usageTrusted(day, raw, t, own) {
-      const step = USAGE.TRUST_STEP, ls = uget(LST), prev = UTm && UTm.day === day ? UTm : ls && ls.day === day ? ls : null;
+    const ownToday = (day) => { const dv = uget(LSD); if (dv && dv.day === day && dv.by) return Object.keys(dv.by).reduce((a, k) => a + (Number(dv.by[k]) || 0), 0); return (Number(meter.st.r) || 0) + (Number(meter.st.e) || 0); };
+    async function usageTrusted(day, raw, t) {
+      const me = decider.me, own = ownToday(day), ref = doc(COL.stats, 'ut-' + day);
+      let prev = UTm && UTm.day === day ? UTm : null;
+      try { const sv = data(await withTimeout(ref.get(), READ_MS, 'usage-trust')); if (sv && sv.day === day && Number.isFinite(Number(sv.trust)) && (!prev || Number(sv.at) > Number(prev.at))) prev = sv; } catch (e) { /* このページの覚えで */ }
       let trust;
-      if (!prev) trust = Math.min(raw, step * Math.max(1, Math.ceil((ptMinutes(t) + 1) / 5)));
+      if (!prev) trust = Math.min(raw, own + USAGE.TRUST_FIRST);
       else {
-        const k = Math.max(1, Math.round((t - (Number(prev.at) || t)) / USAGE.POLL_MS)), mine = Math.max(0, own - (Number(prev.own) || 0));
-        trust = Math.min(raw, (Number(prev.trust) || 0) + Math.min(Math.max(0, raw - (Number(prev.raw) || 0)), Math.max(step * k, mine)));
+        const k = Math.min(USAGE.TRUST_KMAX, Math.max(1, Math.round((t - (Number(prev.at) || t)) / USAGE.POLL_MS))), mine = prev.dev === me ? Math.max(0, own - (Number(prev.own) || 0)) : 0;
+        const room = mine * USAGE.TRUST_MUL + USAGE.TRUST_SLACK * k;
+        trust = Math.min(raw, Math.max(Number(prev.trust) || 0, (Number(prev.trust) || 0) + Math.min(Math.max(0, raw - (Number(prev.raw) || 0)), room)));
       }
-      UTm = { day, raw, trust, own, at: t }; uput(LST, UTm);
+      UTm = { day, raw, trust, own, dev: me, at: t };
+      try { await withTimeout(ref.set(UTm), READ_MS, 'usage-trust'); } catch (e) { /* 次の見回りで */ }
       return trust;
     }
     async function usageCounts() {
@@ -1695,7 +1704,7 @@
       if (s.asking && typeof setTimeout !== 'undefined') pair.askT = setTimeout(pairEmit, Math.max(500, PAIR_ASK_MS - (now() - pair.askAt) + 200)); // 3 分たったら数字を消す
       pair.cbs.slice().forEach((cb) => { try { cb(s); } catch (e) { /* noop */ } });
     }
-    function newCode() { let n; try { const a = new Uint32Array(1); globalThis.crypto.getRandomValues(a); n = a[0] % 10000; } catch (e) { n = Math.floor(Math.random() * 10000); } return String(n).padStart(4, '0'); }
+    function newCode() { let n; try { const c = cryptoOf(); if (!c) throw new Error('no crypto'); const a = new Uint32Array(1); c.getRandomValues(a); n = a[0] % 10000; } catch (e) { n = Math.floor(Math.random() * 10000); } return String(n).padStart(4, '0'); }
     const tvKind = () => (typeof navigator !== 'undefined' && /casaTV/.test(navigator.userAgent || '') ? 'casatv' : 'browser');
     /* 名乗り（derbyTvs.at）は決める係の見回りとは別のタイマー（5 分ごと）。返事が来なくても次の名乗りは止まらない（上限 15 秒。2026-10-28） */
     async function pairHello() { if (!pair.on) return; const d = { store, kind: tvKind(), at: FieldValue.serverTimestamp(), code: pair.code }; if (HEALTH && HEALTH.summary) { try { d.h = HEALTH.summary(); } catch (e) { /* 付けない */ } } await withTimeout(doc(COL.tvs, uid()).set(d, { merge: true }), OP_TIMEOUT_MS, 'hello'); } // h: テレビの調子（2026-10-29。v2/tvhealth.js・ルールの tvHealthOk）
