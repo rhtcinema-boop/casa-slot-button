@@ -387,10 +387,36 @@ const Game = (function () {
   const canStart = () => { const s = Store.state, p = s && s.play; return !busy && !pressing && !insertBusy && !updPending && !!s && (!p || p.phase === 'shown') && creditsLeft() === 0 && !$('ui').children.length && !$('calib') && !document.getElementById('splash') && lockbar.classList.contains('show') && !!lockbar.querySelector('[data-act="next"]'); };
   const INSERT_GRACE_MS = 5000; // 待機に戻る途中（結果の片付け中など）に届いた投入は、少し待ってから判定する
   let insertQueue = Promise.resolve();
+  /* 2026-12-05 守り: 紙幣（inserts）・指示（cmds）は誰でも書ける場所に届く。スマホの紙幣ページ（js/bill.js）が送る形だけを受け取り、ほかは黙って捨てる。
+     時刻: 数で、端末の時計より 10 分を超えて先でないこと（古いほうは今までどおり、紙幣は 30 秒・指示は 60 秒より前を断る）。
+     紙幣: stage は無いか 1〜3、会計番号は無いか数字 1〜10 桁（bill.js の数字ボタンは 10 桁まで）、phone は文字。
+     指示: 種類は bill.js が送る 6 つだけ。中身（data）も bill.js が送る形だけ（preset {id} / volume {v: 0〜1} / door {i: 0〜2} / statsReset・update・logout は空） */
+  const FUTURE_MS = 10 * 60 * 1000;
+  const tsFine = (t) => typeof t === 'number' && isFinite(t) && t <= Date.now() + FUTURE_MS;
+  const plainObj = (o) => !!o && typeof o === 'object' && !Array.isArray(o);
+  function insertOk(d) {
+    if (!d || typeof d.id !== 'string' || !tsFine(d.ts) || typeof d.phone !== 'string' || d.phone.length > 40) return false;
+    if (d.stage !== undefined && d.stage !== null && [1, 2, 3].indexOf(d.stage) < 0) return false;
+    if (d.check !== undefined && d.check !== null && !(typeof d.check === 'string' && /^\d{1,10}$/.test(d.check))) return false;
+    return true;
+  }
+  const CMD_DATA = { // 種類ごとの data の形（bill.js の sendCmd / sendDoor と同じ）
+    preset: (x) => Object.keys(x).length === 1 && typeof x.id === 'string' && x.id.length > 0 && x.id.length <= 100,
+    volume: (x) => Object.keys(x).length === 1 && typeof x.v === 'number' && x.v >= 0 && x.v <= 1,
+    door: (x) => Object.keys(x).length === 1 && [0, 1, 2].indexOf(x.i) >= 0,
+    statsReset: (x) => Object.keys(x).length === 0, update: (x) => Object.keys(x).length === 0, logout: (x) => Object.keys(x).length === 0,
+  };
+  function cmdOk(d) {
+    if (!d || typeof d.id !== 'string' || !tsFine(d.ts) || typeof d.phone !== 'string' || d.phone.length > 40) return false;
+    if (typeof d.type !== 'string' || !Object.prototype.hasOwnProperty.call(CMD_DATA, d.type)) return false;
+    const data = d.data === undefined || d.data === null ? {} : d.data;
+    return plainObj(data) && CMD_DATA[d.type](data);
+  }
   function onInserts(list) {
     (list || []).slice().reverse().forEach((d) => { // 古い順に処理
       if (!d || insertSeen[d.id] || d.state !== 'new') return;
       insertSeen[d.id] = true;
+      if (!insertOk(d)) return; // 2026-12-05: 形のおかしいもの・未来の時刻のものは使わない（記録もしない。大量に入れられても端末の保存領域を食わないように）
       if (Date.now() - d.ts > INSERT_WINDOW_MS) { const me = Store.state.store; if (me) Cloud.ackInsert(me.id, d.id, { state: 'busy', ackAt: Date.now(), reason: 'stale' }).catch(() => {}); return; } // 古い投入（読み直しの前のもの等）は断る（b99: 黙って捨てない）
       insertQueue = insertQueue.then(() => handleInsert(d)).catch(() => {});
     });
@@ -463,14 +489,28 @@ const Game = (function () {
   function statOf() {
     const s = Store.state, ses = s.session, now = Date.now();
     const info = storeInfo();
-    const hits = Engine.pruneHits(s.hits, now, s.limits && s.limits.resetHour);
+    let hits = Engine.pruneHits(s.hits, now, s.limits && s.limits.resetHour);
+    /* 2026-12-05 守り: 店舗ドキュメントの stat は誰でも読める。抽選は回し始めに決まって保存されるので、まだ画面に出していない今の回（phase 'drawn'）の分を
+       stat に入れると、映像より先に結果が分かってしまう。出し終わる（phase 'shown'）までは、今の回を入れる前の数字を送る（出し終わったら次の 5 秒の見張りで入る） */
+    const p = s.play, drawn = !!(p && p.phase === 'drawn'), counted = drawn && !p.test && !p.dud;
+    let playNo = ses.playNo, awarded = ses.awarded, best = s.bestValue || 0, recent = s.playsRecent || [];
+    if (drawn) recent = recent.filter((r) => !(r && r.ts === p.ts)); // 回し始めに直近のプレイへ足した 1 件
+    if (counted) {
+      const tx = !!(s.single && Array.isArray(s.texts) && s.texts.length > 0), tv = tx ? 0 : (Number(p.value) || 0); // startPlay と同じ（文字の当たりは金額に足さない）
+      playNo = Math.max(0, playNo - 1); awarded = Math.max(0, awarded - tv);
+      if (typeof p.bestBefore === 'number') best = p.bestBefore;
+      if (p.value > 0) { // 回し始めに今日の当たり（hits）へ足した 1 件
+        const key = p.stage + ':' + p.value;
+        for (let i = hits.length - 1; i >= 0; i--) { const h = hits[i]; if (h && h.key === key && h.ts <= p.ts && h.ts >= p.ts - 60000) { hits = hits.slice(0, i).concat(hits.slice(i + 1)); break; } }
+      }
+    }
     return {
-      at: 0, ver: APP_V, playNo: ses.playNo, awarded: ses.awarded, bestValue: s.bestValue || 0, winCount: winsOf(s), credits: s.credits || 0, dud: s.dud || 0,
+      at: 0, ver: APP_V, playNo, awarded, bestValue: best || 0, winCount: winsOf(s), credits: s.credits || 0, dud: s.dud || 0,
       presetId: info.activeId || null, presets: (info.presets || []).map((p) => ({ id: p.id, name: String(p.name || '').slice(0, 20) })),
       today: { wins: hits.length, awarded: hits.reduce((a, h) => a + (Number(String(h.key).split(':')[1]) || 0), 0) },
       resetHour: Number.isInteger(s.limits && s.limits.resetHour) ? s.limits.resetHour : 19,
       volume: typeof s.settings.volume === 'number' ? s.settings.volume : 0.5,
-      recent: (s.playsRecent || []).slice(-20).reverse(),
+      recent: recent.slice(-20).reverse(),
       checks: (s.checks || []).slice(-40).reverse(), // b97: 会計番号ごとの当たり（新しい順）
       screen: { single: !!s.single, text: !!(s.single && Array.isArray(s.texts) && s.texts.length), preset: String(s.presetName || '').slice(0, 20), mode: s.play ? (s.play.phase === 'shown' ? 'shown' : 'spin') : 'idle', last: s.lastText ? String(s.lastText).slice(0, 12) : (typeof s.lastValue === 'number' ? s.lastValue : null), ver: APP_V, w: window.innerWidth, h: window.innerHeight }, // b177: テレビが今映しているもの（マスター画面の店舗カードに出す）
     };
@@ -488,6 +528,7 @@ const Game = (function () {
     (list || []).slice().reverse().forEach((d) => {
       if (!d || cmdSeen[d.id] || d.state !== 'new') return;
       cmdSeen[d.id] = true;
+      if (!cmdOk(d)) return; // 2026-12-05: bill.js が送る形でないもの・未来の時刻のものは実行しない（返事も書かない）
       if (Date.now() - d.ts > 60000) return;
       cmdQueue = cmdQueue.then(() => runCmd(d)).catch(() => {});
     });
@@ -708,17 +749,44 @@ const Game = (function () {
     if (!idle) return stopRecentFlow();
     if (!recentFlowing) startRecentFlow();
   }
+  /* 2026-12-05 守り: 全店舗の配当履歴（feed）は誰でも足せる。テレビ（配当履歴の欄・他店の当たりの知らせ）には、
+     店名が本物の店舗の名前（stores の name）と同じ・金額が 1〜Engine.MAX_VALUE の整数・時刻が数で未来（10 分を超えて先）でない行だけを出す。
+     店舗の一覧が読めないとき（圏外など）は、店名の確かめだけ飛ばす（今までどおり出す） */
+  let feedNames = null, feedNamesAt = 0, feedRaw = null;
+  function feedRowOk(x) {
+    if (!x || typeof x.ts !== 'number' || !isFinite(x.ts) || x.ts <= 0 || x.ts > Date.now() + 10 * 60 * 1000) return false;
+    if (typeof x.value !== 'number' || !Number.isInteger(x.value) || x.value < 1 || x.value > Engine.MAX_VALUE) return false;
+    if (typeof x.store !== 'string' || typeof x.storeId !== 'string') return false;
+    return !feedNames || feedNames.indexOf(x.store) >= 0;
+  }
+  function loadFeedNames() {
+    if (Date.now() - feedNamesAt < 30 * 60 * 1000) return;
+    feedNamesAt = Date.now();
+    Cloud.listStores().then((list) => {
+      const names = (list || []).map((s) => s && s.name).filter((n) => typeof n === 'string' && n);
+      if (!names.length) return;
+      feedNames = names;
+      if (feedRaw) onFeed(feedRaw);
+    }).catch(() => { feedNamesAt = 0; });
+  }
+  function onFeed(listOrNull) {
+    feedRaw = Array.isArray(listOrNull) ? listOrNull : null;
+    const ok = feedRaw ? feedRaw.filter(feedRowOk) : null;
+    if (ok) hitFeed(ok); // b112: 他店の当たりの知らせ
+    feed = ok ? dedupeFeed(ok).slice(0, RECENT_MAX) : null;
+    if (feed && !feed.length && (Store.state.recent || []).length) feed = null; // 全店舗の履歴がまだ空なら、この端末の履歴を出す（空の枠を見せない。b75）
+    if (feed) { clearTimeout(feedRetry); seedFeed(); } // 読めたら、予約していた再試行は消す（b75）
+    // 読めなかったら 10 分後にもう一度試す（データベースの決まりを変えたあと、端末を触らなくても全店舗の表示に切り替わる）
+    if (!feed) { clearTimeout(feedRetry); feedRetry = setTimeout(startFeed, 10 * 60 * 1000); }
+    renderRecent();
+  }
   function startFeed() {
     stopFeed();
     if (!storeMode()) return;
+    loadFeedNames(); // 2026-12-05: 本物の店名の一覧（30 分ごとに読み直す）
     unFeed = Cloud.watchFeed(RECENT_MAX + 20, (listOrNull) => { // 二重の行をまとめると減るので、少し多めに読む
-      if (Array.isArray(listOrNull)) hitFeed(listOrNull); // b112: 他店の当たりの知らせ
-      feed = Array.isArray(listOrNull) ? dedupeFeed(listOrNull.filter((x) => x && x.value > 0 && x.ts)).slice(0, RECENT_MAX) : null;
-      if (feed && !feed.length && (Store.state.recent || []).length) feed = null; // 全店舗の履歴がまだ空なら、この端末の履歴を出す（空の枠を見せない。b75）
-      if (feed) { clearTimeout(feedRetry); seedFeed(); } // 読めたら、予約していた再試行は消す（b75）
-      // 読めなかったら 10 分後にもう一度試す（データベースの決まりを変えたあと、端末を触らなくても全店舗の表示に切り替わる）
-      if (!feed) { clearTimeout(feedRetry); feedRetry = setTimeout(startFeed, 10 * 60 * 1000); }
-      renderRecent();
+      if (Array.isArray(listOrNull)) loadFeedNames();
+      onFeed(listOrNull);
     });
   }
   /* 同じ当たりが二重に入っていても1行にまとめる（同じ店舗・同じ金額で、時刻の差が 8 秒以内のもの。b60・b61 の端末が送った分と、あとから入れた過去ぶんが重なる場合がある） */
@@ -799,7 +867,7 @@ const Game = (function () {
     try { Sfx.play('newsHit'); } catch (e) { /* 音なしでも出す */ } // b116: 他店の当たり専用の音（オーナー指示「音出してね」）
     setTimeout(() => { if ($('hitnote') === el) { el.classList.add('out'); setTimeout(() => { if ($('hitnote') === el) hitClear(); }, 450); } }, HIT_SHOW_MS);
   }
-  function stopFeed() { clearTimeout(feedRetry); if (unFeed) { unFeed(); unFeed = null; } feed = null; feedTop = 0; }
+  function stopFeed() { clearTimeout(feedRetry); if (unFeed) { unFeed(); unFeed = null; } feed = null; feedTop = 0; feedRaw = null; }
 
   /* 画面に出す合計当選額。演出中のプレイの分は、結果が出るまで含めない */
   function shownTotal() {
@@ -2130,7 +2198,7 @@ const Game = (function () {
   /* b105: スーパー用プリセットをそのまま当てると、1日の区切り（limits.resetHour）が店舗のプリセットと違うときに
      今日の当たりの記録（hits）や開始直後の回数が別の日として切り捨てられ、上限が実質リセットされてしまう。区切りだけは店舗のプリセットに合わせる */
   function superMerged() {
-    const base = (cloudStore && cloudStore.activePresetId && cloudPresets[cloudStore.activePresetId]) || null;
+    const ap = cloudStore && activeOf(cloudStore), base = (ap && cloudPresets[ap]) || null; // 2026-12-05: 配られた ID だけ（activeOf）
     const rh = base && base.limits && Number.isInteger(base.limits.resetHour) ? base.limits.resetHour : (Store.state.limits && Number.isInteger(Store.state.limits.resetHour) ? Store.state.limits.resetHour : 19);
     return Object.assign({}, superPreset, { limits: Object.assign({}, superPreset.limits || {}, { resetHour: rh }) });
   }
@@ -2152,7 +2220,7 @@ const Game = (function () {
   function superUsable() {
     if (!storeMode() || !superPreset || !superPreset.probs || superPreset.test) return false;
     if (isSingle()) return false; // b178: 1 本モードはスーパーを当てない（3 本用の設定で回ると見た目も当たりも崩れる）
-    const base = cloudStore && cloudStore.activePresetId && cloudPresets[cloudStore.activePresetId];
+    const ap = cloudStore && activeOf(cloudStore), base = ap && cloudPresets[ap]; // 2026-12-05: 配られた ID だけ（activeOf）
     if (base && base.test) return false;
     try { return Engine.validateProbs(superPreset.probs).ok; } catch (e) { return false; }
   }
@@ -2376,8 +2444,7 @@ const Game = (function () {
       if (doc.pin && JSON.stringify(doc.pin) !== JSON.stringify(Store.state.pins && Store.state.pins.admin)) {
         try { Store.transact((s) => { s.pins = { admin: doc.pin }; }); } catch (err) { /* 保存のみ */ }
       }
-      const ids = (doc.presetIds || []).slice();
-      if (doc.activePresetId && ids.indexOf(doc.activePresetId) < 0) ids.push(doc.activePresetId);
+      const ids = (Array.isArray(doc.presetIds) ? doc.presetIds : []).slice(); // 2026-12-05: 配られていない activePresetId は見張らない（activeOf）
       if (doc.presetTimed && doc.presetTimed.presetId && ids.indexOf(doc.presetTimed.presetId) < 0) ids.push(doc.presetTimed.presetId); // 期間限定の当たりの設定も見張る
       ids.forEach((pid) => {
         if (presetWatch[pid]) return;
@@ -2407,7 +2474,16 @@ const Game = (function () {
     if (!doc) return null;
     const t = doc.presetTimed, n = Date.now();
     if (t && t.presetId && n >= Number(t.from) && n < Number(t.to) && cloudPresets[t.presetId]) return t.presetId;
-    return doc.activePresetId || null;
+    return activeOf(doc);
+  }
+  /* 2026-12-05 守り: activePresetId は店舗の端末・スマホが書ける項目なので、誰でも書き換えられる。マスターが配ったもの（presetIds）に入っている ID だけ使う。
+     入っていなければ、最後に見た正しい ID（無ければ今使っている設定）のまま。マスターの保存・お店の一覧の切り替え・端末・スマホの切り替えは、どれも presetIds の中から選ぶ */
+  let activeGood = null;
+  function activeOf(doc) {
+    const a = doc && doc.activePresetId, ids = doc && Array.isArray(doc.presetIds) ? doc.presetIds : [];
+    if (a && ids.indexOf(a) >= 0) { activeGood = a; return a; }
+    if (activeGood && ids.indexOf(activeGood) >= 0) return activeGood;
+    return Store.state.presetId || null;
   }
   let pubLast = '';
   function pubWatch() { // 公開期間の始まり・終わり: スマホの一覧を更新し、使用中の設定が期間の外になったら「いま使う当たりの設定」へ戻す
@@ -2442,6 +2518,7 @@ const Game = (function () {
   async function choosePreset(pid) {
     const me = Store.state.store;
     if (!me || !cloudPresets[pid]) return false;
+    if (!cloudStore || !Array.isArray(cloudStore.presetIds) || cloudStore.presetIds.indexOf(pid) < 0) return false; // 2026-12-05: 配られたものだけ（設定画面・スマホの一覧は presetIds から作っている）
     applyPreset(cloudPresets[pid]);
     try { await Cloud.updateStoreFields(me.id, { activePresetId: pid }); } catch (err) { UI.toast('クラウドへの保存に失敗しました（端末には反映済み）。', 'err'); }
     return true;
@@ -2470,7 +2547,7 @@ const Game = (function () {
     return when + ' ' + (pub.from || '') + '〜' + (pub.to || '');
   }
   const pubOk = (id) => pubOpen(cloudStore && cloudStore.presetPub && cloudStore.presetPub[id]); // 公開期間（2026-10-24）: 期間の外は選べない
-  const storeInfo = () => ({ store: Store.state.store, presets: (cloudStore && cloudStore.presetIds || []).filter(pubOk).map((id) => cloudPresets[id]).filter(Boolean), activeId: Store.state.presetId || (cloudStore && cloudStore.activePresetId) || null, warn: presetWarn, appliedName: Store.state.presetName || '' });
+  const storeInfo = () => ({ store: Store.state.store, presets: (cloudStore && cloudStore.presetIds || []).filter(pubOk).map((id) => cloudPresets[id]).filter(Boolean), activeId: Store.state.presetId || (cloudStore && activeOf(cloudStore)) || null, warn: presetWarn, appliedName: Store.state.presetName || '' });
 
   function initSecret() {
     // casa ロゴ（左上のエンブレム／中央上の casa SLOT）を続けて3回タップ → PIN → 設定画面
