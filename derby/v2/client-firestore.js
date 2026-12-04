@@ -64,7 +64,7 @@
      ③ 1 台の 1 日の上限: 端末ごと・種類ごとに、その日（太平洋時間）の自分の読み取りを localStorage 'casa.derby.usage.dev' に覚え、CAPS を超えたら定期の読み直しと観戦を止める。
         進行役（見回りが動いているテレビ）と、お客さんが自分で押した操作（投票・受け取り）は止めない。localStorage が使えない端末は覚えない（＝止めない）。
      画面は usage.tick(key, 間隔)（定期の読み直しをしてよいか）・usage.watchOk()（観戦してよいか）だけを見る。 */
-  const USAGE = { COL: 'derbyUsage', LIMIT: 50000, SAVE_AT: 30000, MIN_AT: 40000, FLUSH_N: 100, FLUSH_MS: 10 * 60000, POLL_MS: 5 * 60000, MAX_INC: 5000, SLOW: 4, TRUST_FIRST: 2500, TRUST_SLACK: 1500, TRUST_MUL: 3, TRUST_KMAX: 6 /* 2026-12-05: 進行役が信じる増え方（下の usageTrusted） */,
+  const USAGE = { COL: 'derbyUsage', LIMIT: 50000, SAVE_AT: 30000, MIN_AT: 40000, FLUSH_N: 100, FLUSH_MS: 10 * 60000, POLL_MS: 5 * 60000, MAX_INC: 5000, SLOW: 4, TRUST_FIRST: 2500, TRUST_SLACK: 1500, TRUST_MUL: 3, TRUST_KMAX: 6 /* 2026-12-05: 進行役が信じる増え方（下の usageTrusted） */, OWN_MUL: 3 /* 2026-12-05 3 回目: 最低限は「自分が数えた分 × 3」でも 4 万を超えるときだけ */,
     /* 1 台の 1 日の上限（測定 2026-11-25・1 台 1 時間: スマホ待ち 30・投票後 64・ボート 13〜38／観戦 46〜175・ボート観戦 36〜78／スタッフ 4〜20／ほかのテレビ 14〜74。店は最長 19 時間あく）:
        phone 1,000 ＝ 投票後の多い時間（64）でも 15 時間・ページを約 75 回開ける（2026-11-27 オーナー決定: 400 → 1,000。400 は約 30 回開くと当たった）／watch 300 ＝ 観戦 2〜6 時間／staff 600 ＝ 20 × 19 時間 ＋ 余り／tv 1,500 ＝ 74 × 19 時間 ＋ 余り。
        進行役・予備（見回りが動いているテレビ）と管理画面は上限なし */
@@ -1136,7 +1136,7 @@
           if (!mine(data(await tx.get(ref)))) return false;
           part.forEach(({ p, pid }) => {
             tx.set(doc(COL.payouts, pid), Object.assign({}, p, { pid, day, createdAt: now(), revealed: false, revealAt: d.revealAt, revealAtTs: Ts(d.revealAt), expireAt: exp, expireAtTs: Ts(exp) }));
-            tx.update(doc(COL.votes, p.vid), { payoutId: pid });
+            /* 票の当たりの印（payoutId）はここでは書かない（2026-12-05 3 回目の点検: 持ち主のスマホ・店のスタッフが票を読むと、映像の前に当たり外れが分かった）。発表のとき（revealRace0 の markWins）に書く */
           });
           return true;
         });
@@ -1151,11 +1151,15 @@
       const pubPart = Core.publicParticipants ? Core.publicParticipants(d.participants) : d.participants;
       const fin = await db.runTransaction(async (tx) => {
         if (!mine(data(await tx.get(ref)))) return false;
+        const cnt0 = data(await tx.get(doc(COL.counts, 'live'))) || {};
         tx.set(doc(COL.results, raceId), Object.assign({ raceId, runAt: d.runAt, runAtTs: Ts(d.runAt), revealAt: d.revealAt }, d.result));
         tx.set(doc(COL.secrets, raceId), { decision }, { merge: true });
         tx.update(ref, { status: 'decided', runAt: d.runAt, runAtTs: Ts(d.runAt), revealAt: d.revealAt, endAt: d.endAt, revealAtTs: Ts(d.revealAt), photo: d.photo, photo2: d.photo2, participants: pubPart, decidedAt: now() });
         tx.set(doc(COL.stats, day), { date: day, [r.big ? 'committedBig' : 'committed']: FieldValue.increment(d.decision.paidReal || 0) }, { merge: true }); /* ビッグレースの払い出しは committedBig に（1 日の上限に数えない。2026-11-11） */
-        tx.set(doc(COL.counts, 'live'), { [raceId]: FieldValue.delete() }, { merge: true });
+        /* 参加人数（derbyCounts/live）: 締切のあとも観戦が出せるよう、決めたときの人数（順番の印つき）を残す。3 時間より前のレースの分は消す（2026-12-05 3 回目の点検）。
+           前は消していたが、当たった票に印を書いた見張りの通知で直後に書き戻され（観戦はそれで人数を出していた）、書き戻しは消えずにたまっていた。印は発表のときに移したので、ここで書く */
+        const cu = { [raceId]: pubPart }; Object.keys(cnt0).forEach((k) => { if (k === raceId || k.charAt(0) === '_') return; const at = typeof Outcome.raceTimeOf === 'function' ? Outcome.raceTimeOf(k) : null; if (at != null && at < now() - 3 * 3600000) cu[k] = FieldValue.delete(); });
+        tx.set(doc(COL.counts, 'live'), cu, { merge: true });
         return true;
       });
       if (!fin) return null;
@@ -1167,6 +1171,23 @@
       const n = cap(400, 15);
       for (let i = 0; i < writes.length; i += n) { const b = db.batch(); writes.slice(i, i + n).forEach((w) => w(b)); await b.commit(); }
     }
+    /* 票の当たりの印（payoutId）を書く（2026-12-05 3 回目の点検で、決めたとき → 発表のときへ移した）。当たりの書類（derbyPayouts）の pid・vid をそのまま使う
+       （計算し直さない＝古い版の決める係が作った当たりでも同じ id）。同じ値を何度書いても同じ。票が無い（消えた）ものは飛ばす。
+       winMarked: このページで印を書いたレース。古い版の決める係が発表したレース（印が無いかもしれない）は、見回りで 1 回だけ書き足す（markRecent） */
+    const winMarked = new Set();
+    async function markWins(raceId, payouts) {
+      const ps = (payouts || []).filter((p) => p && typeof p.vid === 'string' && p.vid && typeof p.pid === 'string' && p.pid);
+      if (ps.length) {
+        try { await commitChunks(ps.map((p) => (b) => b.update(doc(COL.votes, p.vid), { payoutId: p.pid }))); }
+        catch (e) { for (const p of ps) { try { await doc(COL.votes, p.vid).update({ payoutId: p.pid }); } catch (e2) { if (!(e2 && e2.code === 'not-found')) throw e2; } } }
+      }
+      winMarked.add(raceId);
+    }
+    async function markRecent(races, t) {
+      for (const r of races.filter((x) => x && x.status === 'done' && !winMarked.has(x.id) && Number(x.revealedAt || x.revealAt || 0) > t - 30 * 60000)) {
+        try { const q = await db.collection(COL.payouts).where('raceId', '==', r.id).get(); await markWins(r.id, q.docs.map((d) => d.data())); } catch (e) { /* 次の見回りで */ }
+      }
+    }
     async function revealRace(raceId, force) { const out = await revealRace0(raceId, force); if (out) await publishWith(out); return out; }
     async function revealRace0(raceId, force) {
       const ref = doc(COL.races, raceId), t = now();
@@ -1174,6 +1195,7 @@
       const sc = await secretConfig(), h = sc.tuning.dayStartHour;
       const res = data(await doc(COL.results, raceId).get()), sec = data(await doc(COL.secrets, raceId).get()) || {}, dc = sec.decision || {};
       const pq = await db.collection(COL.payouts).where('raceId', '==', raceId).get(), payouts = pq.docs.map((d) => d.data());
+      await markWins(raceId, payouts); // 当たりの印は発表の直前に（レースが「発表」になる前に届く＝スマホに一瞬「はずれ」が出ない）。書けなければ発表しない（次の見回りでもう一度）
       const storesAll = await getStores(true), names = storeNameOf(storesAll), day = r0.day;
       const out = await db.runTransaction(async (tx) => {
         const r = data(await tx.get(ref)); if (!r || r.status !== 'decided' || !!r.refunded !== !!r0.refunded) return null;
@@ -1279,8 +1301,11 @@
       const day = ptDay(t); let d = null;
       try { d = data(await withTimeout(doc(USAGE.COL, day).get(), READ_MS, 'usage')); } catch (e) { UP.at = t - USAGE.POLL_MS + 60000; return false; }
       const raw = (Number(d && d.r) || 0) + (Number(d && d.e) || 0), base = await usageTrusted(day, raw, t);
-      const est = usageEstimate({ r: base, e: 0 }, uPending(day)), m = usageModeOf(est), was = usageMode();
-      meter.st.est = { day, est, r: Number(d && d.r) || 0, e: Number(d && d.e) || 0, mode: m, at: t, trusted: base };
+      const est = usageEstimate({ r: base, e: 0 }, uPending(day)), was = usageMode();
+      /* 2026-12-05 3 回目の点検: ほかの端末の報告（derbyUsage）で入れるのは「節約」まで。「最低限」は、この進行役が自分で数えた分（その日の読み取り）× OWN_MUL でも
+         4 万を超えるときだけ（5 分ごとに 5,000 × 3 回足されると、信じる上限の中でも 100 分で最低限にされた）。本物の読み取りが多い日は自分の読み取りも増えるので入る */
+      let m = usageModeOf(est); const ownEst = usageEstimate({ r: ownToday(day) * USAGE.OWN_MUL, e: 0 }, 0); if (m === 'min' && ownEst < USAGE.MIN_AT) m = 'save';
+      meter.st.est = { day, est, r: Number(d && d.r) || 0, e: Number(d && d.e) || 0, mode: m, at: t, trusted: base, ownEst };
       UP.mode = m; meter.see(m);
       if (m !== was) logD([t, 'usage ' + m + ' est=' + est]);
       return m !== was;
@@ -1483,6 +1508,7 @@
       live0();
       for (const r of races.filter((x) => (x.status === 'upcoming' && x.closeAt <= t) || (x.status === 'closing' && (x.closingAt || 0) < t - CLOSING_STALE_MS)).sort((a, b) => a.closeAt - b.closeAt)) { live0(); if (await decideRace(r.id, decider.me)) did.push('decide ' + r.id); }
       for (const r of races.filter((x) => x.status === 'decided' && x.revealAt <= t)) { live0(); if (await revealRace(r.id)) did.push('reveal ' + r.id); }
+      live0(); await markRecent(races, t); // 古い版の決める係が発表したレース: 当たりの印が無ければ書き足す（2026-12-05。このページで 1 レース 1 回）
       live0(); (await tvAuto(races)).forEach((x) => did.push(x)); // 投票が始まったら店のテレビを DERBY に（v4）
       live0(); (await processTestReqs(sc, races)).forEach((x) => did.push(x)); // この店だけテストレース（2026-10-19）
       live0(); const made = await materialize(sc, races); if (made) did.push('create ' + made);
@@ -1713,7 +1739,13 @@
       pair.on = true; pair.code = opts.pairCode || newCode(); // 数字は起動のたびに作り直す（5 分ごとの連絡では変えない＝確認の途中で変わらない）
       pairHello().catch((e) => { pair.err = 'hello ' + ((e && e.code) || ''); });
       if (typeof setInterval !== 'undefined' && opts.deciderAuto !== false) pair.timer = setInterval(() => pairHello().catch(() => {}), PAIR_BEAT_MS);
-      pair.unsubs.push(doc(COL.tvs, uid()).onSnapshot((s) => { const d = data(s), a = d && typeof d.ask === 'number' ? d.ask : 0; if (a !== pair.askAt) { pair.askAt = a; pairEmit(); } }, () => {}));
+      pair.unsubs.push(doc(COL.tvs, uid()).onSnapshot((s) => {
+        const d = data(s), a = d && typeof d.ask === 'number' ? d.ask : 0; if (a === pair.askAt) return;
+        pair.askAt = a;
+        /* 2026-12-05 3 回目の点検: 管理画面がくじで作った確認の数字（ask の下 4 けた）を画面に出し、名乗り（code）にも書き戻す（管理画面はこの書き戻しを見て同じ数字を出す） */
+        if (a > 0 && now() - a < PAIR_ASK_MS) { const c = String(Math.floor(a) % 10000).padStart(4, '0'); if (c !== pair.code) { pair.code = c; pairHello().catch(() => {}); } }
+        pairEmit();
+      }, () => {}));
       pair.unsubs.push(doc(COL.deciders, uid()).onSnapshot((s) => {
         const on = !!(s && s.exists), d = on && typeof s.data === 'function' ? s.data() || {} : {}, rl = on ? (d.role === 'backup' ? 'backup' : 'primary') : null;
         if (on === pair.decider) { if (rl !== pair.role) { pair.role = rl; logD([now(), 'role ' + rl]); decider.nextTry = 0; pairEmit(); } return; } // 進行役 ⇔ 予備が変わった: 次の見回りで鍵を読み直す
@@ -1908,6 +1940,7 @@
     }
 
     /* ---------- 管理（マスターのメールアドレスでログイン） ---------- */
+    const tvOkDoc = (id, tv) => Object.assign({ tvOk: { [id]: { store: (tv && tv.store) || null, at: now() } } }, tv && typeof tv.store === 'string' && /^[a-z0-9_-]{1,32}$/.test(tv.store) ? { tvByStore: { [tv.store]: id } } : {}); // 2026-12-05: 店ごとの許可したテレビも
     const isMasterNow = () => { const u = auth.currentUser; return !!(u && u.email && cfg.masterEmail && u.email === cfg.masterEmail); };
     // 管理画面を開いたとき（2026-12-05）: この端末にマスターのログインが残っているか（残っていれば admin(null) でパスワードなしに入れる）
     async function adminSession() { try { await ready(); } catch (e) { return false; } return isMasterNow(); }
@@ -2016,29 +2049,40 @@
         /* テレビの許可（2026-11-21 G1 オーナー決定）: 進行役・予備・QR の合言葉読み・裏の設定読みは、ここで手で「許可する」を押したテレビだけ。
            許可の印は derbyConfig/secret の tvOk（{ <uid>: { store, at } }。マスターだけが書ける）。今の本番の決まりのままでも書ける（裏の設定はマスターが書ける）。
            on=false（許可を外す）: 印を消し、そのテレビの進行役・予備（derbyDeciders）と QR の印（boatTvs）も外す */
+        /* 許可の印（tvOk）と、店ごとの「許可したテレビ」（tvByStore。2026-12-05 3 回目の点検。決まりの下書き sec-draft4 が「同じ店で許可ずみのテレビが連絡している間は、新しい名乗りを作れない」に使う） */
         tvApprove: wrap(async (id, on) => {
           if (!/^[A-Za-z0-9_-]{1,128}$/.test(String(id || ''))) throw E(400, 'bad_tv', 'テレビの指定がちがいます');
           if (on) {
             const tv = data(await doc(COL.tvs, id).get()); if (!tv) throw E(404, 'no_tv', 'テレビが見つかりません');
             /* 2026-11-21 深夜（M1）: 新しい決まりでは、進行役・予備の書類は印 ok == true のものだけが働く。もう進行役・予備の書類があれば同じ書き込みで ok を付ける（古い決まりのころに作った書類も、許可すれば働く） */
-            const b = db.batch(); b.set(doc(COL.config, 'secret'), { tvOk: { [id]: { store: tv.store || null, at: now() } } }, { merge: true });
+            const b = db.batch(); b.set(doc(COL.config, 'secret'), tvOkDoc(id, tv), { merge: true });
             if ((await doc(COL.deciders, id).get()).exists) b.update(doc(COL.deciders, id), { ok: true });
             await b.commit(); secretCache = null;
             return { ok: true, id, approved: true };
           }
           /* 2026-11-21 深夜（M1）: 許可を外すときは、同じ書き込みでそのテレビの進行役・予備（derbyDeciders）と QR の印（boatTvs）も消す（新しい決まりは tvOff と一緒でないと許可を外せない＝権限が残らない）。
              ボートの決まりを入れる前（boatTvs を消せない）は boatTvs を除いてもう一度 */
-          const off = (withBoat) => { const b = db.batch(); b.update(doc(COL.config, 'secret'), { ['tvOk.' + id]: FieldValue.delete(), tvOff: id }); b.delete(doc(COL.deciders, id)); if (withBoat) b.delete(doc('boatTvs', id)); return b.commit(); };
+          let unmap = {}; try { const tv0 = data(await doc(COL.tvs, id).get()) || {}, sd = data(await doc(COL.config, 'secret').get()) || {}; if (tv0.store && sd.tvByStore && sd.tvByStore[tv0.store] === id) unmap = { ['tvByStore.' + tv0.store]: FieldValue.delete() }; } catch (e) { /* 消せなくても許可は外す */ }
+          const off = (withBoat) => { const b = db.batch(); b.update(doc(COL.config, 'secret'), Object.assign({ ['tvOk.' + id]: FieldValue.delete(), tvOff: id }, unmap)); b.delete(doc(COL.deciders, id)); if (withBoat) b.delete(doc('boatTvs', id)); return b.commit(); };
           try { await off(true); } catch (e) { if (!(e && e.code === 'permission-denied')) throw e; await off(false); }
           secretCache = null;
           return { ok: true, id, approved: false };
         }),
         // 「進行役にする」を押した: そのテレビに数字を出してもらう（on=false で消す）。答えはそのテレビの数字（管理画面の確認に出す）
+        /* 2026-12-05 3 回目の点検: 確認の 4 けたを管理画面がくじで作る（前はテレビが書いた数字＝だれでも作れるにせのテレビの数字をそのまま出していた）。
+           数字は ask（頼んだ時刻）の下 4 けたに入れる（ask ＝ 下 4 けたが数字になるよう、頼んだ時刻から 10 秒以内だけ前にずらした時刻＝古い版のテレビもほぼいつもどおり 3 分出す。決まりも今のまま）。
+           新しい版のテレビは ask の下 4 けたを自分の数字にして画面に出し、名乗り（code）にも書き戻す → 書き戻しが来たら管理画面はくじの数字を出す。
+           6 秒待っても来なければ古い版のテレビ（ask の数字を映さない）→ 今までどおりテレビが書いた数字を出す（移る間に許可できなくならない） */
         tvAsk: wrap(async (id, on) => {
           if (!/^[A-Za-z0-9_-]{1,128}$/.test(String(id || ''))) throw E(400, 'bad_tv', 'テレビの指定がちがいます');
-          try { await doc(COL.tvs, id).update({ ask: on ? now() : FieldValue.delete() }); } catch (e) { if (e && e.code === 'not-found') throw E(404, 'no_tv', 'テレビが見つかりません'); throw e; }
-          const x = data(await doc(COL.tvs, id).get()) || {};
-          return { ok: true, id, code: x.code || null, store: x.store || null, at: msOf(x.at) };
+          const code = on ? newCode() : null, t0 = Math.floor(now()), ask = on ? t0 - ((((t0 - Number(code)) % 10000) + 10000) % 10000) : null; // 下 4 けたが数字・頼んだ時刻より前の 10 秒以内
+          try { await doc(COL.tvs, id).update({ ask: on ? ask : FieldValue.delete() }); } catch (e) { if (e && e.code === 'not-found') throw E(404, 'no_tv', 'テレビが見つかりません'); throw e; }
+          let x = data(await doc(COL.tvs, id).get()) || {};
+          if (!on) return { ok: true, id, code: x.code || null, store: x.store || null, at: msOf(x.at) };
+          const waitMs = opts.askWaitMs != null ? opts.askWaitMs : 6000;
+          for (let w = 0; x.code !== code && w < waitMs; w += 500) { await new Promise((res) => setTimeout(res, 500)); x = data(await doc(COL.tvs, id).get()) || {}; }
+          const echo = x.code === code;
+          return { ok: true, id, code: echo ? code : x.code || null, echo, store: x.store || null, at: msOf(x.at) };
         }),
         // 進行役を決める（id）・やめる（null）。1 台だけ: ほかは消す。前の進行役のテレビが鍵を持っていたら外す（新しいテレビがすぐ続ける）
         setDecider: wrap(async (id) => {
@@ -2048,7 +2092,7 @@
           if (id && !tv) throw E(404, 'no_tv', 'テレビが見つかりません');
           const b = db.batch(), keep = new Set();
           dq.docs.forEach((d) => { const x = d.data() || {}; if (d.id === id) return; if (x.role === 'backup') keep.add(d.id); else b.delete(doc(COL.deciders, d.id)); });
-          if (id) { b.set(doc(COL.config, 'secret'), { tvOk: { [id]: { store: tv.store || null, at: now() } } }, { merge: true }); /* 数字を確かめて進行役にした＝許可（2026-11-21） */ b.set(doc(COL.deciders, id), { role: 'primary', store: tv.store || null, setAt: now(), at: now(), ok: true /* 許可ずみの印（2026-11-21 深夜 M1） */ }); b.update(doc(COL.tvs, id), { ask: FieldValue.delete() }); }
+          if (id) { b.set(doc(COL.config, 'secret'), tvOkDoc(id, tv), { merge: true }); /* 数字を確かめて進行役にした＝許可（2026-11-21） */ b.set(doc(COL.deciders, id), { role: 'primary', store: tv.store || null, setAt: now(), at: now(), ok: true /* 許可ずみの印（2026-11-21 深夜 M1） */ }); b.update(doc(COL.tvs, id), { ask: FieldValue.delete() }); }
           if (l && l.kind === 'paired' && l.uid !== id && !keep.has(l.uid)) b.delete(doc(COL.lock, 'decider'));
           await b.commit(); if (id) secretCache = null;
           return { ok: true, decider: id ? { id, store: tv.store || null, at: now() } : null };
@@ -2060,7 +2104,7 @@
           if (cur && cur.role !== 'backup') throw E(409, 'is_primary', 'このテレビは進行役です');
           if (!on) { if (cur) await doc(COL.deciders, id).delete(); return { ok: true, id, backup: false }; }
           const tv = data(await doc(COL.tvs, id).get()); if (!tv) throw E(404, 'no_tv', 'テレビが見つかりません');
-          const b = db.batch(); b.set(doc(COL.config, 'secret'), { tvOk: { [id]: { store: tv.store || null, at: now() } } }, { merge: true }); /* 手で「予備にする」を押した＝許可（2026-11-21） */ b.set(doc(COL.deciders, id), { role: 'backup', store: tv.store || null, setAt: now(), at: now(), ok: true }); await b.commit(); secretCache = null;
+          const b = db.batch(); b.set(doc(COL.config, 'secret'), tvOkDoc(id, tv), { merge: true }); /* 手で「予備にする」を押した＝許可（2026-11-21） */ b.set(doc(COL.deciders, id), { role: 'backup', store: tv.store || null, setAt: now(), at: now(), ok: true }); await b.commit(); secretCache = null;
           return { ok: true, id, backup: true };
         }),
         // 全店の Fire TV（14 日以内に連絡）を予備にする。進行役・もう予備のテレビはそのまま → { ok, added: [id] }
