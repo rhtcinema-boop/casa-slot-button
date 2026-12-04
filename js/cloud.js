@@ -60,6 +60,11 @@ const Cloud = (function () {
 
   /* ---------- 共通 API ---------- */
   const now = () => Date.now();
+  /* 2026-12-05 守り: 未来の時刻の書き込み（誰でも書ける所に入れられたもの）で「新しい順 n 件」が埋まり、本物が届かなくなるのを防ぐ。
+     ふだんは今までと同じ問い合わせ。届いた中に AHEAD_MS より先の時刻のものがあったら、それ以降は「いま＋余裕」までに区切った問い合わせに切り替え、
+     区切りを roll ごとに付け直す（区切りの付け直しは読み直しになるので、未来のものが見つかったときだけ）。未来の時刻のものは呼ぶ側に渡さない */
+  const AHEAD_MS = 10 * 60 * 1000;
+  const tsOk = (t) => typeof t === 'number' && isFinite(t) && t <= now() + AHEAD_MS;
   const dayKey = (ts, resetHour) => { const d = new Date(Engine.windowStart(ts, resetHour)); return d.getFullYear() + ('0' + (d.getMonth() + 1)).slice(-2) + ('0' + d.getDate()).slice(-2); };
 
   async function listStores() {
@@ -168,19 +173,54 @@ const Cloud = (function () {
   }
   /* 配当履歴（全店舗）を新しい順に n 件、見張る。cb(list)。読めないとき（データベースの決まりが古い・圏外など）は cb(null)
      → 呼ぶ側は端末内の履歴（自店ぶん）に戻す。返り値を呼ぶと見張りをやめる */
+  const FEED_ROLL_MS = 60 * 60 * 1000; // 未来の時刻の行が見つかったあとの、区切りの付け直しの間隔（読み直しの回数を抑える）
   function watchFeed(n, cb, since) { // since（ms）を渡すと、その時刻以降だけを取る（b105）。エラーのときは cb(null) を出して、待ってから張り直す
-    let un = null, dead = false, delay = 2000;
+    let un = null, dead = false, delay = 2000, bounded = false, roll = 0;
+    const handle = (list) => { // 2026-12-05: 未来の時刻の行は渡さない。見つかったら区切った問い合わせに切り替える
+      if (!bounded && list.some((x) => x && !tsOk(x.ts))) { bounded = true; setTimeout(attach, 0); }
+      cb(list.filter((x) => x && tsOk(x.ts)));
+    };
     const attach = () => {
       if (dead) return;
+      clearTimeout(roll);
       ready().then(() => {
         if (dead) return;
-        if (isLocal) { un = lwatch(() => (lread().feed || []).filter((f) => !since || f.ts >= since).slice(-n).reverse(), cb); return; }
-        let q = db.collection('feed'); if (since) q = q.where('ts', '>=', since); q = q.orderBy('ts', 'desc').limit(n);
-        un = q.onSnapshot((s) => { delay = 2000; cb(s.docs.map((x) => x.data())); }, () => { un = null; cb(null); if (!dead) setTimeout(attach, delay); delay = Math.min(delay * 2, 30000); });
+        const old = un, upper = bounded ? now() + AHEAD_MS + FEED_ROLL_MS : null;
+        if (isLocal) un = lwatch(() => (lread().feed || []).filter((f) => (!since || f.ts >= since) && (upper === null || f.ts <= upper)).sort((a, b) => b.ts - a.ts).slice(0, n), handle);
+        else {
+          let q = db.collection('feed'); if (since) q = q.where('ts', '>=', since); if (upper !== null) q = q.where('ts', '<=', upper); q = q.orderBy('ts', 'desc').limit(n);
+          const me = q.onSnapshot((s) => { delay = 2000; handle(s.docs.map((x) => x.data())); }, () => { if (un === me) un = null; cb(null); if (!dead) setTimeout(attach, delay); delay = Math.min(delay * 2, 30000); });
+          un = me;
+        }
+        if (old) { try { old(); } catch (e) { /* noop */ } }
+        if (bounded) roll = setTimeout(attach, FEED_ROLL_MS);
       }).catch(() => { cb(null); if (!dead) setTimeout(attach, delay); delay = Math.min(delay * 2, 30000); });
     };
     attach();
-    return () => { dead = true; if (un) un(); };
+    return () => { dead = true; clearTimeout(roll); if (un) un(); };
+  }
+  /* 2026-12-05: 紙幣・指示の見張り（新しい順に最大 5 件）。未来の時刻のものは渡さず、見つかったら区切った問い合わせ（5 分ごとに付け直し）に切り替える */
+  const NEWEST_ROLL_MS = 5 * 60 * 1000;
+  function watchNewest(coll, storeId, since, cb) {
+    let un = null, dead = false, bounded = false, roll = 0;
+    const handle = (list) => {
+      if (!bounded && list.some((x) => x && !tsOk(x.ts))) { bounded = true; setTimeout(attach, 0); }
+      cb(list.filter((x) => x && tsOk(x.ts)));
+    };
+    const attach = () => {
+      if (dead) return;
+      clearTimeout(roll);
+      const old = un, upper = bounded ? now() + AHEAD_MS + NEWEST_ROLL_MS : null;
+      if (isLocal) un = lwatch(() => ((lread()[coll] || {})[storeId] || []).filter((x) => x.ts > since && (upper === null || x.ts <= upper)).sort((a, b) => b.ts - a.ts).slice(0, 5), handle);
+      else {
+        let q = db.collection('stores').doc(storeId).collection(coll).where('ts', '>', since); if (upper !== null) q = q.where('ts', '<=', upper);
+        un = watchDoc(q.orderBy('ts', 'desc').limit(5), (s) => handle(s.docs.map((x) => Object.assign({ id: x.id }, x.data()))));
+      }
+      if (old) { try { old(); } catch (e) { /* noop */ } }
+      if (bounded) roll = setTimeout(attach, NEWEST_ROLL_MS);
+    };
+    ready().then(attach).catch(() => { /* 接続できない: 見張りなし */ });
+    return () => { dead = true; clearTimeout(roll); if (un) un(); };
   }
 
   /* ---------- スマホの紙幣（b83） ----------
@@ -206,15 +246,7 @@ const Cloud = (function () {
     return r.id;
   }
   /* 端末側: 新しい投入を見張る。cb(list)… ts が since より新しいもの、新しい順（最大 5 件） */
-  function watchInserts(storeId, since, cb) {
-    let un = null, dead = false;
-    ready().then(() => {
-      if (dead) return;
-      if (isLocal) { un = lwatch(() => ((lread().inserts || {})[storeId] || []).filter((x) => x.ts > since).slice(-5).reverse(), cb); return; }
-      un = watchDoc(db.collection('stores').doc(storeId).collection('inserts').where('ts', '>', since).orderBy('ts', 'desc').limit(5), (q) => cb(q.docs.map((x) => Object.assign({ id: x.id }, x.data()))));
-    }).catch(() => { /* 接続できない: 見張りなし */ });
-    return () => { dead = true; if (un) un(); };
-  }
+  function watchInserts(storeId, since, cb) { return watchNewest('inserts', storeId, since, cb); } // 2026-12-05: 未来の時刻のものを飛ばす（watchNewest）
   async function ackInsert(storeId, id, fields) {
     await ready();
     if (isLocal) { const d = lread(); const list = (d.inserts || {})[storeId] || []; const x = list.find((y) => y.id === id); if (x) Object.assign(x, fields); lwrite(d); return; }
@@ -241,15 +273,7 @@ const Cloud = (function () {
     const r = await db.collection('stores').doc(storeId).collection('cmds').add(doc);
     return r.id;
   }
-  function watchCmds(storeId, since, cb) {
-    let un = null, dead = false;
-    ready().then(() => {
-      if (dead) return;
-      if (isLocal) { un = lwatch(() => ((lread().cmds || {})[storeId] || []).filter((x) => x.ts > since).slice(-5).reverse(), cb); return; }
-      un = watchDoc(db.collection('stores').doc(storeId).collection('cmds').where('ts', '>', since).orderBy('ts', 'desc').limit(5), (q) => cb(q.docs.map((x) => Object.assign({ id: x.id }, x.data()))));
-    }).catch(() => { /* 接続できない: 見張りなし */ });
-    return () => { dead = true; if (un) un(); };
-  }
+  function watchCmds(storeId, since, cb) { return watchNewest('cmds', storeId, since, cb); } // 2026-12-05: 未来の時刻のものを飛ばす（watchNewest）
   async function ackCmd(storeId, id, fields) {
     await ready();
     if (isLocal) { const d = lread(); const list = (d.cmds || {})[storeId] || []; const x = list.find((y) => y.id === id); if (x) Object.assign(x, fields); lwrite(d); return; }
@@ -331,20 +355,33 @@ const Cloud = (function () {
   /* ---------- ハズレメーター（b101、全店舗共有）: global/meter { enabled, target, superPlays, superPresetId, miss, superLeft, superAt }
      端末はハズレのたびに miss を +1、スーパーモード中のプレイで superLeft を -1。miss が target に届いたら（取引で 1 台だけが）miss=0, superLeft=superPlays にする */
   const METER_DEF = { enabled: false, target: 300, superPlays: 10, superPresetId: null, miss: 0, superLeft: 0, superAt: 0 };
+  /* 2026-12-05 守り: global/meter の miss・superLeft・superAt は誰でも書ける。型のおかしい値・ありえない値は信じず、今までの範囲に丸める
+     （数でない → 既定値、小数 → 整数、superLeft は 0〜superPlays、miss は 0〜target）。マスターの設定（target・superPlays）もマスター画面の入力の範囲に */
+  function meterClean(raw) {
+    const m = Object.assign({}, METER_DEF, raw || {});
+    const int = (v, d, lo, hi) => (typeof v === 'number' && isFinite(v) ? Math.max(lo, Math.min(hi, Math.round(v))) : d);
+    m.target = int(m.target, 300, 1, 100000);
+    m.superPlays = int(m.superPlays, 10, 1, 1000);
+    m.miss = int(m.miss, 0, 0, m.target);
+    m.superLeft = int(m.superLeft, 0, 0, m.superPlays);
+    m.superAt = int(m.superAt, 0, 0, 8640000000000000);
+    m.superPresetId = typeof m.superPresetId === 'string' && m.superPresetId ? m.superPresetId : null;
+    return m;
+  }
   function watchMeter(cb) {
     let un = null, dead = false;
     ready().then(() => {
       if (dead) return;
-      if (isLocal) { un = lwatch(() => Object.assign({}, METER_DEF, lread().meter || {}), cb); return; }
-      un = watchDoc(db.collection('global').doc('meter'), (d) => cb(Object.assign({}, METER_DEF, d.exists ? d.data() : {})));
+      if (isLocal) { un = lwatch(() => meterClean(lread().meter), cb); return; }
+      un = watchDoc(db.collection('global').doc('meter'), (d) => cb(meterClean(d.exists ? d.data() : {})));
     }).catch(() => { /* 見張りなし */ });
     return () => { dead = true; if (un) un(); };
   }
   async function getMeter() {
     await ready();
-    if (isLocal) return Object.assign({}, METER_DEF, lread().meter || {});
+    if (isLocal) return meterClean(lread().meter);
     const d = await retry(() => db.collection('global').doc('meter').get());
-    return Object.assign({}, METER_DEF, d.exists ? d.data() : {});
+    return meterClean(d.exists ? d.data() : {});
   }
   async function saveMeter(fields) { // マスター: 設定を書く（無ければ作る）
     await ready();
@@ -361,10 +398,10 @@ const Cloud = (function () {
   }
   async function startSuper() { // 端末: 満タンを見つけたら呼ぶ。取引で「まだ満タンのまま」なら 1 台だけが切り替える。戻り値: 切り替えた側なら true
     await ready();
-    if (isLocal) { const d = lread(); const m = d.meter = Object.assign({}, METER_DEF, d.meter || {}); if (!m.enabled || m.superLeft > 0 || (m.miss || 0) < (m.target || 300)) return false; m.miss = 0; m.superLeft = m.superPlays || 10; m.superAt = now(); lwrite(d); return true; }
+    if (isLocal) { const d = lread(); const m = meterClean(d.meter); d.meter = Object.assign({}, METER_DEF, d.meter || {}); if (!m.enabled || m.superLeft > 0 || (m.miss || 0) < (m.target || 300)) return false; Object.assign(d.meter, { miss: 0, superLeft: m.superPlays || 10, superAt: now() }); lwrite(d); return true; }
     const ref = db.collection('global').doc('meter');
     return db.runTransaction(async (t) => {
-      const d = await t.get(ref); const m = Object.assign({}, METER_DEF, d.exists ? d.data() : {});
+      const d = await t.get(ref); const m = meterClean(d.exists ? d.data() : {}); // 2026-12-05: 数でない miss で満タン扱いにならないように
       if (!m.enabled || m.superLeft > 0 || (m.miss || 0) < (m.target || 300)) return false;
       t.update(ref, { miss: 0, superLeft: m.superPlays || 10, superAt: now() });
       return true;
@@ -372,10 +409,10 @@ const Cloud = (function () {
   }
   async function takeSuper() { // b105: 端末: スーパーモードの 1 回分を、抽選の前に取引で確保する（残りが 0 なら false）。全店舗で回数を超えない
     await ready();
-    if (isLocal) { const d = lread(); const m = d.meter = Object.assign({}, METER_DEF, d.meter || {}); if (!m.enabled || !(m.superLeft > 0)) return false; m.superLeft -= 1; lwrite(d); return true; }
+    if (isLocal) { const d = lread(); const m = meterClean(d.meter); d.meter = Object.assign({}, METER_DEF, d.meter || {}); if (!m.enabled || !(m.superLeft > 0)) return false; d.meter.superLeft = m.superLeft - 1; lwrite(d); return true; }
     const ref = db.collection('global').doc('meter');
     return db.runTransaction(async (t) => {
-      const d = await t.get(ref); const m = Object.assign({}, METER_DEF, d.exists ? d.data() : {});
+      const d = await t.get(ref); const m = meterClean(d.exists ? d.data() : {}); // 2026-12-05: 残りは 0〜superPlays に丸めてから 1 つ使う（ありえない残り数は書き直される）
       if (!m.enabled || !(m.superLeft > 0)) return false;
       t.update(ref, { superLeft: m.superLeft - 1 });
       return true;
