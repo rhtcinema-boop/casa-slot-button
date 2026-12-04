@@ -14,9 +14,13 @@
   const presets = {};       // presetId → プリセット（1日の区切り limits.resetHour を見る。b105）
 
   const resetHourOf = (id) => { // 店舗が使っているプリセットの区切り → 端末が送ってくる区切り → 19 時（b105: 紙幣モード OFF の店舗は stat が無いため）
-    const d = docs[id], p = d && d.activePresetId && presets[d.activePresetId];
-    if (p && p.limits && Number.isInteger(p.limits.resetHour)) return p.limits.resetHour;
-    return d && d.stat && Number.isInteger(d.stat.resetHour) ? d.stat.resetHour : 19;
+    // 2026-12-05 見直し 2 回目: activePresetId は誰でも書き換えられるので、マスターが配ったもの（presetIds）の中のときだけ見る（端末 js/game.js の activeOf と同じ考え）
+    //   入っていなければ、端末が使っている設定（stat.presetId。これも presetIds の中だけ）→ 配った最初の設定 の順。その設定に区切りが無いときは今までどおり端末が送る区切り（0〜23）
+    const d = docs[id], ids = d && Array.isArray(d.presetIds) ? d.presetIds : [], hr = (v) => Number.isInteger(v) && v >= 0 && v <= 23;
+    const sp = d && d.stat && d.stat.presetId, pid = [d && d.activePresetId, sp].concat(ids).find((x) => x && ids.indexOf(x) >= 0 && presets[x]);
+    const p = pid && presets[pid];
+    if (p && p.limits && hr(p.limits.resetHour)) return p.limits.resetHour;
+    return d && d.stat && hr(d.stat.resetHour) ? d.stat.resetHour : 19;
   };
   // 店舗ごとの「今日」の始まり（リセット時刻を過ぎていれば今日のその時刻、まだなら昨日のその時刻）
   function dayStart(id, now) {
@@ -33,10 +37,12 @@
     const now = Date.now();
     const ids = sel === 'all' ? stores.map((s) => s.id) : [sel];
     const starts = {}; ids.forEach((id) => { starts[id] = dayStart(id, now); });
-    // 2026-12-05 守り: 配当履歴（feed）は誰でも足せる。店名が本物の店舗の名前・金額が 1〜1000 万の整数・時刻が未来（10 分を超えて先）でない行だけ（テレビ js/game.js の feedRowOk と同じ）
-    const names = stores.map((s) => s.name);
+    // 2026-12-05 守り: 配当履歴（feed）は誰でも足せる。店舗 ID が本物の店舗（ids）・金額が 1〜1000 万の整数・時刻が未来（60 分を超えて先）でない行だけ（テレビ js/game.js の feedRowOk と同じ）。
+    // 出す店名は店舗の一覧の今の名前（無ければ行の名前）。店名を変えても・31 字以上でも、その店の当たりは出る（見直し 2 回目）
+    const nameOf = {}; stores.forEach((s) => { nameOf[s.id] = s.name; });
     const rows = (feed || []).filter((f) => f && f.value > 0 && ids.indexOf(f.storeId) >= 0 && f.ts >= starts[f.storeId]
-      && Number.isInteger(f.value) && f.value <= 10000000 && typeof f.ts === 'number' && f.ts <= now + 10 * 60 * 1000 && names.indexOf(f.store) >= 0);
+      && Number.isInteger(f.value) && f.value <= 10000000 && typeof f.ts === 'number' && f.ts <= now + 60 * 60 * 1000)
+      .map((f) => (nameOf[f.storeId] && nameOf[f.storeId] !== f.store ? Object.assign({}, f, { store: nameOf[f.storeId] }) : f));
     rows.sort((a, b) => b.ts - a.ts);
     const total = rows.reduce((a, r) => a + (Number(r.value) || 0), 0);
     $('n').textContent = feed ? rows.length + ' 本' : '—';
