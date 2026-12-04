@@ -64,7 +64,7 @@
      ③ 1 台の 1 日の上限: 端末ごと・種類ごとに、その日（太平洋時間）の自分の読み取りを localStorage 'casa.derby.usage.dev' に覚え、CAPS を超えたら定期の読み直しと観戦を止める。
         進行役（見回りが動いているテレビ）と、お客さんが自分で押した操作（投票・受け取り）は止めない。localStorage が使えない端末は覚えない（＝止めない）。
      画面は usage.tick(key, 間隔)（定期の読み直しをしてよいか）・usage.watchOk()（観戦してよいか）だけを見る。 */
-  const USAGE = { COL: 'derbyUsage', LIMIT: 50000, SAVE_AT: 30000, MIN_AT: 40000, FLUSH_N: 100, FLUSH_MS: 10 * 60000, POLL_MS: 5 * 60000, MAX_INC: 5000, SLOW: 4, TRUST_FIRST: 2500, TRUST_SLACK: 1500, TRUST_MUL: 3, TRUST_KMAX: 6 /* 2026-12-05: 進行役が信じる増え方（下の usageTrusted） */, OWN_MUL: 3 /* 2026-12-05 3 回目: 最低限は「自分が数えた分 × 3」でも 4 万を超えるときだけ */,
+  const USAGE = { COL: 'derbyUsage', LIMIT: 50000, SAVE_AT: 30000, MIN_AT: 40000, FLUSH_N: 100, FLUSH_MS: 10 * 60000, POLL_MS: 5 * 60000, MAX_INC: 5000, SLOW: 4, TRUST_FIRST: 2500, TRUST_SLACK: 1500, TRUST_MUL: 3, TRUST_KMAX: 6 /* 2026-12-05: 進行役が信じる増え方（下の usageTrusted） */, OWN_MUL: 5 /* 2026-12-05 3→4 回目: 最低限は「自分が数えた分 × 5」でも 4 万を超えるときだけ。5 の根拠: 下の CAPS の測定（1 台 1 時間）で観戦 46〜175・投票後のスマホ 64 に対し、進行役以外のテレビ 14〜74 ＝ 閲覧・観戦の多い日は進行役 1 台の読み取りの 5 倍前後が全体（3 では本当の合計 4.5〜6 万まで入らなかった） */,
     /* 1 台の 1 日の上限（測定 2026-11-25・1 台 1 時間: スマホ待ち 30・投票後 64・ボート 13〜38／観戦 46〜175・ボート観戦 36〜78／スタッフ 4〜20／ほかのテレビ 14〜74。店は最長 19 時間あく）:
        phone 1,000 ＝ 投票後の多い時間（64）でも 15 時間・ページを約 75 回開ける（2026-11-27 オーナー決定: 400 → 1,000。400 は約 30 回開くと当たった）／watch 300 ＝ 観戦 2〜6 時間／staff 600 ＝ 20 × 19 時間 ＋ 余り／tv 1,500 ＝ 74 × 19 時間 ＋ 余り。
        進行役・予備（見回りが動いているテレビ）と管理画面は上限なし */
@@ -883,6 +883,9 @@
 
     /* ---------- スタッフ ---------- */
     let staffOk = null; // `${store}|${pin}`
+    let staffTryMem = false; // この端末で試しの札が書けたことがあるか（localStorage が使えないとき。2026-12-05）
+    const staffTryOkGet = () => { if (staffTryMem) return true; try { return typeof localStorage !== 'undefined' && localStorage && localStorage.getItem('casa.derbyStaffTryOk') === '1'; } catch (e) { return false; } };
+    const staffTryOkSet = () => { staffTryMem = true; try { if (typeof localStorage !== 'undefined' && localStorage) localStorage.setItem('casa.derbyStaffTryOk', '1'); } catch (e) { /* このページの間だけ */ } };
     async function staffEnsure(pin) {
       await ready();
       const k = store + '|' + pin; if (staffOk === k) return;
@@ -891,17 +894,20 @@
             （画面の見直し staff.js の wins・権限エラーのあとの登録し直しが、だれかが札を書き続けても止まらない）。
          ② 断られたら、店ごとの「試しの札」derbyStaffTry/<店>（自分の uid・打った PIN・サーバーの時刻）を書いてからもう一度（sec-draft3 を貼ったあとの新しい登録・PIN が変わったとき）。
             札は店ごとに 3 秒に 1 回＝1 店 1 時間 1,200 回まで。今の決まりでは札は断られる（無視）。
-         ③ 札が断られて登録も断られたとき（同じ店のだれかが 3 秒以内に試した）だけ、3.2 秒あけて札からもう 1 回 */
+         ③ 札も登録も断られ、この端末で前に札が書けたことがあるときだけ、3.2 秒あけて札からもう 1 回（4 回目。下） */
       const tryTag = () => doc(COL.staffTry, store).set({ uid: uid(), pin: String(pin || ''), at: FieldValue.serverTimestamp() }).then(() => true, () => false);
       const enroll = () => doc(COL.staff, uid()).set({ storeId: store, pin: String(pin || ''), at: now() });
       const denied = (e) => { if (e && e.code === 'permission-denied') return true; throw mapErr(e); };
       try { await enroll(); staffOk = k; return; } catch (e) { denied(e); }
+      /* 2026-12-05 4 回目（訂正後）: 札も登録も断られ、かつこの端末で前に札が書けたことがある（決まりを貼ったあと＝同じ店のだれかが 3 秒以内に試した）ときだけ、3.2 秒待って 1 回やり直す。
+         今の本番の決まりでは札は一度も書けない＝印が付かない → 待たずにすぐ「ちがいます」（b266 と同じ速さ）。札が書けたのに登録が断られた＝番号まちがい → すぐ「ちがいます」。
+         印は localStorage casa.derbyStaffTryOk（casa SLOT の js/phoneswitch.js と同じ名前。使えない端末はこのページの間だけ覚える） */
       for (let n = 0; ; n++) {
-        const tagged = await tryTag();
+        const tagged = await tryTag(); if (tagged) staffTryOkSet();
         try { await enroll(); staffOk = k; return; }
         catch (e) {
           denied(e);
-          if (tagged || n >= 1) throw E(401, 'bad_pin', '暗証番号がちがいます');
+          if (tagged || n >= 1 || !staffTryOkGet()) throw E(401, 'bad_pin', '暗証番号がちがいます');
           await new Promise((res) => setTimeout(res, 3200));
         }
       }
@@ -1154,7 +1160,7 @@
         const cnt0 = data(await tx.get(doc(COL.counts, 'live'))) || {};
         tx.set(doc(COL.results, raceId), Object.assign({ raceId, runAt: d.runAt, runAtTs: Ts(d.runAt), revealAt: d.revealAt }, d.result));
         tx.set(doc(COL.secrets, raceId), { decision }, { merge: true });
-        tx.update(ref, { status: 'decided', runAt: d.runAt, runAtTs: Ts(d.runAt), revealAt: d.revealAt, endAt: d.endAt, revealAtTs: Ts(d.revealAt), photo: d.photo, photo2: d.photo2, participants: pubPart, decidedAt: now() });
+        tx.update(ref, { status: 'decided', runAt: d.runAt, runAtTs: Ts(d.runAt), revealAt: d.revealAt, endAt: d.endAt, revealAtTs: Ts(d.revealAt), photo: d.photo, photo2: d.photo2, participants: pubPart, decidedAt: now(), wm: false /* 当たりの印はまだ（発表で true。2026-12-05 4 回目） */ });
         tx.set(doc(COL.stats, day), { date: day, [r.big ? 'committedBig' : 'committed']: FieldValue.increment(d.decision.paidReal || 0) }, { merge: true }); /* ビッグレースの払い出しは committedBig に（1 日の上限に数えない。2026-11-11） */
         /* 参加人数（derbyCounts/live）: 締切のあとも観戦が出せるよう、決めたときの人数（順番の印つき）を残す。3 時間より前のレースの分は消す（2026-12-05 3 回目の点検）。
            前は消していたが、当たった票に印を書いた見張りの通知で直後に書き戻され（観戦はそれで人数を出していた）、書き戻しは消えずにたまっていた。印は発表のときに移したので、ここで書く */
@@ -1173,19 +1179,25 @@
     }
     /* 票の当たりの印（payoutId）を書く（2026-12-05 3 回目の点検で、決めたとき → 発表のときへ移した）。当たりの書類（derbyPayouts）の pid・vid をそのまま使う
        （計算し直さない＝古い版の決める係が作った当たりでも同じ id）。同じ値を何度書いても同じ。票が無い（消えた）ものは飛ばす。
-       winMarked: このページで印を書いたレース。古い版の決める係が発表したレース（印が無いかもしれない）は、見回りで 1 回だけ書き足す（markRecent） */
-    const winMarked = new Set();
+       レースの目印 wm（2026-12-05 4 回目）: 新しい版が決めたレースは wm: false、発表で印を書いたら同じ取引で wm: true。
+       古い版の決める係（印を書かない）が発表したレースは wm: false のまま残る → 見回り（markRecent）が「wm が false の発表済み」だけ印を書き足して wm: true に
+       （時間の区切りなし。古い版が決めたレースは決めたときに印があるので wm が無い＝見ない。書き直しは 1 レース 1 回） */
     async function markWins(raceId, payouts) {
       const ps = (payouts || []).filter((p) => p && typeof p.vid === 'string' && p.vid && typeof p.pid === 'string' && p.pid);
       if (ps.length) {
         try { await commitChunks(ps.map((p) => (b) => b.update(doc(COL.votes, p.vid), { payoutId: p.pid }))); }
         catch (e) { for (const p of ps) { try { await doc(COL.votes, p.vid).update({ payoutId: p.pid }); } catch (e2) { if (!(e2 && e2.code === 'not-found')) throw e2; } } }
       }
-      winMarked.add(raceId);
     }
+    const WM_POLL_MS = 5 * 60000; let wmAt = 0;
     async function markRecent(races, t) {
-      for (const r of races.filter((x) => x && x.status === 'done' && !winMarked.has(x.id) && Number(x.revealedAt || x.revealAt || 0) > t - 30 * 60000)) {
-        try { const q = await db.collection(COL.payouts).where('raceId', '==', r.id).get(); await markWins(r.id, q.docs.map((d) => d.data())); } catch (e) { /* 次の見回りで */ }
+      let list = races.filter((x) => x && x.status === 'done' && x.wm === false); // 手元の一覧（読み取りは増えない）
+      if (t - wmAt >= WM_POLL_MS) { // 5 分に 1 回だけ、一覧の外（2 時間より前・前の進行役の間に発表された）も探す。ふだんは 0 件＝1 読み取り
+        wmAt = t;
+        try { const q = await withTimeout(db.collection(COL.races).where('wm', '==', false).limit(50).get(), READ_MS, 'wm'); const have = new Set(list.map((x) => x.id)); q.docs.map((d) => d.data()).forEach((x) => { if (x && x.status === 'done' && !have.has(x.id)) list.push(x); }); } catch (e) { wmAt = t - WM_POLL_MS + 60000; }
+      }
+      for (const r of list) {
+        try { const q = await db.collection(COL.payouts).where('raceId', '==', r.id).get(); await markWins(r.id, q.docs.map((d) => d.data())); await doc(COL.races, r.id).update({ wm: true }); r.wm = true; } catch (e) { /* 次の見回りで */ }
       }
     }
     async function revealRace(raceId, force) { const out = await revealRace0(raceId, force); if (out) await publishWith(out); return out; }
@@ -1200,7 +1212,7 @@
       const out = await db.runTransaction(async (tx) => {
         const r = data(await tx.get(ref)); if (!r || r.status !== 'decided' || !!r.refunded !== !!r0.refunded) return null;
         const revealAt = Math.min(r.revealAt, t);
-        const patch = { status: 'done', revealAt, revealedAt: t, endAt: revealAt + (r.resultSec || 300) * 1000, revealAtTs: Ts(revealAt),
+        const patch = { status: 'done', revealAt, revealedAt: t, endAt: revealAt + (r.resultSec || 300) * 1000, revealAtTs: Ts(revealAt), wm: true /* 当たりの印を書いた（上の markWins） */,
           result: res ? { winner: res.winner, second: res.second, combo: res.combo, comboOdds: res.comboOdds, order: res.order, finalExacta: res.finalExacta, finalOdds: res.finalOdds, seed: res.seed, finishTimes: res.finishTimes, winTime: res.winTime, natural: res.natural, incident: res.incident || null } : null,
           winners: r.refunded ? [] : Core.winnersView(dc.winnerList || [], names),
           unpaid: r.refunded || r.test ? {} : Core.unpaidByStore(payouts, null) }; // 受け取りがまだの人（2026-11-17。発表のときは当たり全部。あとは watchUnpaid が書き直す）
@@ -1304,7 +1316,9 @@
       const est = usageEstimate({ r: base, e: 0 }, uPending(day)), was = usageMode();
       /* 2026-12-05 3 回目の点検: ほかの端末の報告（derbyUsage）で入れるのは「節約」まで。「最低限」は、この進行役が自分で数えた分（その日の読み取り）× OWN_MUL でも
          4 万を超えるときだけ（5 分ごとに 5,000 × 3 回足されると、信じる上限の中でも 100 分で最低限にされた）。本物の読み取りが多い日は自分の読み取りも増えるので入る */
-      let m = usageModeOf(est); const ownEst = usageEstimate({ r: ownToday(day) * USAGE.OWN_MUL, e: 0 }, 0); if (m === 'min' && ownEst < USAGE.MIN_AT) m = 'save';
+      let m = usageModeOf(est); const ownEst = usageEstimate({ r: ((UTm && UTm.day === day && UTm.base0) || 0) + ownToday(day) * USAGE.OWN_MUL, e: 0 }, 0); if (m === 'min' && ownEst < USAGE.MIN_AT) m = 'save'; // その日の最初に信じた合計（base0）＋ 自分の数 × 5
+      /* 2026-12-05 4 回目: 一度最低限に入ったら、その日は戻さない（derbyStats/ut-<日> の min。進行役が替わっても・読み込み直しても続く） */
+      if (UTm && UTm.day === day) { if (UTm.min === true) m = 'min'; else if (m === 'min') { UTm.min = true; try { await withTimeout(doc(COL.stats, 'ut-' + day).set({ min: true }, { merge: true }), READ_MS, 'usage-min'); } catch (e) { /* 次の見回りで */ } } }
       meter.st.est = { day, est, r: Number(d && d.r) || 0, e: Number(d && d.e) || 0, mode: m, at: t, trusted: base, ownEst };
       UP.mode = m; meter.see(m);
       if (m !== was) logD([t, 'usage ' + m + ' est=' + est]);
@@ -1312,24 +1326,29 @@
     }
     /* 2026-12-05 セキュリティ（無料枠の連打よけ。見直し 2 回目で固くした）: 合計の書類 derbyUsage はログインした人ならだれでも足せる（決まりは 1 回 5,000 まで・回数は止めない）。
        大きく・ゆっくり足されると、進行役が「節約・最低限」と思い込み、テレビの見張り・観戦を止められた。→ 進行役は信じた合計（trust）を自分で持つ:
-       - その日の最初（だれもまだ覚えていない）: 自分（この端末）がその日に数えた分 ＋ TRUST_FIRST（2,500）まで
+       - その日の最初（だれもまだ覚えていない）: 自分（この端末）がその日に数えた分 ＋ TRUST_FIRST（2,500）＋ 太平洋時間 0 時から 5 分ごとに 1,500 まで（4 回目）
        - 次から: 前の読みからの増え方のうち「自分が数えた分 × 3 ＋ 1,500 × 経った 5 分の数（最大 6）」までを信じる（ふだんの全部の端末の合計は多い時間でも 5 分に数百〜1 千。測定 2026-11-25）
        覚えた値は決める係だけが読み書きできる derbyStats/ut-<太平洋時間の日付> に書く（予備へ引き継いでも・電源を入れ直しても続きから。date の項目が無いので集計には入らない）。
        読めない・書けないときは、このページの覚えだけで続ける */
     let UTm = null;
+    function ptMinutes(ms) { // 太平洋時間の 0 時からの分（無料枠の日の区切り）
+      try { const f = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', hour: 'numeric', minute: 'numeric', hour12: false }).formatToParts(new Date(ms)), g = (k) => Number((f.find((x) => x.type === k) || {}).value); const h = g('hour') % 24, mi = g('minute'); if (h >= 0 && mi >= 0) return h * 60 + mi; } catch (e) { /* 下へ */ }
+      const x = new Date(ms - 8 * 3600000); return x.getUTCHours() * 60 + x.getUTCMinutes();
+    }
     const ownToday = (day) => { const dv = uget(LSD); if (dv && dv.day === day && dv.by) return Object.keys(dv.by).reduce((a, k) => a + (Number(dv.by[k]) || 0), 0); return (Number(meter.st.r) || 0) + (Number(meter.st.e) || 0); };
     async function usageTrusted(day, raw, t) {
       const me = decider.me, own = ownToday(day), ref = doc(COL.stats, 'ut-' + day);
       let prev = UTm && UTm.day === day ? UTm : null;
       try { const sv = data(await withTimeout(ref.get(), READ_MS, 'usage-trust')); if (sv && sv.day === day && Number.isFinite(Number(sv.trust)) && (!prev || Number(sv.at) > Number(prev.at))) prev = sv; } catch (e) { /* このページの覚えで */ }
       let trust;
-      if (!prev) trust = Math.min(raw, own + USAGE.TRUST_FIRST);
+      if (!prev) trust = Math.min(raw, own + USAGE.TRUST_FIRST + USAGE.TRUST_SLACK * Math.ceil(ptMinutes(t) / 5)); // その日の記録が無い（公開した日・その日の最初）: 太平洋時間 0 時から 5 分に 1,500 ずつ信じてきたことにする（2026-12-05 4 回目。前は自分の分＋2,500 だけ＝公開した日に本当 3.2 万を 3 千と見て節約に入らなかった）
       else {
         const k = Math.min(USAGE.TRUST_KMAX, Math.max(1, Math.round((t - (Number(prev.at) || t)) / USAGE.POLL_MS))), mine = prev.dev === me ? Math.max(0, own - (Number(prev.own) || 0)) : 0;
         const room = mine * USAGE.TRUST_MUL + USAGE.TRUST_SLACK * k;
         trust = Math.min(raw, Math.max(Number(prev.trust) || 0, (Number(prev.trust) || 0) + Math.min(Math.max(0, raw - (Number(prev.raw) || 0)), room)));
       }
-      UTm = { day, raw, trust, own, dev: me, at: t };
+      const base0 = prev ? Math.max(0, Number(prev.base0) || 0) : trust; // base0: その日の最初の読みで信じた合計（公開した日は、それまでの本当の合計。最低限の見積もりにも入れる）
+      UTm = { day, raw, trust, own, dev: me, at: t, min: !!(prev && prev.min === true), base0 }; // min: その日はもう最低限（4 回目）
       try { await withTimeout(ref.set(UTm), READ_MS, 'usage-trust'); } catch (e) { /* 次の見回りで */ }
       return trust;
     }
@@ -1742,8 +1761,9 @@
       pair.unsubs.push(doc(COL.tvs, uid()).onSnapshot((s) => {
         const d = data(s), a = d && typeof d.ask === 'number' ? d.ask : 0; if (a === pair.askAt) return;
         pair.askAt = a;
-        /* 2026-12-05 3 回目の点検: 管理画面がくじで作った確認の数字（ask の下 4 けた）を画面に出し、名乗り（code）にも書き戻す（管理画面はこの書き戻しを見て同じ数字を出す） */
-        if (a > 0 && now() - a < PAIR_ASK_MS) { const c = String(Math.floor(a) % 10000).padStart(4, '0'); if (c !== pair.code) { pair.code = c; pairHello().catch(() => {}); } }
+        /* 2026-12-05 3 回目の点検: 管理画面がくじで作った確認の数字（ask の下 4 けた）を画面に出し、名乗り（code）にも書き戻す（管理画面はこの書き戻しを見て同じ数字を出す）。
+           4 回目: 新しい管理画面は ask を小数つき（+0.5）で書く＝その印があるときだけ差し替える */
+        if (a > 0 && a % 1 !== 0 && now() - a < PAIR_ASK_MS) { const c = String(Math.floor(a) % 10000).padStart(4, '0'); if (c !== pair.code) { pair.code = c; pairHello().catch(() => {}); } } // 小数つきの ask（新しい管理画面）だけ。古い管理画面（整数）は今までどおり自分の数字（2026-12-05 4 回目）
         pairEmit();
       }, () => {}));
       pair.unsubs.push(doc(COL.deciders, uid()).onSnapshot((s) => {
@@ -2075,14 +2095,20 @@
            6 秒待っても来なければ古い版のテレビ（ask の数字を映さない）→ 今までどおりテレビが書いた数字を出す（移る間に許可できなくならない） */
         tvAsk: wrap(async (id, on) => {
           if (!/^[A-Za-z0-9_-]{1,128}$/.test(String(id || ''))) throw E(400, 'bad_tv', 'テレビの指定がちがいます');
-          const code = on ? newCode() : null, t0 = Math.floor(now()), ask = on ? t0 - ((((t0 - Number(code)) % 10000) + 10000) % 10000) : null; // 下 4 けたが数字・頼んだ時刻より前の 10 秒以内
+          const code = on ? newCode() : null, t0 = Math.floor(now()), ask = on ? t0 - ((((t0 - Number(code)) % 10000) + 10000) % 10000) + 0.5 : null; // 下 4 けたが数字・頼んだ時刻より前の 10 秒以内。+0.5（小数）＝新しい管理画面の印（2026-12-05 4 回目）
           try { await doc(COL.tvs, id).update({ ask: on ? ask : FieldValue.delete() }); } catch (e) { if (e && e.code === 'not-found') throw E(404, 'no_tv', 'テレビが見つかりません'); throw e; }
           let x = data(await doc(COL.tvs, id).get()) || {};
           if (!on) return { ok: true, id, code: x.code || null, store: x.store || null, at: msOf(x.at) };
           const waitMs = opts.askWaitMs != null ? opts.askWaitMs : 6000;
           for (let w = 0; x.code !== code && w < waitMs; w += 500) { await new Promise((res) => setTimeout(res, 500)); x = data(await doc(COL.tvs, id).get()) || {}; }
           const echo = x.code === code;
-          return { ok: true, id, code: echo ? code : x.code || null, echo, store: x.store || null, at: msOf(x.at) };
+          return { ok: true, id, code: echo ? code : x.code || null, askCode: code, echo, store: x.store || null, at: msOf(x.at) };
+        }),
+        /* 確認の窓を開いている間の読み直し（2026-12-05 4 回目）: テレビの書き戻しが遅れて届いたら、くじの数字に差し替える（届かなければテレビが書いた数字のまま＝古い版のテレビ） */
+        tvAskCode: wrap(async (id, askCode) => {
+          if (!/^[A-Za-z0-9_-]{1,128}$/.test(String(id || ''))) throw E(400, 'bad_tv', 'テレビの指定がちがいます');
+          const x = data(await doc(COL.tvs, id).get()) || {}, echo = !!askCode && x.code === askCode;
+          return { ok: true, id, code: echo ? askCode : x.code || null, echo };
         }),
         // 進行役を決める（id）・やめる（null）。1 台だけ: ほかは消す。前の進行役のテレビが鍵を持っていたら外す（新しいテレビがすぐ続ける）
         setDecider: wrap(async (id) => {
