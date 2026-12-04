@@ -223,7 +223,7 @@
     /* レースを作る。同じ id のレースがもうあれば作らない（2026-11-20: 2 回作ると QR の合言葉・倍率が変わってしまうので、取引の中で「まだ無い」を確かめる）→ 置いてあるレース */
     async function create(e, cfg, sc) {
       const model = Boat.modelOf(Engine, Outcome, BoatModel, sc.salt, e.id, Boat.racerPool(cfg)); let odds = null; // 選手の一覧（管理画面の「選手」。2026-11-22）は buildRace と同じものを使う
-      if (oddsAsync) { try { odds = await oddsAsync(model, Outcome.hash(sc.salt, e.id, 'odds'), cfg.oddsSims); } catch (x) { odds = null; } } // テレビは Worker で（絵を止めない）
+      if (oddsAsync) { try { odds = await oddsAsync(model, (Outcome.keyed || Outcome.hash)(sc.salt, e.id, 'odds'), cfg.oddsSims); /* keyed: salt を使う種（2026-12-05。Boat.modelOf・buildRace と同じ計算） */ } catch (x) { odds = null; } } // テレビは Worker で（絵を止めない）
       const built = Boat.buildRace(Engine, Outcome, BoatModel, e, cfg, sc.salt, now(), { odds, dayStartHour: sc.tuning.dayStartHour });
       const r = built.race; let have = null;
       await db.runTransaction(async (tx) => {
@@ -288,14 +288,17 @@
         const used = usedOf(data(await sref.get()));
         const d = Boat.decide(Engine, Outcome, r, sec, votes, cfg, sc.salt, now(), used, bals, lim != null ? lim - r.runAt : null);
         if (lim != null && d.runAt - r.runAt > 60000 && d.revealAt > lim) return (await voidStale(r, 'late')) ? true : false; // 次のレースまでに映像が終わらない: 取り消して全額戻す
-        const patch = { status: 'decided', runAt: d.runAt, revealAt: d.revealAt, endAt: d.endAt, participants: Boat.countVotes(votes) };
+        /* 2026-12-05 セキュリティ（2026-11-21 の「見せない」）: スマホも読める boatRaces に、組み合わせごとの票の数を書かない（人気の順番の印＝Core.publicParticipants。並べ方は同じ）。
+           本当の数は進行役だけの boatSecrets の combos に。古い core.js（publicParticipants が無い）なら今までどおり */
+        const part = Boat.countVotes(votes), pubPart = typeof Core.publicParticipants === 'function' ? Core.publicParticipants(part) : part;
+        const patch = { status: 'decided', runAt: d.runAt, revealAt: d.revealAt, endAt: d.endAt, participants: pubPart };
         let res = null;
         await db.runTransaction(async (tx) => {
           res = null;
           const cur = data(await tx.get(doc(COLB.races, r.id))); if (!cur || cur.status !== 'upcoming') { res = 'gone'; return; }
           const st = data(await tx.get(sref)); if (usedOf(st) !== used) { res = 'again'; return; }
           tx.update(doc(COLB.races, r.id), patch);
-          tx.set(doc(COLB.secrets, r.id), { result: d.result, decision: d.decision, paid: d.paid, refunds: d.refunds, refunded: d.refunded, winners: d.winners.map((w) => Object.assign({ owner: w.owner, nick: w.nick, storeId: w.storeId, storeName: names[w.storeId] || w.storeId, amount: w.amount, n: w.n, gain: w.gain }, w.capped ? { capped: true } : {})) }, { merge: true }); // amount: 当たりの額・gain: 実際に増える分（3,000 まで）
+          tx.set(doc(COLB.secrets, r.id), { combos: part.combos || {}, result: d.result, decision: d.decision, paid: d.paid, refunds: d.refunds, refunded: d.refunded, winners: d.winners.map((w) => Object.assign({ owner: w.owner, nick: w.nick, storeId: w.storeId, storeName: names[w.storeId] || w.storeId, amount: w.amount, n: w.n, gain: w.gain }, w.capped ? { capped: true } : {})) }, { merge: true }); // amount: 当たりの額・gain: 実際に増える分（3,000 まで）
           tx.set(doc(COLB.results, r.id), Object.assign({}, d.hidden, { runAtTs: Ts(d.hidden.runAt) }));
           if (!r.test) tx.set(sref, { committed: used + (Number(d.paid) || 0) }, { merge: true });
           res = 'ok';
@@ -384,7 +387,9 @@
       const c = Boat.countVotes(votes), sig = want + JSON.stringify(c);
       if (sig === T.cntSig) return;
       T.cntSig = sig; T.cntAt = t;
-      await doc(COLB.counts, 'live').set({ raceId: want, total: c.total, tickets: c.tickets, byStore: c.byStore, combos: c.combos, at: t });
+      /* 2026-12-05 セキュリティ: 組み合わせごとの票の数は書かない（人気の順番の印だけ＝Core.comboRanks。テレビの並べ方は同じ）。
+         券の枚数（tickets）・店ごと（byStore）は読む所が無い（テレビは total と combos だけ）ので書かない */
+      await doc(COLB.counts, 'live').set({ raceId: want, total: c.total, combos: typeof Core.comboRanks === 'function' ? Core.comboRanks(c.combos) : c.combos, at: t });
     }
     /* 2026-11-29 オーナー決定「QR は 1 回読めば投票できる」: 次のレースの合言葉だけ先に作る（レースの書類は今までどおり締切の約 15 分前）。
        テレビは待ち時間もこの合言葉つきの QR を出す → 読んだスマホは、投票が始まるとそのまま投票の画面へ。もうあれば作らない（1 レース 1 回の取引。覚えて二度読まない） */
