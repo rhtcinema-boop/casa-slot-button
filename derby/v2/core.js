@@ -34,6 +34,18 @@
   /* 調整の初期値（ver: 4 ＝ v4 の形。ver のない以前の保存データは、投票の秒数の意味が違う＝2 段の 2 段目だったので初期値 180 秒に読み替える） */
   const DEFAULT_TUNING = { ver: 4, payoutRate: 0.85, volatility: 1.0, payoutCap: 0, payoutCapDay: 0, bigCap: 100000, shiftUp: 0.1, shiftDown: 0.1, bandBelow: 0.2, bandAbove: 0.2, payoutSpread: 0.3, voteSec: 180, resultSec: 300, gateSec: 8, postSec: 28, photoExtraSec: 6, closeLeadSec: 0, scenes: { paddock: true, gate: true, replay: true, winner: true }, oddsSims: 1500, horizonMin: 15, dayStartHour: 5, horseLook: 'cute', horseLookPrev: 'cute', horseLookAt: 0, cues: DEFAULT_CUES, incident: { rate: 0, fall: 50 }, maxBillsPerDevice: 4, noRepeatWin: false, noRepeatRaces: 10, favorBigStore: false, stamp: { on: false, cost: 10, vote: 1, win: 3, near: 1 } }; /* noRepeatWin・noRepeatRaces（直近の当たり端末を当てない）・favorBigStore（参加人数が多い店から当たりを出す）。2026-10-31: どちらも初期は使わない（オーナーが管理画面で入れる）・裏の設定＝public に入れない。下の「直近の当たり端末」「参加の多い店」 */ /* payoutSpread（配当のぶれ。2026-10-29）: レースごとに目標を ×（1 − ぶれ）〜 ×（1 + ぶれ ÷ 4）でばらつかせる（0 ＝ 目標ちょうどのまわり・0〜0.8。裏の設定）。v2/outcome.js の spreadFactor */ /* maxBillsPerDevice（2026-10-27）: 1 台のスマホが 1 レースでこの数以上の会計番号を使うと、その票は決め方に数えない（0 ＝ 使わない。裏の設定＝public に入れない） */
   /* bigCap（2026-11-11 オーナー「ビッグレースだけ別の上限」）: ビッグレース 1 レースの払い出しの上限（pt。0 ＝ なし）。裏の設定だけ（PUBLIC_TUNING_KEYS に入れない） */
+  /* ---------- スマホが読める所に置かない数（2026-11-21 オーナー「見せない」。2026-12-05 セキュリティで公開） ----------
+     comboRanks: 組み合わせごとの票の数 → 人気の順番の印（いちばん票の多い組み合わせがいちばん大きい数・同じ票の数は同じ印・票の無い組み合わせは入れない）。
+       数の大きい順は票の多い順と同じなので、並べ方（popularCombos・テレビの Race3D.Exacta.top・ボートのテレビの人気の組番）は票の数のときと 1 つも変わらない（古いテレビも同じ順に並ぶ）。何度かけても同じ。
+       票の数そのものは決める係だけの所（derbyRaceSecrets・boatSecrets の decision）に。前は誰でも読め、決め方（必ず誰かは当てる・幅）と合わせて締切直前に当たりやすい組み合わせを選べた。
+     publicParticipants: 参加人数の中の combos を順番の印にした写し（参加人数 total・店ごと byStore はそのまま） */
+  function comboRanks(combos) {
+    const src = combos && typeof combos === 'object' ? combos : {}, ks = Object.keys(src).filter((k) => Number(src[k]) > 0), out = {};
+    const lv = Array.from(new Set(ks.map((k) => Number(src[k])))).sort((a, b) => a - b);
+    ks.forEach((k) => { out[k] = lv.indexOf(Number(src[k])) + 1; });
+    return out;
+  }
+  const publicParticipants = (p) => { if (!p || typeof p !== 'object' || !p.combos) return p; return Object.assign({}, p, { combos: comboRanks(p.combos) }); };
   const PUBLIC_TUNING_KEYS = ['ver', 'stamp', 'shiftUp', 'shiftDown', 'voteSec', 'resultSec', 'gateSec', 'postSec', 'photoExtraSec', 'closeLeadSec', 'scenes', 'dayStartHour', 'horizonMin', 'horseLook', 'horseLookPrev', 'horseLookAt']; /* cues（演出の割合）・当たりの幅・上限・払い戻し率は裏＝入れない */
   const LEGACY_TUNING_KEYS = ['exchangeSec', 'betSec', 'bountyPerTicket', 'shiftWidth']; // 以前の形の項目（読むときに捨てる）
   const SHIFT_UP_MAX = 10000, SHIFT_DOWN_MAX = 1; // 締切のあとの倍率のずらし幅（2026-10-20「上限なしで管理画面から全部決められる」）: 上げ幅は事実上上限なし・下げ幅は 100% まで（倍率は 1.0 倍より下げない）
@@ -44,11 +56,14 @@
     return out;
   }
   function mulberry(seed) { let a = (seed >>> 0) || 0x9e3779b9; return function () { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+  /* salt を使う種（2026-12-05 セキュリティ）: Outcome.keyed（v2/outcome.js。新しいレースは HMAC-SHA256・前のレースは今までの hash）。
+     古い outcome.js（keyed が無い）と組み合わさったときは今までの hash（版のずれでも止まらない） */
+  const keyedOf = (Outcome) => (Outcome && typeof Outcome.keyed === 'function' ? Outcome.keyed : Outcome.hash);
   /* 演出を決める。winner: 1 着の馬（0〜5）。返り値 { fruit: { horse: 2 } | null, crowd, sign, cloud, gateLate, eye } */
   function cuesFor(Outcome, salt, raceId, winner, tuning, n) {
     const C = cuesOf(tuning && tuning.cues), out = {}, N = n || 6, w = Number(winner);
     CUE_KEYS.forEach((k) => {
-      const rnd = mulberry(Outcome.hash(salt, raceId, 'cues', k)), c = C[k];
+      const rnd = mulberry(keyedOf(Outcome)(salt, raceId, 'cues', k)), c = C[k];
       if (!(rnd() * 100 < c.show) || !(w >= 0 && w < N)) { out[k] = null; return; }
       if (rnd() * 100 < c.hit) { out[k] = { horse: w }; return; }
       const others = []; for (let i = 0; i < N; i++) if (i !== w) others.push(i);
@@ -64,7 +79,7 @@
   const DEFAULT_INCIDENT = { rate: 0, fall: 50 }; // 初期は出さない（管理画面の「調整」で割合を入れる。2026-11-04 公開時に 10% にした）
   function incidentTuning(x) { const s = x && typeof x === 'object' ? x : {}; return { rate: pct(s.rate, DEFAULT_INCIDENT.rate), fall: pct(s.fall, DEFAULT_INCIDENT.fall) }; }
   function incidentFor(Outcome, salt, raceId, tuning, n, horses) {
-    const I = incidentTuning(tuning && tuning.incident), N = n || 6, rnd = mulberry(Outcome.hash(salt, raceId, 'incident'));
+    const I = incidentTuning(tuning && tuning.incident), N = n || 6, rnd = mulberry(keyedOf(Outcome)(salt, raceId, 'incident'));
     if (!(rnd() * 100 < I.rate) || N < 4) return null;
     const type = rnd() * 100 < I.fall ? 'fall' : 'scratch', at = Math.round((0.3 + rnd() * 0.2) * 1000) / 1000;
     /* 落馬は前を走る馬（逃げ・先行）から選ぶ（2026-11-04 オーナー「カメラワークを変えずに」: いつものカメラは先頭の集団を映すので、後ろの馬だと映らない）。いなければ 6 頭から */
@@ -516,12 +531,12 @@
   }
   const engineRace = (r) => Object.assign({ dist: r.dist, weather: r.weather, surface: r.surface, horses: r.horses, tune: r.tune, odds: r.odds, exacta: r.exacta }, (r.incident || (r.result && r.result.incident)) ? { incident: r.incident || r.result.incident } : {}); // incident: 脱落（2026-11-04）
   function raceBase(Engine, Outcome, salt, id, tuning, recent) {
-    const pool = horsePool(tuning), src = Array.isArray(recent) ? freshPick(pool || Engine.POOL, recent, Engine.rng(Outcome.hash(salt, id, 'fresh'))) : pool; // まんべんなく出走（2026-10-31）
-    const base = Engine.makeRace(Engine.rng(Outcome.hash(salt, id, 'horses')), src); // 馬は管理画面の一覧（無ければ Engine.POOL。2026-10-30）
+    const pool = horsePool(tuning), src = Array.isArray(recent) ? freshPick(pool || Engine.POOL, recent, Engine.rng(keyedOf(Outcome)(salt, id, 'fresh'))) : pool; // まんべんなく出走（2026-10-31）
+    const base = Engine.makeRace(Engine.rng(keyedOf(Outcome)(salt, id, 'horses')), src); // 馬は管理画面の一覧（無ければ Engine.POOL。2026-10-30）
     return Object.assign(base, { tune: tuneOf(Engine, tuning) });
   }
   /* 倍率（重い。テレビは Worker で計算してよい＝v2/client.js の oddsWorker も同じ形を返す）: { tansho（参考の単勝）, winProb, tenkai, exacta（2 連単 30 通り）, exactaProb } */
-  function oddsFor(Engine, Outcome, salt, id, base, sims) { const o = Engine.calcOdds(base, Engine.rng(Outcome.hash(salt, id, 'odds')), sims || 1500); return { tansho: o.tansho, winProb: o.winProb, tenkai: o.tenkai, exacta: o.exacta, exactaProb: o.exactaProb }; }
+  function oddsFor(Engine, Outcome, salt, id, base, sims) { const o = Engine.calcOdds(base, Engine.rng(keyedOf(Outcome)(salt, id, 'odds')), sims || 1500); return { tansho: o.tansho, winProb: o.winProb, tenkai: o.tenkai, exacta: o.exacta, exactaProb: o.exactaProb }; }
   /* entry: { id, at, payout, scope, storeId, ruleId, test? }。opt: { odds?, sims?, voteSec? }。返り値 { race（公開してよい部分）, secret（目標額など。マスターと決める係だけ） } */
   function buildRace(Engine, Outcome, entry, tuning, salt, t, opt) {
     opt = opt || {};
@@ -579,6 +594,10 @@
       dist: r.dist, weather: r.weather, surface: r.surface, horses: r.horses, tune: r.tune, odds: r.odds, exacta: r.exacta || null, tenkai: r.tenkai,
       participants: Object.assign({ total: 0, byStore: {}, combos: {} }, r.participants || {}), result: null, winners: null, refunded: !!r.refunded, refundedAt: r.refundedAt || null,
     };
+    /* 組み合わせごとの票の数（2026-12-05 セキュリティ・2026-11-21 の「見せない」）: 管理のほかは順番の印だけ（comboRanks。並べ方は同じ＝テレビの人気の上位は同じ）。
+       管理は数（模擬クラウドはレースに数がある。Firestore 版は決める係だけの所 derbyRaceSecrets の decision.combos があればそれ） */
+    if (o.role === 'admin') { const dc = o.secret && o.secret.decision && o.secret.decision.combos; if (dc && typeof dc === 'object') out.participants.combos = dc; }
+    else out.participants = publicParticipants(out.participants);
     if (r.test) out.test = true;
     if (r.big) { out.big = true; out.bigName = typeof r.bigName === 'string' ? r.bigName : ''; } // ビッグレース（2026-11-11）。ビッグでないレースには付けない
     const result = r.result || o.result || null, priv = o.role === 'tv' || o.role === 'admin';
@@ -970,7 +989,7 @@
     const incident = incidentFor(Outcome, salt, race.id, T, (race.horses || []).length || 6, race.horses); // 脱落（2026-11-04）: 走りにも入れる（その馬は最後）
     if (incident) er.incident = incident;
     const vin = (v) => ({ first: v.first, second: v.second, group: v.storeId });
-    const input = { exacta: race.exacta, comboProb: secret.comboProb, n: (race.horses || []).length || 6, votes: honest.map(vin), target: secret.payoutTarget, scope: secret.scope, up: T.shiftUp, down: T.shiftDown, bandBelow: T.bandBelow, bandAbove: T.bandAbove, cap, seed: Outcome.hash(salt, race.id, 'decide') };
+    const input = { exacta: race.exacta, comboProb: secret.comboProb, n: (race.horses || []).length || 6, votes: honest.map(vin), target: secret.payoutTarget, scope: secret.scope, up: T.shiftUp, down: T.shiftDown, bandBelow: T.bandBelow, bandAbove: T.bandAbove, cap, seed: keyedOf(Outcome)(salt, race.id, 'decide') };
     const spread = Number(T.payoutSpread) || 0; if (spread > 0) input.spread = spread; // 配当のぶれ（2026-10-29）。0 なら入れない＝目標ちょうどのまわり
     if (extra.length) input.extra = extra.map(vin); // 多いスマホが無いレースは今までとまったく同じ入力
     if (block.length) input.block = block.map(vin); // 直近の当たり端末の票（2026-10-31）。無ければ今までとまったく同じ入力
@@ -1164,7 +1183,13 @@
     return s;
   }
   // 決まった id（同じレース・同じ票ならいつも同じ。決める係がやり直しても二重にならない）
-  function pidFor(Outcome, salt, raceId, vid, kind) { return 'p' + Outcome.hash(salt, raceId, vid, kind || 'win').toString(36) + Outcome.hash(kind || 'win', vid, raceId, salt).toString(36); }
+  /* 当たりの id（derbyPayouts の id・受け取りの QR）。2026-12-05 セキュリティ: 新しい計算のレース（Outcome.keyedFor）は HMAC-SHA256(鍵 salt) の 64 ビット。
+     前は FNV の 32 ビット 2 つで、自分の当たりの id から salt を読み終えた所の中身を逆にたどれた（→ 先のレースの種が分かった）。前のレースは今までどおり（同じ id になる） */
+  function pidFor(Outcome, salt, raceId, vid, kind) {
+    const k = kind || 'win';
+    if (Outcome && typeof Outcome.keyedWords === 'function' && typeof Outcome.keyedFor === 'function' && Outcome.keyedFor(raceId)) { const w = Outcome.keyedWords(salt, [raceId, vid, k, 'pid'], 2); return 'p' + w[0].toString(36) + w[1].toString(36); }
+    return 'p' + Outcome.hash(salt, raceId, vid, k).toString(36) + Outcome.hash(k, vid, raceId, salt).toString(36);
+  }
 
   return { stampReport, STAMP_LAUNCH, TEST_RACE, testRaceId, testStartIn, testStages, testRaceBusy, testRaceSpan, testTvWait, STAKE, MONEY_PER_TICKET, roundAmount, sumBill, statRow, raceTargetSum, JST, DAY, RUN_LEAD_MS, LATE_CAP_MS, DEFAULT_TUNING, PUBLIC_TUNING_KEYS, LEGACY_TUNING_KEYS, SHIFT_UP_MAX, SHIFT_DOWN_MAX, VOTE_SEC_MIN, VOTE_SEC_MAX,
     err, dateStr, dayStart, weekday, hhmm, fmtTime, fmtBizTime, compact, bizDate, bizDay, expireAtFor,
@@ -1174,6 +1199,6 @@
     tuneOf, engineRace, raceBase, oddsFor, buildRace, visibleTo, canVote, currentRaceFor, openRaceFor, popularCombos, publicRace, stateFor, todayRaces, voteWindow, votingOpen, manualStages,
     BILL_RE, cleanBill, cleanNick, cleanPair, cleanVote, voteId, parseVoteId, baseVid, comboOf, countVotes, BPT_PER_TICKET, TICKETS_MAX, EXTRA_MAX, BPT_MAX, bptBackSpent, bptBackSplit, extraVid, isExtra, bptBalance, bptWeek, BPT_WEEK0, extraCount, extraLeft, bptBackPlan, ticketsOf, secondOk, bonusKey, bonusDevKey, bonusDeviceOk, bonusOk, devicePlan, stampOf, stampResult, stampGain, stampsForRace, stampBalance, stampAward, STAMP_HIST, mergeWinners, parseCode, voteView, payFor, payoutView, sortWins,
     effectiveCap, decideRace, ownerOf, shortDev, maxBillsOf, billsByOwner, manyBillOwners, NOREPEAT_MAX, NOREPEAT_DEFAULT, NOREPEAT_LOOKBACK_MS, NOREPEAT_PAGE_EXTRA, NOREPEAT_PAGES, noRepeatOf, recentRaces, recentWinners, bigStoreOf, abuseReport, winnersView, winnersFrom, unpaidByStore, UNPAID_HOLD_MAX_MS, voidPlan, pidFor, tvAutoPlan, deciderStall, deciderStallText, DECIDER_STALE_MS, DECIDER_MISS_MS,
-    CUE_KEYS, DEFAULT_CUES, cuesOf, cuesFor, withoutCues, DEFAULT_INCIDENT, SCRATCH_EXTRA_SEC, incidentTuning, incidentFor,
+    CUE_KEYS, DEFAULT_CUES, cuesOf, cuesFor, withoutCues, comboRanks, publicParticipants, DEFAULT_INCIDENT, SCRATCH_EXTRA_SEC, incidentTuning, incidentFor,
     TV_GAMES, tvGameOf, tvSwitchDoc, TV_QUALITIES, tvQualityOf, TV_STRIP_KEYS, TV_STRIP_A, TV_STRIP_B, tvStripOf, tvStripCode, PW_CHARS, genTvPassword };
 });
