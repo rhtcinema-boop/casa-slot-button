@@ -160,7 +160,7 @@
       return implP;
     }
     const call = (name) => async (...a) => (await getImpl())[name](...a);
-    const ADMIN = ['usage' /* 今日の読み取り（2026-11-25） */, 'config', 'saveStores', 'saveTimetable', 'preview', 'saveTuning', 'races', 'stats', 'abuse', 'stampStats', 'logs', 'createRace', 'close', 'reveal', 'refund', 'paid' /* 管理画面から「渡した」（2026-11-26） */, 'reload', 'expire', 'setPassword', 'createTvAccount', 'tvs', 'tvAsk', 'setDecider', 'setBackup', 'setBackupsAll', 'tvApprove', 'health', 'boatConfig', 'saveBoat', 'boatRace', 'boatRefund', 'boatStats', 'boatDay', 'bptMember', 'bptGrant' /* BPT を付ける（2026-11-26） */]; // setBackup・setBackupsAll・health: 予備の進行役と止まっている知らせ（2026-10-28）。adminKey・saveAdminKey: 公開用の管理画面の入口（v2/admin-gate.js）の鍵（2026-11-21）
+    const ADMIN = ['usage' /* 今日の読み取り（2026-11-25） */, 'config', 'saveStores', 'saveTimetable', 'preview', 'saveTuning', 'races', 'stats', 'abuse', 'stampStats', 'logs', 'createRace', 'close', 'reveal', 'refund', 'paid' /* 管理画面から「渡した」（2026-11-26） */, 'reload', 'expire', 'setPassword', 'createTvAccount', 'tvs', 'tvAsk', 'tvAskCode' /* 確認の窓の読み直し（2026-12-05） */, 'setDecider', 'setBackup', 'setBackupsAll', 'tvApprove', 'health', 'boatConfig', 'saveBoat', 'boatRace', 'boatRefund', 'boatStats', 'boatDay', 'bptMember', 'bptGrant' /* BPT を付ける（2026-11-26） */]; // setBackup・setBackupsAll・health: 予備の進行役と止まっている知らせ（2026-10-28）。adminKey・saveAdminKey: 公開用の管理画面の入口（v2/admin-gate.js）の鍵（2026-11-21）
     const api = {
       store: opt.store || null, role: opt.role || 'tv', backend: 'firestore',
       serverNow: () => (impl ? impl.serverNow() : Date.now()),
