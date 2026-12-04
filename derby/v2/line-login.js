@@ -34,7 +34,7 @@
     /* 2026-11-28 オーナー「メール・パスワードを入れる画面は無し。LINE のアプリで許可するだけ」: LINE のアプリが自動で開かなかった人（シークレットモードなど）には、
        LINE 側のページにメール・パスワードの欄が出る（こちらからは消せない）。そのページのいちばん下に「LINEアプリでログイン」がある → LINE から戻ってきた人にだけ案内する */
     tip: 'メールアドレスの画面が出たら\n下の「LINEアプリでログイン」へ' };
-  const isLineUid = (u) => typeof u === 'string' && /^L/.test(u);
+  const isLineUid = (u) => typeof u === 'string' && /^LU[0-9a-f]{32}$/.test(u); // 2026-12-05: 「L で始まる」だけだと L で始まる匿名の番号（約 1/62）が LINE 済み扱いになっていた
 
   /* deps（試験で差し替える）: cfg（DERBY_LINE）・liff・loadScript・fetch・doc（document）・loc（location）・hist（history）・ls（localStorage）・setTimeout */
   function create(deps) {
