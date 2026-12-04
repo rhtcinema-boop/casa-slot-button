@@ -1341,13 +1341,17 @@
       let prev = UTm && UTm.day === day ? UTm : null;
       try { const sv = data(await withTimeout(ref.get(), READ_MS, 'usage-trust')); if (sv && sv.day === day && Number.isFinite(Number(sv.trust)) && (!prev || Number(sv.at) > Number(prev.at))) prev = sv; } catch (e) { /* このページの覚えで */ }
       let trust;
-      if (!prev) trust = Math.min(raw, own + USAGE.TRUST_FIRST + USAGE.TRUST_SLACK * Math.ceil(ptMinutes(t) / 5)); // その日の記録が無い（公開した日・その日の最初）: 太平洋時間 0 時から 5 分に 1,500 ずつ信じてきたことにする（2026-12-05 4 回目。前は自分の分＋2,500 だけ＝公開した日に本当 3.2 万を 3 千と見て節約に入らなかった）
+      /* 2026-12-05 5 回目: 前の版（b268・b269）が作ったその日の記録には base0 が無い（＝「その日の最初の読み」の見積もりをしていない）。
+         その記録は 1 回だけ「その日の最初」と同じに扱い、太平洋時間 0 時から 5 分に 1,500 ずつ信じてきたことにして引き上げる（前の記録の trust より下げない）。
+         base0 を書くので次からはふだんどおり（一気に足された分は 5 分に 1,500 ＋ 自分の数 × 3 まで）。時刻だけの下限をいつも当てると、午後に一気に 5 万足された分をそのまま信じてしまうため 1 回だけ */
+      const legacy = !!prev && prev.base0 == null;
+      if (!prev || legacy) trust = Math.max(legacy ? Math.min(raw, Number(prev.trust) || 0) : 0, Math.min(raw, own + USAGE.TRUST_FIRST + USAGE.TRUST_SLACK * Math.ceil(ptMinutes(t) / 5))); // その日の記録が無い（公開した日・その日の最初）: 太平洋時間 0 時から 5 分に 1,500 ずつ信じてきたことにする（2026-12-05 4 回目。前は自分の分＋2,500 だけ＝公開した日に本当 3.2 万を 3 千と見て節約に入らなかった）
       else {
         const k = Math.min(USAGE.TRUST_KMAX, Math.max(1, Math.round((t - (Number(prev.at) || t)) / USAGE.POLL_MS))), mine = prev.dev === me ? Math.max(0, own - (Number(prev.own) || 0)) : 0;
         const room = mine * USAGE.TRUST_MUL + USAGE.TRUST_SLACK * k;
         trust = Math.min(raw, Math.max(Number(prev.trust) || 0, (Number(prev.trust) || 0) + Math.min(Math.max(0, raw - (Number(prev.raw) || 0)), room)));
       }
-      const base0 = prev ? Math.max(0, Number(prev.base0) || 0) : trust; // base0: その日の最初の読みで信じた合計（公開した日は、それまでの本当の合計。最低限の見積もりにも入れる）
+      const base0 = prev && !legacy ? Math.max(0, Number(prev.base0) || 0) : trust; // base0: その日の最初の読みで信じた合計（公開した日は、それまでの本当の合計。最低限の見積もりにも入れる）
       UTm = { day, raw, trust, own, dev: me, at: t, min: !!(prev && prev.min === true), base0 }; // min: その日はもう最低限（4 回目）
       try { await withTimeout(ref.set(UTm), READ_MS, 'usage-trust'); } catch (e) { /* 次の見回りで */ }
       return trust;
