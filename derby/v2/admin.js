@@ -465,6 +465,24 @@
     catch (e) { if (my !== pairSeq) return; pairErr = errText(e); pairData = null; }
     if (tab === 'tv' && !editStore) { const box = $('pairBox'); if (box) box.outerHTML = viewPair(); }
   }
+  /* 確認の窓を開いている間（2026-12-05 4 回目）: 管理画面のくじの数字（r.askCode）をテレビがまだ書き戻していなければ、1.5 秒ごとにテレビの数字を読み直し、
+     書き戻しが届いたらくじの数字に差し替える（新しい版のテレビは、くじの数字を先に画面に出している）。古い版のテレビは書き戻さない＝テレビが書いた数字のまま。止める関数を返す */
+  function askWatch(w, id, r, onEcho) {
+    if (!r || !r.askCode || r.echo) return () => {};
+    let off = false, busy = false;
+    const iv = setInterval(async () => {
+      if (off || busy || !document.body.contains(w)) return; busy = true;
+      try {
+        const x = await api('tvAskCode', id, r.askCode);
+        if (!off && x && x.echo && x.code === r.askCode) {
+          off = true; clearInterval(iv); onEcho(x.code);
+          const el = w.querySelector('.pcode'); if (el) el.textContent = x.code;
+          w.querySelectorAll('.hint.err').forEach((h) => h.remove()); const ok = w.querySelector('[data-pa="ok"]'); if (ok) ok.disabled = false;
+        }
+      } catch (e) { if (e && e.code === 'not_supported') { off = true; clearInterval(iv); } } finally { busy = false; }
+    }, 1500);
+    return () => { off = true; clearInterval(iv); };
+  }
   // 「進行役にする」: テレビに数字を出してもらい（tvAsk）、同じ数字なら OK → 進行役に（setDecider）。やめる・閉じるとテレビの数字も消す
   async function pairStart(btn) {
     const id = btn.dataset.id, x = ((pairData && pairData.tvs) || []).find((y) => y.id === id); if (!x) return;
@@ -472,7 +490,7 @@
     btn.disabled = true;
     let r; try { r = await api('tvAsk', id, true); } catch (e) { btn.disabled = false; toast(errText(e)); return; }
     btn.disabled = false;
-    const code = (r && r.code) || x.code || '----', codeOk = /^[0-9]{4}$/.test(String(code)); // 2026-11-21 深夜: 4 けたの数字が無いときは OK を押せない（確かめずに許可しない）
+    let code = (r && r.code) || x.code || '----', codeOk = /^[0-9]{4}$/.test(String(code)); // 2026-11-21 深夜: 4 けたの数字が無いときは OK を押せない（確かめずに許可しない）
     const w = document.createElement('div'); w.className = 'onceScrim'; w.id = 'pairAsk';
     w.innerHTML = '<div class="onceCard pairCard" role="dialog" aria-label="進行役の確認"><h3>' + esc(name) + 'を進行役にします</h3>' +
       '<p>' + esc(name) + 'の画面の上に出ている数字が</p><div class="pcode" id="pairCode">' + esc(code) + '</div><p>なら OK を押してください。</p>' +
@@ -480,7 +498,9 @@
       (codeOk ? '' : '<p class="hint err">テレビの 4 けたの数字がまだ届いていません。テレビを読み込み直してから、もう一度押してください。</p>') +
       '<div class="acts"><button type="button" class="btn ghost" data-pa="no">やめる</button><button type="button" class="btn" data-pa="ok"' + (codeOk ? '' : ' disabled') + '>OK</button></div></div>';
     document.body.appendChild(w);
+    const stopAsk = askWatch(w, id, r, (c) => { code = c; codeOk = true; }); // テレビの書き戻しが遅れて届いたら数字を差し替える（2026-12-05 4 回目）
     const done = await new Promise((res) => w.addEventListener('click', (e) => { const b = e.target.closest('[data-pa]'); if (b && !b.disabled) res(b.dataset.pa === 'ok' && codeOk); else if (e.target === w) res(false); }));
+    stopAsk();
     w.querySelectorAll('button').forEach((b) => { b.disabled = true; });
     try {
       if (done) { await api('setDecider', id); toast(name + 'を進行役にしました'); }
@@ -496,7 +516,7 @@
     btn.disabled = true;
     let r; try { r = await api('tvAsk', id, true); } catch (e) { btn.disabled = false; toast(errText(e)); return; }
     btn.disabled = false;
-    const code = (r && r.code) || x.code || '----', codeOk = /^[0-9]{4}$/.test(String(code)); // 2026-11-21 深夜: 4 けたの数字が無いときは OK を押せない（確かめずに許可しない）
+    let code = (r && r.code) || x.code || '----', codeOk = /^[0-9]{4}$/.test(String(code)); // 2026-11-21 深夜: 4 けたの数字が無いときは OK を押せない（確かめずに許可しない）
     const w = document.createElement('div'); w.className = 'onceScrim'; w.id = 'tvOkAsk';
     w.innerHTML = '<div class="onceCard pairCard" role="dialog" aria-label="テレビの許可"><h3>' + esc(name) + 'を許可します</h3>' +
       '<p>' + esc(name) + '（' + esc(kindName(x.kind)) + '）の画面の上に出ている数字が</p><div class="pcode">' + esc(code) + '</div><p>なら OK を押してください。</p>' +
@@ -504,7 +524,9 @@
       (codeOk ? '' : '<p class="hint err">テレビの 4 けたの数字がまだ届いていません。テレビを読み込み直してから、もう一度押してください。</p>') +
       '<div class="acts"><button type="button" class="btn ghost" data-pa="no">やめる</button><button type="button" class="btn" data-pa="ok"' + (codeOk ? '' : ' disabled') + '>OK</button></div></div>';
     document.body.appendChild(w);
+    const stopAsk = askWatch(w, id, r, (c) => { code = c; codeOk = true; }); // テレビの書き戻しが遅れて届いたら数字を差し替える（2026-12-05 4 回目）
     const done = await new Promise((res) => w.addEventListener('click', (e) => { const b = e.target.closest('[data-pa]'); if (b && !b.disabled) res(b.dataset.pa === 'ok' && codeOk); else if (e.target === w) res(false); }));
+    stopAsk();
     w.querySelectorAll('button').forEach((b) => { b.disabled = true; });
     try { if (done) { await api('tvApprove', id, true); toast(name + 'を許可しました'); } }
     catch (e) { toast('失敗しました: ' + errText(e)); }
