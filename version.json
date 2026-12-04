@@ -1,9 +1,9 @@
 {
- "v": "b270",
+ "v": "b271",
  "files": [
   {
    "path": "index.html",
-   "sha256": "26efcb434b49f6a4b5cf728c6bf002af3fcf2d330f543257e4c6fe8495e3aa46"
+   "sha256": "0e1e9641092e606dc92db0fb69a72605b8d60657aeae910234dcb2f62db49c9f"
   },
   {
    "path": "manifest.webmanifest",
@@ -323,7 +323,7 @@
   },
   {
    "path": "derby/index.html",
-   "sha256": "8b46c00399b216e8ae14eace44757546e27cac60e08ec4d2c2b90e72b0062b85"
+   "sha256": "d53a47c457092a6cf717d4ef5091282fa4f65085b115ad4ce697b74a7918313f"
   },
   {
    "path": "derby/js/audio.js",
@@ -423,7 +423,7 @@
   },
   {
    "path": "derby/v2/client-firestore.js",
-   "sha256": "b85819b043ee3338b95a31910fac1855cb89a4938f28047673b016e3db5b99de"
+   "sha256": "561270d988d6118428cbf58f44849d962d3d0e41bc46269b6b7af9bcc1235bbb"
   },
   {
    "path": "derby/v2/client.js",
