@@ -61,9 +61,10 @@ const Cloud = (function () {
   /* ---------- 共通 API ---------- */
   const now = () => Date.now();
   /* 2026-12-05 守り: 未来の時刻の書き込み（誰でも書ける所に入れられたもの）で「新しい順 n 件」が埋まり、本物が届かなくなるのを防ぐ。
-     ふだんは今までと同じ問い合わせ。届いた中に AHEAD_MS より先の時刻のものがあったら、それ以降は「いま＋余裕」までに区切った問い合わせに切り替え、
-     区切りを roll ごとに付け直す（区切りの付け直しは読み直しになるので、未来のものが見つかったときだけ）。未来の時刻のものは呼ぶ側に渡さない */
-  const AHEAD_MS = 10 * 60 * 1000;
+     ふだんは今までと同じ問い合わせ。AHEAD_MS より先の時刻のものは呼ぶ側に渡さない（端末の時計が遅れていても本物を捨てないよう、幅は 60 分。2026-12-05 見直し 2 回目）。
+     配当履歴（watchFeed）: 先の時刻の行が届いたら、それ以降は「いま＋余裕」までに区切った問い合わせに切り替え、6 時間ごとに付け直す。
+     紙幣・指示（watchNewest）: ふだんの問い合わせはそのまま。届いた 5 件に「いま＋30 秒」より先のものがあるときだけ、「いま＋30 秒まで」の見張りを足して 30 秒ごとに付け直す */
+  const AHEAD_MS = 60 * 60 * 1000;
   const tsOk = (t) => typeof t === 'number' && isFinite(t) && t <= now() + AHEAD_MS;
   const dayKey = (ts, resetHour) => { const d = new Date(Engine.windowStart(ts, resetHour)); return d.getFullYear() + ('0' + (d.getMonth() + 1)).slice(-2) + ('0' + d.getDate()).slice(-2); };
 
@@ -173,7 +174,7 @@ const Cloud = (function () {
   }
   /* 配当履歴（全店舗）を新しい順に n 件、見張る。cb(list)。読めないとき（データベースの決まりが古い・圏外など）は cb(null)
      → 呼ぶ側は端末内の履歴（自店ぶん）に戻す。返り値を呼ぶと見張りをやめる */
-  const FEED_ROLL_MS = 60 * 60 * 1000; // 未来の時刻の行が見つかったあとの、区切りの付け直しの間隔（読み直しの回数を抑える）
+  const FEED_ROLL_MS = 6 * 60 * 60 * 1000; // 未来の時刻の行が見つかったあとの、区切りの付け直しの間隔（読み直しの回数を抑える。今日の当たりは 2,000 件読むので 6 時間に 1 回）
   function watchFeed(n, cb, since) { // since（ms）を渡すと、その時刻以降だけを取る（b105）。エラーのときは cb(null) を出して、待ってから張り直す
     let un = null, dead = false, delay = 2000, bounded = false, roll = 0;
     const handle = (list) => { // 2026-12-05: 未来の時刻の行は渡さない。見つかったら区切った問い合わせに切り替える
@@ -199,28 +200,34 @@ const Cloud = (function () {
     attach();
     return () => { dead = true; clearTimeout(roll); if (un) un(); };
   }
-  /* 2026-12-05: 紙幣・指示の見張り（新しい順に最大 5 件）。未来の時刻のものは渡さず、見つかったら区切った問い合わせ（5 分ごとに付け直し）に切り替える */
-  const NEWEST_ROLL_MS = 5 * 60 * 1000;
+  /* 2026-12-05: 紙幣・指示の見張り（新しい順に最大 5 件。ふだんは今までと同じ問い合わせ・同じ読む量）。
+     届いた 5 件に「いま＋30 秒」より先のものがあるとき（少し先の時刻の書き込みで 5 件を埋められたとき）だけ、「いま＋30 秒まで」に区切った見張りを足し、
+     30 秒ごとに付け直す（先のものが 5 件から消えたらやめる）。2 つの見張りの結果は ID でまとめ、新しい順で渡す。AHEAD_MS より先のものは渡さない */
+  const NEAR_MS = 30 * 1000;
   function watchNewest(coll, storeId, since, cb) {
-    let un = null, dead = false, bounded = false, roll = 0;
-    const handle = (list) => {
-      if (!bounded && list.some((x) => x && !tsOk(x.ts))) { bounded = true; setTimeout(attach, 0); }
-      cb(list.filter((x) => x && tsOk(x.ts)));
+    let unMain = null, unNear = null, dead = false, nearT = 0, mainList = [], nearList = [];
+    const listen = (upper, fn) => {
+      if (isLocal) return lwatch(() => ((lread()[coll] || {})[storeId] || []).filter((x) => x.ts > since && (upper === null || x.ts <= upper)).sort((a, b) => b.ts - a.ts).slice(0, 5), fn);
+      let q = db.collection('stores').doc(storeId).collection(coll).where('ts', '>', since); if (upper !== null) q = q.where('ts', '<=', upper);
+      return watchDoc(q.orderBy('ts', 'desc').limit(5), (s) => fn(s.docs.map((x) => Object.assign({ id: x.id }, x.data()))));
     };
-    const attach = () => {
+    const emit = () => {
+      const seen = {}, out = [];
+      mainList.concat(nearList).forEach((x) => { if (x && tsOk(x.ts) && !seen[x.id]) { seen[x.id] = true; out.push(x); } });
+      cb(out.sort((a, b) => b.ts - a.ts));
+    };
+    const ahead = () => mainList.some((x) => x && !(typeof x.ts === 'number' && x.ts <= now() + NEAR_MS));
+    const near = () => {
+      clearTimeout(nearT);
       if (dead) return;
-      clearTimeout(roll);
-      const old = un, upper = bounded ? now() + AHEAD_MS + NEWEST_ROLL_MS : null;
-      if (isLocal) un = lwatch(() => ((lread()[coll] || {})[storeId] || []).filter((x) => x.ts > since && (upper === null || x.ts <= upper)).sort((a, b) => b.ts - a.ts).slice(0, 5), handle);
-      else {
-        let q = db.collection('stores').doc(storeId).collection(coll).where('ts', '>', since); if (upper !== null) q = q.where('ts', '<=', upper);
-        un = watchDoc(q.orderBy('ts', 'desc').limit(5), (s) => handle(s.docs.map((x) => Object.assign({ id: x.id }, x.data()))));
-      }
+      const old = unNear;
+      if (!ahead()) { unNear = null; nearList = []; if (old) { try { old(); } catch (e) { /* noop */ } } return; }
+      unNear = listen(now() + NEAR_MS, (l) => { nearList = l; emit(); });
       if (old) { try { old(); } catch (e) { /* noop */ } }
-      if (bounded) roll = setTimeout(attach, NEWEST_ROLL_MS);
+      nearT = setTimeout(near, NEAR_MS);
     };
-    ready().then(attach).catch(() => { /* 接続できない: 見張りなし */ });
-    return () => { dead = true; clearTimeout(roll); if (un) un(); };
+    ready().then(() => { if (!dead) unMain = listen(null, (l) => { mainList = l; emit(); if (!unNear && ahead()) near(); }); }).catch(() => { /* 接続できない: 見張りなし */ });
+    return () => { dead = true; clearTimeout(nearT); if (unMain) unMain(); if (unNear) unNear(); };
   }
 
   /* ---------- スマホの紙幣（b83） ----------
