@@ -103,9 +103,10 @@
 
   /* ---------- 状態 ---------- */
   const PW_KEY = 'casa.derby.admin.pw';
-  // 管理パスワードはこの端末で覚える（2026-11-05 オーナー指示「一度で覚える」）。ログアウトか、パスワード違いのときだけ消す
+  /* 2026-12-05 セキュリティ: 管理パスワードを端末（localStorage）に平文で覚えない。前に覚えた値は開いたときに 1 回だけ使って消す。
+     「一度で覚える」（2026-11-05 オーナー指示）は Firebase のログイン（この端末に保存されるマスターのログイン）で続ける＝ふだんはパスワードを打たない。
+     ログアウトで Firebase のログインも消す。模擬クラウド（試験・デモ）はログインが残らないので、開くたびにパスワード */
   const pwGet = () => { try { return localStorage.getItem(PW_KEY) || sessionStorage.getItem(PW_KEY); } catch (e) { return null; } };
-  const pwSet = (p) => { try { localStorage.setItem(PW_KEY, p); } catch (e) { try { pwSet(p); } catch (e2) {} } };
   const pwDel = () => { try { localStorage.removeItem(PW_KEY); } catch (e) {} try { sessionStorage.removeItem(PW_KEY); } catch (e) {} };
   let cfg = null; // { stores, rules, tuning }
   const BOAT_ONLY = document.documentElement.classList.contains('boatonly');
@@ -160,7 +161,11 @@
     C = DerbyCloud.create({ role: 'admin' });
     ensureCore(); // 祝日の判定（core.js）。模擬クラウドでは client.js が読まないので自分で読む（2026-10-27）
     try { await C.syncClock(); } catch (e) { /* 時刻合わせに失敗しても端末の時計で続ける */ }
-    const saved = pwGet();
+    const saved = pwGet(); pwDel(); // 前の版が覚えたパスワード: 消す（下で 1 回だけ使う）
+    if (typeof C.adminSession === 'function') { // Firebase のログインが残っていれば、パスワードなしで入る
+      let on = false; try { on = await C.adminSession(); } catch (e) { on = false; }
+      if (on) { try { await login(null); return; } catch (e) { if (!(e && (e.status === 401 || e.code === 'bad_password'))) { showLogin('通信がうまくいきませんでした。もう一度ログインを押すか、開き直してください'); return; } } }
+    }
     if (saved) {
       try { await login(saved); return; }
       catch (e) { if (e && (e.status === 401 || e.code === 'bad_password')) pwDel(); else { showLogin('通信がうまくいきませんでした。もう一度ログインを押すか、開き直してください'); return; } }
@@ -181,7 +186,6 @@
     A = C.admin(p);
     cfg = normCfg(await A.config());
     main.classList.remove('loginv');
-    pwSet(p);
     $('who').textContent = '管理者';
     $('logout').style.display = '';
     $('tabs').style.display = ''; markTab();
@@ -200,7 +204,7 @@
     try { const u = await A.usage(); el.textContent = '読み取り ' + Number(u.est).toLocaleString('ja-JP') + ' / ' + Number(u.limit).toLocaleString('ja-JP') + '（推定）・' + (UMODE[u.mode] || u.mode); el.style.color = u.mode === 'min' ? '#ff6b6b' : u.mode === 'save' ? '#f5b041' : ''; }
     catch (e) { el.textContent = ''; }
   }
-  $('logout').addEventListener('click', () => { if (!leaveOk()) return; pwDel(); location.reload(); });
+  $('logout').addEventListener('click', () => { if (!leaveOk()) return; pwDel(); Promise.resolve(typeof C.adminSignOut === 'function' ? C.adminSignOut() : null).catch(() => {}).then(() => location.reload()); }); // Firebase のログインも消す（2026-12-05）
   async function reloadCfg() { cfg = normCfg(await api('config')); }
   function tick() { $('clock').textContent = fmtDay(todayStr()) + ' ' + hms(now()).slice(0, 5); main.querySelectorAll('[data-until]').forEach((el) => { el.textContent = leftTxt(+el.dataset.until - now()); }); }
 
