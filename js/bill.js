@@ -311,7 +311,7 @@
     } else {
       const rec = st.recent || [];
       body = '<div class="panel"><h4>直近のプレイ（端末）</h4><div class="hist">' +
-        (rec.length ? rec.map((r) => { const d = new Date(r.ts); return '<div class="row"><small>' + (d.getMonth() + 1) + '/' + d.getDate() + ' ' + ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2) + (r.free ? ' FREE' : '') + (r.test ? ' テスト' : '') + '</small><span>STAGE ' + r.stage + '</span><b class="' + (r.value ? '' : 'zero') + '">' + fmtN(r.value) + '</b></div>'; }).join('') : '<p class="note">まだありません。</p>') +
+        (rec.length ? rec.map((r) => { const d = new Date(r.ts); return '<div class="row"><small>' + (d.getMonth() + 1) + '/' + d.getDate() + ' ' + ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2) + (r.free ? ' FREE' : '') + (r.test ? ' テスト' : '') + '</small><span>STAGE ' + esc(Number(r.stage) || '') + '</span><b class="' + (r.value ? '' : 'zero') + '">' + fmtN(r.value) + '</b></div>'; }).join('') : '<p class="note">まだありません。</p>') +
         '</div></div>' +
         '<div class="panel"><h4>音量（端末）</h4><div class="slider"><span>小</span><input type="range" min="0" max="1" step="0.05" value="' + (typeof st.volume === 'number' ? st.volume : 0.5) + '" id="vol"><span>大</span></div><button class="btn sm" data-act="volume">この音量にする</button></div>' +
         '<div class="panel"><h4>端末</h4><p class="note">端末の版: ' + esc(st.ver || '—') + '　最終更新: ' + (st.at ? new Date(st.at).toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' }) : '—') + '</p>' +
