@@ -1,9 +1,9 @@
 {
- "v": "b267",
+ "v": "b268",
  "files": [
   {
    "path": "index.html",
-   "sha256": "148dd19a1c6cbd120016f167d595544e7556d745619c1bd76e5de372f4603348"
+   "sha256": "0b56fd28834e781a1433688a6dc559dde5223c6b8e170020dfa3f2aa3e4d6a6c"
   },
   {
    "path": "manifest.webmanifest",
@@ -51,7 +51,7 @@
   },
   {
    "path": "js/cloud.js",
-   "sha256": "28f4808f6e5af1055e0857ffd6df3627ae6bb49763200cdeb76b273a16265bde"
+   "sha256": "ff4dca0858fd4a6af21be0768d9b907f39f8f368df280e2dd870162b357abe1d"
   },
   {
    "path": "js/derbyswitch-master.js",
@@ -67,7 +67,7 @@
   },
   {
    "path": "js/game.js",
-   "sha256": "61cc8d11afeb80efe9c17dbfed9c5ceec6faf27277eb23d72e1fe0f65b05372b"
+   "sha256": "c31429b70eff2be00ff821dba88a19f5540976c9901f1df6203e9ec23063310a"
   },
   {
    "path": "js/master.js",
@@ -75,7 +75,7 @@
   },
   {
    "path": "js/phoneswitch.js",
-   "sha256": "ae490952fbcf82aeed5e9e39fe6ea4e45bd0fc70194466739b2fdc1a5e41a571"
+   "sha256": "961866303f2ef9f1344201908e0c6009dbfe4ffe28d7e96dd39fd544a9422c0a"
   },
   {
    "path": "js/reel.js",
@@ -87,7 +87,7 @@
   },
   {
    "path": "js/today.js",
-   "sha256": "ba9142566d2b4c33320743b53d84fc842fc97d00e305f3dfa77c7682167f7a50"
+   "sha256": "95ee9df50ebdb55ea0eec81f8ab3e892978010cbe622256eaf2123aef791229b"
   },
   {
    "path": "js/tv.js",
@@ -323,7 +323,7 @@
   },
   {
    "path": "derby/index.html",
-   "sha256": "0ad7b47f2b546553f822d89ce13dc72e3aaaafb975600c10402a91a96b1e49e3"
+   "sha256": "d0bfaab6c44e38d44d0790d0ab99a35f2c76d0b3c58806817b4a7e92ff6ccb8a"
   },
   {
    "path": "derby/js/audio.js",
@@ -419,11 +419,11 @@
   },
   {
    "path": "derby/v2/boat-firestore.js",
-   "sha256": "a2494dcf1bc7174df2fb0ac8a129e411f7990e61494aa07f4fc9381df82964f6"
+   "sha256": "cf110d9b625c09ccc1373a09f4814700501011f2dba5f0741b6910b9a6910a0b"
   },
   {
    "path": "derby/v2/client-firestore.js",
-   "sha256": "85b40f4fc1882785f12f7932edb828b4c29071945472c138f48b8e9248cca58d"
+   "sha256": "97cae178968143c29387e59d35cb26baf64be72e89fa9f9f2e303d55df715ac9"
   },
   {
    "path": "derby/v2/client.js",
