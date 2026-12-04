@@ -22,7 +22,7 @@
   const COLB = { races: 'boatRaces', secrets: 'boatSecrets', keys: 'boatKeys', results: 'boatResults', votes: 'boatVotes', live: 'boatLive', counts: 'boatCounts', stats: 'boatStats', bpt: 'derbyBpt', config: 'derbyConfig', dvotes: 'derbyVotes', draces: 'derbyRaces', tvs: 'boatTvs' };
   // 中身が同じかを比べる文字列（項目の順番によらない）
   const stable = (v) => JSON.stringify(v, (k, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.keys(x).sort().reduce((o, kk) => { o[kk] = x[kk]; return o; }, {}) : x));
-  const rand = () => { try { const a = new Uint32Array(1); globalThis.crypto.getRandomValues(a); return a[0] / 4294967296; } catch (e) { return Math.random(); } };
+  const rand = () => { try { const c = (typeof self !== 'undefined' && self.crypto) || (typeof window !== 'undefined' && window.crypto) || (typeof globalThis !== 'undefined' && globalThis.crypto); const a = new Uint32Array(1); c.getRandomValues(a); return a[0] / 4294967296; } catch (e) { return Math.random(); } }; // 2026-12-05: 古い Fire TV（globalThis が無い）でも crypto を使う
   const strip = (r) => { if (!r) return r; const o = Object.assign({}, r); delete o._id; delete o.openAtTs; delete o.closeAtTs; return o; };
 
   function attach(X) {
