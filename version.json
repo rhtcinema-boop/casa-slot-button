@@ -1,9 +1,9 @@
 {
- "v": "b269",
+ "v": "b270",
  "files": [
   {
    "path": "index.html",
-   "sha256": "b1a48823e85ea59d087bdee3098ed8c8efe23aa87bad46df2c0a1d1097b98e76"
+   "sha256": "26efcb434b49f6a4b5cf728c6bf002af3fcf2d330f543257e4c6fe8495e3aa46"
   },
   {
    "path": "manifest.webmanifest",
@@ -75,7 +75,7 @@
   },
   {
    "path": "js/phoneswitch.js",
-   "sha256": "961866303f2ef9f1344201908e0c6009dbfe4ffe28d7e96dd39fd544a9422c0a"
+   "sha256": "43d1e5afbff9fef5db8423911d33e1db80a51e75e6abda64988e7152e8c0c7fb"
   },
   {
    "path": "js/reel.js",
@@ -323,7 +323,7 @@
   },
   {
    "path": "derby/index.html",
-   "sha256": "939851d00ba84216703e454761b07271acbc5c5b89c17d211afaffdf0a59a2fe"
+   "sha256": "8b46c00399b216e8ae14eace44757546e27cac60e08ec4d2c2b90e72b0062b85"
   },
   {
    "path": "derby/js/audio.js",
@@ -423,11 +423,11 @@
   },
   {
    "path": "derby/v2/client-firestore.js",
-   "sha256": "0c03b56972dc0cf08d11d9927dfeb0d2b14ffa15f1095269e26085b51eda3c62"
+   "sha256": "b85819b043ee3338b95a31910fac1855cb89a4938f28047673b016e3db5b99de"
   },
   {
    "path": "derby/v2/client.js",
-   "sha256": "f3b44c69b70e0b40cb1dbde194dcb278662e3b0e48778fb41ffb01b41c2d4811"
+   "sha256": "b13a62bded812ea62bf6db9c907fb79148ff9ca11a8314e29ae1142a06dc9225"
   },
   {
    "path": "derby/v2/config.js",
