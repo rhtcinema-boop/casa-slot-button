@@ -33,7 +33,10 @@
     const now = Date.now();
     const ids = sel === 'all' ? stores.map((s) => s.id) : [sel];
     const starts = {}; ids.forEach((id) => { starts[id] = dayStart(id, now); });
-    const rows = (feed || []).filter((f) => f && f.value > 0 && ids.indexOf(f.storeId) >= 0 && f.ts >= starts[f.storeId]);
+    // 2026-12-05 守り: 配当履歴（feed）は誰でも足せる。店名が本物の店舗の名前・金額が 1〜1000 万の整数・時刻が未来（10 分を超えて先）でない行だけ（テレビ js/game.js の feedRowOk と同じ）
+    const names = stores.map((s) => s.name);
+    const rows = (feed || []).filter((f) => f && f.value > 0 && ids.indexOf(f.storeId) >= 0 && f.ts >= starts[f.storeId]
+      && Number.isInteger(f.value) && f.value <= 10000000 && typeof f.ts === 'number' && f.ts <= now + 10 * 60 * 1000 && names.indexOf(f.store) >= 0);
     rows.sort((a, b) => b.ts - a.ts);
     const total = rows.reduce((a, r) => a + (Number(r.value) || 0), 0);
     $('n').textContent = feed ? rows.length + ' 本' : '—';
