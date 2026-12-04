@@ -207,15 +207,17 @@
   /* ---------- レースを作る ----------
      entry: { id, at, payout（その行の目安。0 ＝ 設定の target）, test? }。opt: { odds?（{ exactaProb } を先に計算したもの）, sims? }
      返り値 { race（公開してよい: スマホ・テレビ）, secret（目安・起きやすさ: 決める係だけ） }。race.model は艇の走りを再現するレース（テレビが映像に使う） */
+  /* salt を使う種（2026-12-05 セキュリティ）: Outcome.keyed（新しいレースは HMAC-SHA256・前のレースは今までの hash。v2/outcome.js）。古い outcome.js なら今までの hash */
+  const keyedOf = (Outcome) => (Outcome && typeof Outcome.keyed === 'function' ? Outcome.keyed : Outcome.hash);
   function modelOf(Engine, Outcome, BoatModel, salt, id, pool) { // pool: 選手の一覧（racerPool。無ければ初期の 18 人）
-    const m = BoatModel.makeRace(Engine.rng(Outcome.hash(salt, id, 'boat')), pool);
+    const m = BoatModel.makeRace(Engine.rng(keyedOf(Outcome)(salt, id, 'boat')), pool);
     m.tune = { payoutRate: 0.85 };
     return m;
   }
   function buildRace(Engine, Outcome, BoatModel, entry, cfg, salt, t, opt) {
     opt = opt || {}; const c = configOf(cfg);
     const model = modelOf(Engine, Outcome, BoatModel, salt, entry.id, racerPool(c));
-    const prob = opt.odds && opt.odds.exactaProb ? opt.odds.exactaProb : Engine.calcOdds(model, Engine.rng(Outcome.hash(salt, entry.id, 'odds')), opt.sims || c.oddsSims).exactaProb;
+    const prob = opt.odds && opt.odds.exactaProb ? opt.odds.exactaProb : Engine.calcOdds(model, Engine.rng(keyedOf(Outcome)(salt, entry.id, 'odds')), opt.sims || c.oddsSims).exactaProb;
     const tm = timesOf(entry.at, c, null), dsh = opt.dayStartHour == null ? 5 : opt.dayStartHour;
     const race = Object.assign({ id: entry.id, kind: 'boat' }, tm, { status: 'upcoming', day: Core.bizDate(entry.at, dsh), createdAt: t, model, exacta: oddsOf(prob), participants: { total: 0, tickets: 0, combos: {} } });
     if (entry.test) race.test = true;
@@ -387,7 +389,7 @@
   function pickIncident(Engine, Outcome, model, salt, id, c, first, second) {
     if (!(c.incidentOn > 0)) return null;
     const B = BM(); if (!B || !B.rollIncident) return null;
-    const r = Engine.rng(Outcome.hash(salt, id, 'boatinc')), x = B.rollIncident(model, r); if (!x) return null;
+    const r = Engine.rng(keyedOf(Outcome)(salt, id, 'boatinc')), x = B.rollIncident(model, r); if (!x) return null;
     const n = model.horses.length, ok = (h) => h !== first && h !== second;
     let h = x.horse;
     if (!ok(h)) { const entry = Array.isArray(model.entry) && model.entry.length === n ? model.entry : model.horses.map((_, i) => i), w0 = x.type === 'scratch' ? B.INCIDENT.fCourse : B.INCIDENT.xCourse, L = []; let s = 0; entry.forEach((b, c2) => { if (ok(b)) { L.push([b, w0[c2] || 1]); s += w0[c2] || 1; } }); let y = r() * s; h = L[L.length - 1][0]; for (const [b, w] of L) { y -= w; if (y < 0) { h = b; break; } } }
@@ -411,7 +413,7 @@
     const balOf = (o) => Math.min(BPT_MAX, Math.max(0, Number(bals && bals[o]) || 0));
     const capPay = Math.max(0, Math.min(c.capRace, c.capDay - Math.max(0, Number(usedToday) || 0))); // 払ってよい BPT（0 ＝ 1 日の上限を使い切った）
     const cap = capPay > 0 ? capPay : 1; // 決め方の中心へ渡す数: 使い切った ＝ どの当たりも超える（0 は「上限なし」の意味なので 1 にする）
-    const seed = Outcome.hash(salt, race.id, 'boatseed');
+    const seed = keyedOf(Outcome)(salt, race.id, 'boatseed');
     const input = { exacta: race.exacta, comboProb: secret && secret.comboProb, n: N, votes: [], target: race.test ? 0 : (secret && secret.target) || c.target, scope: 'all',
       bandBelow: c.bandBelow, bandAbove: c.bandAbove, cap, seed, up: c.shiftUp, down: c.shiftDown, spread: 0 };
     /* 組番ごとの「持ち主と枚数」と、その人の空き（3,000 − 残り。noBpt ＝ BPT の券を全部返還にするときは、戻る分だけ空きが減る） */
