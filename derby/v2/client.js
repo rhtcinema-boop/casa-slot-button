@@ -178,6 +178,9 @@
       // ログイン（匿名の uid）が変わった（2026-10-28）: cb({ from, to })
       onUser(cb) { let un = null, closed = false; getImpl().then((i) => { if (!closed && i.onUser) un = i.onUser(cb); }).catch(() => {}); return () => { closed = true; if (un) un(); }; },
       admin(password) { const m = {}; ADMIN.forEach((k) => { m[k] = async (...a) => { const i = await getImpl(); const ad = adm[password] || (adm[password] = i.admin(password)); return ad[k](...a); }; }); return m; },
+      // 管理画面（2026-12-05）: この端末にマスターのログインが残っているか・ログアウト（パスワードを端末に覚えない代わり）
+      adminSession: async () => { const i = await getImpl(); return typeof i.adminSession === 'function' ? i.adminSession() : false; },
+      adminSignOut: async () => { const i = await getImpl(); Object.keys(adm).forEach((k) => delete adm[k]); if (typeof i.adminSignOut === 'function') await i.adminSignOut(); },
       /* スマホ（2026-10-28）: 最初につなげなかった（SDK が読めない・ログインできない）ときは 1 → 2 → 4 … 15 秒あけて自動でつなぎ直す（以前は 6 秒ごとの読み直しだけで、見張りは止まったままだった）。
          テレビも同じ（2026-10-29 電波の悪い店: 起動したときに SDK が読めないと、見張りが始まらないまま 10 秒ごとの読み直しだけになっていた）。テレビは 30 秒まで */
       subscribe(handlers, o) { let un = null, closed = false, n = 0; const go = () => getImpl().then((i) => { if (!closed) un = i.subscribe(handlers, o); }).catch((e) => { if (handlers && handlers.error) handlers.error(e); if (!closed && (opt.role === 'phone' || opt.role === 'tv' || opt.role === 'watch')) setTimeout(go, Math.min(opt.role === 'tv' ? 30000 : 15000, 1000 * 2 ** n++)); }); go(); return () => { closed = true; if (un) un(); }; },
