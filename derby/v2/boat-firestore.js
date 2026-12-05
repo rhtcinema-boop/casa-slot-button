@@ -286,7 +286,7 @@
       const bals = r.test ? {} : await balsOf(votes.map((v) => v.owner));
       for (let k = 0; k < 3; k++) {
         const st0 = data(await sref.get()), used = usedOf(st0);
-        const d = Boat.decide(Engine, Outcome, r, sec, votes, cfg, sc.salt, now(), used, bals, lim != null ? lim - r.runAt : null, (st0 && st0.dw) || null); // dw: その営業日にボートで当たったレースの数（案A。競馬とは別）
+        const d = Boat.decide(Engine, Outcome, r, sec, votes, cfg, sc.salt, now(), used, bals, lim != null ? lim - r.runAt : null, (st0 && st0.dw) || null, { line: X.capLine ? X.capLine() : false, tuning: sc.tuning }); // capOpt（5 回目）: LINE でない持ち主も上限の人と同じ扱い // dw: その営業日にボートで当たったレースの数（案A。競馬とは別）
         if (lim != null && d.runAt - r.runAt > 60000 && d.revealAt > lim) return (await voidStale(r, 'late')) ? true : false; // 次のレースまでに映像が終わらない: 取り消して全額戻す
         /* 2026-12-05 セキュリティ（2026-11-21 の「見せない」）: スマホも読める boatRaces に、組み合わせごとの票の数を書かない（人気の順番の印＝Core.publicParticipants。並べ方は同じ）。
            本当の数は進行役だけの boatSecrets の combos に。古い core.js（publicParticipants が無い）なら今までどおり */
