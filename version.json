@@ -1,9 +1,9 @@
 {
- "v": "b275",
+ "v": "b276",
  "files": [
   {
    "path": "index.html",
-   "sha256": "a14183dc36eb8ca971394399778bfd7f745fdf7d6fa9077e6eb8ae173c6978de"
+   "sha256": "beca4ed25e5ea0e39a8483b2b4da6e1f370f834e8725bf18c6e3792197f5d18b"
   },
   {
    "path": "manifest.webmanifest",
@@ -47,7 +47,7 @@
   },
   {
    "path": "js/bill.js",
-   "sha256": "2c42cceade7a2481854af05b0e8fc8d7b45cb5299e5faa506bc1c868630b3b09"
+   "sha256": "7b8f8a43003b318344aaf7160591428a025c68c06436c61a4b8c713ff8040f25"
   },
   {
    "path": "js/cloud.js",
@@ -71,11 +71,11 @@
   },
   {
    "path": "js/master.js",
-   "sha256": "89e335df488aea0f80c7cde097b7b9338d6f9fa5f601494fef04daeb018e3e1d"
+   "sha256": "8a6dd9135f2711d222a38197bb295bde56139809ffca69752c60e4785b7eedb1"
   },
   {
    "path": "js/phoneswitch.js",
-   "sha256": "43d1e5afbff9fef5db8423911d33e1db80a51e75e6abda64988e7152e8c0c7fb"
+   "sha256": "c756470abd5da082077d72485fad6cb58a77dc7b3bd23fa55a711ddac0fcc4e9"
   },
   {
    "path": "js/reel.js",
@@ -87,7 +87,7 @@
   },
   {
    "path": "js/today.js",
-   "sha256": "95ee9df50ebdb55ea0eec81f8ab3e892978010cbe622256eaf2123aef791229b"
+   "sha256": "401da4fdb1f6eacf3f0c431ed390b29184089f1487416e55e7fcb7c4699928f3"
   },
   {
    "path": "js/tv.js",
@@ -323,7 +323,7 @@
   },
   {
    "path": "derby/index.html",
-   "sha256": "40d42832644ce0748e0d58b918b13c91ef16825059a6024d54666ae40e43d7a4"
+   "sha256": "be67b68c4fecece28e9b2506f8bfedcb1b07d5374eabe3bb048cb86e6c040dc2"
   },
   {
    "path": "derby/js/audio.js",
@@ -415,15 +415,15 @@
   },
   {
    "path": "derby/v2/boat-core.js",
-   "sha256": "366fc003d3873e91a0bfc0c18d5b4f0631e2383d0d029aa23bdad48632efacc4"
+   "sha256": "e789c62f3861298f681916dfaa7c72f204f88787a1dc0b742e2f079475d07d1a"
   },
   {
    "path": "derby/v2/boat-firestore.js",
-   "sha256": "e59778703a482ff0316a7455f4a0ac69bc686047b982874646f7d875821431dd"
+   "sha256": "a20c8e301372f41c995aa0a2986088880b463253e2d737d37f9d40008f73ccb7"
   },
   {
    "path": "derby/v2/client-firestore.js",
-   "sha256": "7cc0f514d2de7e33584762128b31e1e460382dddf11321374f0108c9f265b7a7"
+   "sha256": "ca939402ab6cc9854841bdfac6302b4d59208947f36133404842da8042eb800a"
   },
   {
    "path": "derby/v2/client.js",
@@ -435,7 +435,7 @@
   },
   {
    "path": "derby/v2/core.js",
-   "sha256": "1002d66f29d5313b6cda062e85a6a90d1559de552240944304a86f1cd32dc3e4"
+   "sha256": "43021ebe0a1ef01bac13b2102bb059a21986192d1b98706dfed3fdec4b9a832c"
   },
   {
    "path": "derby/v2/form.js",
