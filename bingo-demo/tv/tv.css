@@ -1,0 +1,122 @@
+/* casa BINGO 店のテレビの見た目（2026-12-06・テレビの係）。競馬（明るい緑）・競艇（明るい水色）と同じ作りで、色は明るい赤（カジノのじゅうたんの赤を明るく）＋金＋クリーム＋紺の時計。
+   1600×900 の枠（#stage）で組んで、画面に合わせて全体を縮める（1920×1080 は 1.2 倍・1280×720 は 0.8 倍）。字は Noto Sans JP の 900。
+   いつも出ている字は、この枠で 22px 以上（1280×720 で約 18px・1920×1080 で約 26px）。字は折らない（折るのは <br> の所だけ） */
+html, body { margin: 0; height: 100%; background: #7d0f2a; overflow: hidden; }
+.bt { --ink: #14254f; --wine: #a3123a; --cream: #fff8ea; --gold: #ffd84a; position: absolute; left: 0; top: 0; width: 1600px; height: 900px; transform-origin: 0 0; overflow: hidden; color: var(--ink); font-family: "Noto Sans JP", "Hiragino Sans", "Yu Gothic", sans-serif; font-weight: 900; background: radial-gradient(ellipse at 50% 0%, #ffc2bd 0%, #ff8a8f 30%, #f4576f 66%, #e23a5e 100%); }
+.bt, .bt * { box-sizing: border-box; white-space: nowrap; }
+.bt i, .bt em { font-style: normal; }
+.bt h2, .bt h3, .bt p { margin: 0; }
+.bt [hidden] { display: none !important; }
+.bt-rays { position: absolute; left: 50%; top: 50%; width: 3000px; height: 3000px; margin: -1500px 0 0 -1500px; background: repeating-conic-gradient(from 0deg, rgba(255, 255, 255, .14) 0deg 6deg, transparent 6deg 16deg); animation: btRot 120s linear infinite; pointer-events: none; }
+@keyframes btRot { to { transform: rotate(360deg); } }
+
+/* 上の帯 */
+.bt-top { position: absolute; left: 30px; right: 30px; top: 12px; height: 56px; display: flex; align-items: center; gap: 12px; z-index: 3; }
+.bt-pill { display: inline-flex; align-items: center; height: 52px; padding: 0 22px; border-radius: 16px; font-size: 30px; background: var(--cream); color: var(--ink); border: 3px solid var(--ink); }
+.bt-pill.st { gap: 12px; background: var(--ink); color: #fff; border-color: #fff; letter-spacing: .04em; } .bt-pill.st i { width: 20px; height: 20px; border-radius: 50%; background: #9aa7bd; } .bt-pill.st.on i { background: #35e07a; }
+.bt-pill.sn { border-radius: 999px; }
+.bt-pill.ct { margin-left: auto; border-radius: 999px; background: var(--gold); font-size: 24px; } .bt-pill.ct b { font-size: 38px; margin: 0 8px; font-variant-numeric: tabular-nums; }
+.bt-logo { margin-left: auto; font-size: 40px; line-height: 50px; height: 50px; color: #fff; text-shadow: 0 3px 0 var(--wine); letter-spacing: .02em; } .bt-logo i { color: #ffe680; font-style: italic; }
+.bt-pill.ct:not([hidden]) + .bt-logo { margin-left: 8px; }
+
+/* 板 */
+.bt-panel { position: absolute; border-radius: 26px; border: 6px solid var(--wine); background: var(--cream); box-shadow: 0 7px 0 rgba(110, 10, 40, .35); overflow: hidden; }
+.bt-main { left: 30px; top: 84px; width: 1150px; height: 552px; }
+.bt-main .pg { position: absolute; left: 0; top: 0; width: 1138px; height: 540px; padding: 20px 28px; }
+.bt-main .pg.in { animation: btIn .5s cubic-bezier(.2, 1, .3, 1) both; }
+@keyframes btIn { 0% { opacity: 0; transform: translateX(60px); } 100% { opacity: 1; transform: none; } }
+.bt-main h3 { display: flex; align-items: center; gap: 16px; height: 52px; font-size: 40px; line-height: 52px; }
+.bt-main h3 small { font-size: 26px; line-height: 40px; height: 40px; padding: 0 16px; border-radius: 999px; background: var(--ink); color: #fff; }
+.bt-main h3 .wn { margin-left: auto; font-size: 26px; line-height: 44px; height: 44px; padding: 0 18px; border-radius: 999px; background: var(--gold); border: 3px solid var(--ink); } .bt-main h3 .wn b { font-size: 30px; margin: 0 4px; }
+/* あそびかた */
+.hw { margin-top: 12px; display: flex; flex-direction: column; gap: 10px; }
+.hw .s { display: flex; align-items: center; gap: 22px; height: 118px; padding: 0 22px; border-radius: 20px; background: #fff; border: 3px solid #f0d9a8; }
+.hw .s > b { flex: none; width: 78px; height: 78px; border-radius: 50%; background: var(--wine); color: #fff; font-size: 50px; line-height: 78px; text-align: center; }
+.hw .s em { display: block; font-size: 44px; line-height: 1.2; } .hw .s small { display: block; font-size: 27px; line-height: 1.3; font-weight: 700; color: #5a4636; margin-top: 2px; }
+.pg-howto .nt { margin-top: 12px; font-size: 26px; line-height: 44px; font-weight: 700; color: #5a4636; text-align: center; }
+/* あそびかたの 3 の絵: 3×3 のカードで 1 列（ななめ）がそろった所 */
+.hw .mini { margin-left: auto; flex: none; width: 90px; height: 90px; padding: 6px; border-radius: 12px; background: var(--ink); display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; } .hw .mini i { border-radius: 5px; background: #fff; } .hw .mini i.o { background: var(--gold); }
+/* 今日 出た数字 */
+.bd { margin-top: 10px; display: flex; flex-direction: column; gap: 4px; }
+.bd .rw { display: flex; align-items: center; gap: 6px; height: 40px; }
+.bd .c { flex: none; width: 102px; height: 40px; border-radius: 12px; font-size: 30px; line-height: 40px; text-align: center; color: #a3957c; font-variant-numeric: tabular-nums; }
+.bd .c.no { visibility: hidden; }
+.bd .c.on { background: var(--c); color: #fff; box-shadow: inset 0 -4px 0 rgba(0, 0, 0, .18); }
+.bd .c.nw { box-shadow: inset 0 0 0 5px var(--gold), 0 0 0 3px var(--ink); animation: btNew 1s ease-in-out infinite alternate; position: relative; z-index: 1; }
+@keyframes btNew { from { transform: scale(1); filter: brightness(1); } to { transform: scale(1.015, 1.03); filter: brightness(1.25); } }
+/* リーチ */
+.rc { margin-top: 10px; height: 430px; display: flex; align-items: center; gap: 36px; }
+.rc .big { flex: none; width: 360px; height: 360px; border-radius: 50%; background: linear-gradient(180deg, #fff3b0, #ffd84a); border: 8px solid #c2410c; display: flex; align-items: baseline; justify-content: center; padding-top: 78px; gap: 8px; animation: btPulse 1.2s ease-in-out infinite alternate; }
+.rc .big b { font-size: 190px; line-height: 1; color: #c2410c; font-variant-numeric: tabular-nums; } .rc .big i { font-size: 56px; }
+@keyframes btPulse { from { transform: scale(1); } to { transform: scale(1.05); } }
+.nks { display: flex; flex-wrap: wrap; align-content: center; gap: 14px 16px; white-space: normal; }
+.nks .nk { height: 68px; padding: 0 26px; border-radius: 999px; background: #fff; border: 4px solid var(--wine); font-size: 40px; line-height: 60px; }
+.nks .mo { height: 68px; font-size: 32px; line-height: 68px; color: #5a4636; }
+.rc .nks { flex: 1 1 auto; min-width: 0; }
+/* いま出た数字 */
+.ls { margin-top: 12px; display: flex; align-items: center; gap: 44px; height: 440px; }
+.ls .lb { flex: none; font-size: 41px; animation: btPop .7s cubic-bezier(.2, 1.5, .3, 1) both; }
+@keyframes btPop { 0% { transform: scale(.3); } 100% { transform: scale(1); } }
+.ls .sd { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 14px; }
+.ls .st { display: flex; align-items: center; justify-content: space-between; height: 132px; padding: 0 34px; border-radius: 24px; background: #fff; border: 5px solid var(--ink); }
+.ls .st.hot { background: linear-gradient(180deg, #fff3b0, #ffd84a); border-color: #c2410c; }
+.ls .st small { font-size: 44px; } .ls .st p { display: flex; align-items: baseline; gap: 8px; } .ls .st b { font-size: 104px; line-height: 1; color: #c2410c; font-variant-numeric: tabular-nums; } .ls .st i { font-size: 40px; }
+.ls .nks .nk { height: 60px; font-size: 34px; line-height: 52px; padding: 0 22px; } .ls .nks .mo { height: 60px; line-height: 60px; font-size: 28px; }
+/* 終了・お休み */
+.pg .msg { height: 500px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; text-align: center; }
+.pg .msg h2 { font-size: 76px; line-height: 1.3; } .pg .msg p { font-size: 46px; color: #5a4636; }
+
+/* 時計の板（競馬・競艇と同じ紺） */
+.bt-clock { left: 30px; top: 652px; width: 1150px; height: 218px; background: linear-gradient(180deg, #24407f, #14254f); border-color: #fff; color: #fff; display: flex; align-items: center; gap: 22px; padding: 0 30px; }
+.bt-clock .l, .bt-clock .r { display: flex; flex-direction: column; justify-content: center; }
+.bt-clock small { font-size: 30px; line-height: 1.2; color: #cfe0ff; }
+.bt-clock .l b, .bt-clock .r b { font-size: 104px; line-height: 1.02; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+.bt-clock .r { margin-left: auto; align-items: flex-end; } .bt-clock .r b { color: #ff9a7a; } .bt-clock .r b.soon { color: #ffe680; } .bt-clock .r b.long { font-size: 80px; line-height: 1.4; }
+.bt-clock .l.one b { font-size: 60px; line-height: 1.2; }
+.bt-clock .chips { display: flex; flex-direction: column; gap: 12px; }
+.bt-clock .ch { display: flex; align-items: baseline; gap: 10px; height: 74px; padding: 0 18px; border-radius: 18px; background: rgba(255, 255, 255, .13); line-height: 74px; }
+.bt-clock .ch small { font-size: 26px; line-height: inherit; } .bt-clock .ch b { font-size: 52px; line-height: inherit; color: #ffe680; font-variant-numeric: tabular-nums; min-width: 62px; text-align: right; } .bt-clock .ch i { font-size: 26px; }
+.bt-clock .ch.hot { background: #e23a4e; }
+
+/* QR の列（いつも大きく・参加無料） */
+.bt-qr { left: 1196px; top: 84px; width: 374px; height: 786px; background: #fff; display: flex; flex-direction: column; align-items: center; padding: 0 0 20px; }
+.bt-qr h3 { width: 100%; background: var(--wine); color: #fff; text-align: center; font-size: 38px; line-height: 1.3; padding: 20px 0; } .bt-qr h3 span { display: block; }
+.bt-qr .free { display: flex; flex-direction: column; align-items: center; justify-content: center; margin-top: 22px; width: 318px; height: 124px; border-radius: 62px; background: linear-gradient(180deg, #34b56a, #1f9a52); color: #fff; box-shadow: 0 5px 0 rgba(0, 0, 0, .15); }
+.bt-qr .free b { font-size: 52px; line-height: 1.1; } .bt-qr .free small { font-size: 26px; line-height: 1.2; }
+.bt-qr .code { margin-top: 20px; width: 332px; height: 332px; display: flex; align-items: center; justify-content: center; }
+.bt-qr .code svg { width: 326px; height: 326px; display: block; }
+.bt-qr .code .qw { display: flex; flex-direction: column; align-items: center; justify-content: center; width: 300px; height: 300px; border: 4px dashed #e3b9c4; border-radius: 18px; color: var(--wine); font-size: 30px; line-height: 1.5; text-align: center; } .bt-qr .code .qw b { font-size: 60px; line-height: 1.1; }
+.bt-qr .ft { margin-top: auto; display: flex; align-items: baseline; gap: 10px; font-size: 30px; line-height: 1.2; color: var(--wine); } .bt-qr .ft small { font-size: 24px; color: #5a4636; } .bt-qr .ft b { max-width: 330px; overflow: hidden; }
+.bt-qr.is-off .free { background: #b9ad98; box-shadow: none; }
+/* 受け取り待ちが出ている間: QR の列を短くして、下に「受け取りが まだの方」 */
+.has-pend .bt-qr { height: 552px; padding-bottom: 12px; }
+.has-pend .bt-qr h3 { font-size: 30px; padding: 10px 0; } .has-pend .bt-qr h3 span { display: inline; }
+.has-pend .bt-qr .free { margin-top: 12px; height: 66px; width: 318px; } .has-pend .bt-qr .free b { font-size: 40px; } .has-pend .bt-qr .free small { display: none; }
+.has-pend .bt-qr .code { margin-top: 12px; } .has-pend .bt-qr .ft { display: none; }
+.bt-pend { left: 1196px; top: 652px; width: 374px; height: 218px; background: linear-gradient(180deg, #fff7c2, #ffd84a); border-color: #c2410c; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; animation: btGlow 1.2s ease-in-out infinite alternate; }
+.bt-pend small { font-size: 24px; line-height: 1.3; color: #a3123a; } .bt-pend b { font-size: 62px; line-height: 1.15; max-width: 350px; overflow: hidden; } .bt-pend b.lg { font-size: 36px; line-height: 1.6; } .bt-pend b i { font-size: .5em; margin-left: 6px; } .bt-pend p { font-size: 26px; line-height: 1.3; }
+@keyframes btGlow { from { box-shadow: 0 7px 0 rgba(110, 10, 40, .35); } to { box-shadow: 0 7px 0 rgba(110, 10, 40, .35), 0 0 0 7px rgba(255, 255, 255, .85); } }
+
+/* 数字の発表・ビンゴの間は、下の画面を隠す（重ねて見せない） */
+#btFx { position: absolute; left: 0; top: 0; width: 0; height: 0; z-index: 40; }
+.bt.is-fx > .bt-panel, .bt.is-fx > .bt-top, .bt.is-bingo > .bt-panel, .bt.is-bingo > .bt-top { visibility: hidden; }
+
+/* ビンゴの大写し（競馬の「この店で的中！」と同じ扱い） */
+.bt-bingo { position: absolute; left: 0; top: 0; width: 1600px; height: 900px; z-index: 50; overflow: hidden; background: radial-gradient(circle at 50% 42%, #fffbe6 0%, #ffe066 42%, #ffb020 100%); }
+.bt-bingo .bg-rays { position: absolute; left: 50%; top: 50%; width: 2600px; height: 2600px; margin: -1300px 0 0 -1300px; background: repeating-conic-gradient(from 0deg, rgba(255, 255, 255, .5) 0deg 7deg, transparent 7deg 18deg); animation: btRot 30s linear infinite; }
+.bt-bingo .bg-in { position: absolute; left: 0; top: 0; width: 1600px; height: 900px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; }
+.bt-bingo .where { font-size: 68px; line-height: 1.1; animation: btFade .4s .1s both; }
+.bt-bingo h2 { display: flex; gap: 6px; font-size: 250px; line-height: 1.04; color: #e23a4e; text-shadow: 0 0 0 #fff, 6px 6px 0 #fff, -6px 6px 0 #fff, 6px -6px 0 #fff, -6px -6px 0 #fff, 0 8px 0 #fff, 0 -8px 0 #fff, 8px 0 0 #fff, -8px 0 0 #fff, 0 20px 0 rgba(160, 60, 0, .35); }
+.bt-bingo h2 span { display: block; animation: btBg .6s cubic-bezier(.2, 1.6, .3, 1) both; } .bt-bingo h2 span:nth-child(2) { animation-delay: .12s; } .bt-bingo h2 span:nth-child(3) { animation-delay: .24s; } .bt-bingo h2 span:nth-child(4) { animation-delay: .36s; }
+@keyframes btBg { 0% { transform: translateY(-120px) scale(.4); opacity: 0; } 100% { transform: none; opacity: 1; } }
+@keyframes btFade { from { opacity: 0; } to { opacity: 1; } }
+.bt-bingo .card { position: relative; margin-top: 8px; min-width: 760px; max-width: 1300px; height: 220px; padding: 0 70px; display: flex; align-items: center; justify-content: center; border-radius: 34px; background: linear-gradient(180deg, #fffdf0 0%, #ffe9a0 55%, #ffcf4a 100%); border: 8px solid #c98a12; box-shadow: 0 0 0 6px #fff, 0 16px 0 rgba(160, 60, 0, .3); animation: btUp .6s cubic-bezier(.2, 1, .3, 1) .7s both; }
+.bt-bingo .card b { line-height: 1.1; } .bt-bingo .card b.l1 { font-size: 150px; } .bt-bingo .card b.l2 { font-size: 124px; } .bt-bingo .card b.l3 { font-size: 100px; } .bt-bingo .card b small { font-size: .42em; margin-left: 14px; }
+.bt-bingo .card .st { position: absolute; top: -26px; width: 56px; height: 56px; background: #fff; clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%); animation: btTw .8s ease-in-out infinite alternate; } .bt-bingo .card .st.a { left: -22px; } .bt-bingo .card .st.b { right: -22px; top: auto; bottom: -24px; animation-delay: .4s; }
+@keyframes btTw { from { transform: scale(.6) rotate(0); } to { transform: scale(1.2) rotate(40deg); } }
+@keyframes btUp { 0% { opacity: 0; transform: translateY(80px); } 100% { opacity: 1; transform: none; } }
+.bt-bingo .pz { display: flex; align-items: baseline; gap: 16px; font-size: 46px; line-height: 1.2; animation: btFade .4s 1.1s both; } .bt-bingo .pz small { font-size: 30px; color: #a3123a; }
+.bt-bingo .ft { margin-top: 6px; height: 76px; padding: 0 44px; border-radius: 999px; background: var(--ink); color: #fff; font-size: 40px; line-height: 76px; animation: btFade .4s 1.2s both; }
+.bt-bingo .cf { position: absolute; top: -50px; border-radius: 4px; animation: btCf 3s linear infinite; z-index: 1; pointer-events: none; }
+.bt-bingo .bg-in { z-index: 2; }
+@keyframes btCf { 0% { transform: translateY(0) rotate(0); } 100% { transform: translateY(1000px) rotate(720deg); } }
