@@ -1,0 +1,173 @@
+/* casa BINGO 数字の発表の演出の見た目（2026-12-06・テレビの係）。1600×900 の枠の中で組む（テレビの画面も見本ページも同じ枠を縮めて見せる）。
+   どの演出も明るい地（暗くしない）。字は Noto Sans JP の 900。動きは transform と opacity だけ（Fire TV で軽い） */
+.fx { position: absolute; left: 0; top: 0; width: 1600px; height: 900px; overflow: hidden; z-index: 40; color: #14254f; font-family: "Noto Sans JP", "Hiragino Sans", "Yu Gothic", sans-serif; font-weight: 900; background: #ffe9a8; }
+.fx, .fx * { box-sizing: border-box; white-space: nowrap; }
+.fx i, .fx em { font-style: normal; }
+.fx-stage { position: absolute; left: 0; top: 0; width: 1600px; height: 900px; transform-origin: 50% 50%; will-change: transform; }
+/* 強い動きの重ね（どの演出でも同じ）: 虹色の光・集中線・一瞬の暗転・白く飛ぶ。ふだんは透明 */
+.fx-ov { position: absolute; left: 0; top: 0; width: 1600px; height: 900px; z-index: 4; pointer-events: none; overflow: hidden; }
+.fx-ov i { position: absolute; left: 0; top: 0; width: 1600px; height: 900px; opacity: 0; will-change: opacity; }
+.fx-ov .ov-rain { left: -400px; top: -750px; width: 2400px; height: 2400px; background: conic-gradient(from 0deg, rgba(255, 60, 90, .55), rgba(255, 190, 40, .55), rgba(255, 245, 90, .55), rgba(70, 220, 120, .55), rgba(60, 170, 255, .55), rgba(170, 100, 255, .55), rgba(255, 60, 90, .55)); animation: bfxRot 1.6s linear infinite; }
+.fx-ov .ov-lines { left: -400px; top: -750px; width: 2400px; height: 2400px; background: repeating-conic-gradient(from 0deg, rgba(255, 255, 255, .95) 0deg 1.2deg, transparent 1.2deg 5deg, rgba(20, 37, 79, .55) 5deg 5.6deg, transparent 5.6deg 9deg); -webkit-mask-image: radial-gradient(circle at 50% 50%, transparent 0 300px, #000 720px); mask-image: radial-gradient(circle at 50% 50%, transparent 0 300px, #000 720px); animation: bfxRot 5s linear infinite; }
+.fx-ov .ov-dark { background: #14254f; } .fx-ov .ov-flash { background: #fff; }
+.fx [class$="-rays"] { position: absolute; left: 50%; top: 50%; width: 2400px; height: 2400px; margin: -1200px 0 0 -1200px; background: repeating-conic-gradient(from 0deg, rgba(255, 255, 255, .2) 0deg 6deg, transparent 6deg 16deg); animation: bfxRot 90s linear infinite; pointer-events: none; }
+@keyframes bfxRot { to { transform: rotate(360deg); } }
+/* 上の帯 */
+.fx-hd { position: absolute; left: 30px; right: 30px; top: 12px; height: 56px; display: flex; align-items: center; gap: 12px; z-index: 6; }
+.fx-hd .hp { display: inline-flex; align-items: center; gap: 12px; height: 52px; padding: 0 24px; border-radius: 16px; background: #14254f; color: #fff; border: 3px solid #fff; font-size: 30px; letter-spacing: .04em; }
+.fx-hd .hp i { width: 20px; height: 20px; border-radius: 50%; background: #ff5a4e; animation: bfxBlink 1s steps(2, start) infinite; }
+.fx-hd .hn { display: inline-flex; align-items: baseline; height: 52px; padding: 0 22px; border-radius: 999px; background: #fff8ea; border: 3px solid #14254f; font-size: 26px; line-height: 46px; }
+.fx-hd .hn b { font-size: 36px; margin-right: 6px; font-variant-numeric: tabular-nums; }
+.fx-hd .hl { margin-left: auto; font-size: 38px; color: #fff; text-shadow: 0 3px 0 #14254f, 0 0 12px rgba(20, 37, 79, .35); letter-spacing: .02em; }
+.fx-hd .hl i { color: #ffe08a; font-style: italic; }
+@keyframes bfxBlink { to { visibility: hidden; } }
+.fx.is-fin .fx-hd .hp i { animation: none; }
+
+/* 玉（最後の大写し・テレビの一覧で同じ物を使う）。大きさは font-size（＝直径の 1/10）で決める */
+/* 数字の 5 色（BingoCore.groupOf(n) ＝ 0〜4） */
+.g0 { --c: #2b7bf3; --d: #1450b8; } .g1 { --c: #e23a4e; --d: #a81b30; } .g2 { --c: #8b4fe0; --d: #5c2bb0; } .g3 { --c: #16a35a; --d: #0b7440; } .g4 { --c: #f58a1f; --d: #c2600a; }
+.bfx-ball { width: 10em; height: 10em; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: radial-gradient(circle at 32% 24%, #fff 0%, rgba(255, 255, 255, .0) 22%), radial-gradient(circle at 50% 45%, var(--c) 0%, var(--c) 58%, var(--d) 100%); box-shadow: inset 0 -.5em .9em rgba(0, 0, 0, .22), 0 .28em 0 rgba(0, 0, 0, .16); }
+.bfx-ball .in { width: 7.4em; height: 7.4em; border-radius: 50%; background: #fff; box-shadow: 0 0 0 .14em var(--d), inset 0 -.2em .4em rgba(0, 0, 0, .1); display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1; color: #14254f; }
+.bfx-ball .in b { font-size: 4.3em; line-height: 1; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+
+/* 最後の大写し（どの演出も同じ終わり方）: 白く飛ぶ → 数字の玉が画面を割って飛び出す（ゆれ・かけら・金の紙吹雪・回る光）→ 左へ寄って、右に「穴が開いた ◯人」「リーチ ◯人」 */
+.fx-fin { position: absolute; left: 0; top: 0; width: 1600px; height: 900px; z-index: 5; overflow: hidden; background: radial-gradient(circle at 50% 50%, #fffbe6 0%, #ffe45c 40%, #ffb020 100%); animation: finShake .55s linear both; }
+.fx-fin[hidden] { display: none; }
+.fx.is-hot .fx-fin { background: radial-gradient(circle at 50% 50%, #fffbe6 0%, #ffd84a 34%, #ff7a3c 100%); }
+.fin-flash { position: absolute; left: 0; top: 0; width: 1600px; height: 900px; background: #fff; z-index: 4; pointer-events: none; animation: finFlash .55s ease-out both; }
+.fin-rays { animation: bfxRot 14s linear infinite !important; background: repeating-conic-gradient(from 0deg, rgba(255, 255, 255, .55) 0deg 7deg, transparent 7deg 18deg) !important; }
+.fx.is-hot .fin-rays { background: repeating-conic-gradient(from 0deg, rgba(255, 255, 255, .6) 0deg 6deg, rgba(255, 90, 110, .35) 6deg 12deg, rgba(255, 230, 90, .4) 12deg 18deg, rgba(90, 200, 255, .35) 18deg 24deg) !important; animation-duration: 6s !important; }
+.fin-ring { position: absolute; left: 800px; top: 458px; width: 0; height: 0; border-radius: 50%; box-shadow: 0 0 0 26px rgba(255, 255, 255, .95); animation: finRing .8s cubic-bezier(.1, .7, .2, 1) both; }
+.fin-bits { position: absolute; left: 800px; top: 458px; width: 0; height: 0; z-index: 1; }
+.fin-bits .sd { position: absolute; left: -40px; top: -160px; width: 80px; height: 320px; background: #fff; clip-path: polygon(50% 0, 100% 100%, 0 78%); transform-origin: 50% 50%; animation: finShard .7s cubic-bezier(.1, .7, .3, 1) both; }
+.fin-bits .cf { position: absolute; left: 0; top: 0; width: var(--w); height: calc(var(--w) * 1.5); margin: -10px; border-radius: 3px; background: linear-gradient(135deg, #fff6c0, #ffc61a 55%, #e08a00); animation: finCf 2.2s cubic-bezier(.1, .6, .3, 1) both; }
+.fin-bits .cf:nth-child(3n) { background: linear-gradient(135deg, #fff, #ffe680); } .fx.is-hot .fin-bits .cf:nth-child(4n) { background: #e23a4e; } .fx.is-hot .fin-bits .cf:nth-child(4n+1) { background: #2b7bf3; }
+.fin-pos { position: absolute; left: 800px; top: 458px; width: 0; height: 0; z-index: 2; animation: finSlide .55s cubic-bezier(.3, .7, .2, 1) 1.15s both; }
+.fin-ball { position: absolute; left: -372px; top: -372px; font-size: 74.4px; animation: finPop .5s cubic-bezier(.2, 1.7, .35, 1) both, finBeat .5s ease-in-out .6s 1; }
+.fin-side { position: absolute; left: 836px; top: 168px; width: 720px; display: flex; flex-direction: column; gap: 24px; z-index: 2; }
+.fin-side .st { display: flex; align-items: center; justify-content: space-between; height: 200px; padding: 0 44px; border-radius: 30px; background: #fff8ea; border: 7px solid #14254f; box-shadow: 0 9px 0 rgba(20, 37, 79, .3); animation: finIn .4s cubic-bezier(.2, 1.5, .3, 1) 1.5s both; }
+.fin-side .st.rc { animation-delay: 1.68s; }
+.fin-side .st.rc.hot { background: linear-gradient(180deg, #fff3b0, #ffd84a); border-color: #c2410c; }
+.fin-side .st small { font-size: 58px; }
+.fin-side .st p { margin: 0; display: flex; align-items: baseline; gap: 10px; }
+.fin-side .st b { font-size: 150px; line-height: 1; font-variant-numeric: tabular-nums; color: #c2410c; }
+.fin-side .st i { font-size: 54px; }
+.fin-new { display: flex; align-items: center; flex-wrap: wrap; gap: 12px 18px; padding: 16px 30px; min-height: 112px; border-radius: 30px; background: #e23a4e; color: #fff; border: 6px solid #fff; box-shadow: 0 9px 0 rgba(20, 37, 79, .3); white-space: normal; animation: finIn .4s cubic-bezier(.2, 1.5, .3, 1) 1.9s both; }
+.fin-new em { font-size: 44px; line-height: 58px; color: #ffe680; }
+.fin-new .nk { font-size: 40px; line-height: 58px; } .fin-new .nk small { font-size: 26px; margin-left: 6px; } .fin-new .mo { font-size: 32px; line-height: 58px; }
+@keyframes finFlash { 0% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes finShake { 0% { transform: translate(0, 0); } 12% { transform: translate(-22px, 14px); } 26% { transform: translate(18px, -16px); } 42% { transform: translate(-14px, -8px); } 58% { transform: translate(10px, 10px); } 76% { transform: translate(-6px, 4px); } 100% { transform: none; } }
+@keyframes finPop { 0% { transform: scale(3.4); opacity: 0; } 30% { opacity: 1; } 100% { transform: scale(1); opacity: 1; } }
+@keyframes finBeat { 50% { transform: scale(1.07); } }
+@keyframes finRing { 0% { width: 0; height: 0; margin: 0; opacity: 1; } 100% { width: 2200px; height: 2200px; margin: -1100px 0 0 -1100px; opacity: 0; } }
+@keyframes finShard { 0% { transform: rotate(var(--a)) translateY(-120px) scale(.4); opacity: 1; } 100% { transform: rotate(var(--a)) translateY(-1100px) scale(1.6); opacity: 0; } }
+@keyframes finCf { 0% { transform: rotate(var(--a)) translateY(0) rotate(0); opacity: 1; } 70% { opacity: 1; } 100% { transform: rotate(var(--a)) translateY(calc(var(--d) * -1.6)) rotate(540deg); opacity: 0; } }
+@keyframes finSlide { to { transform: translate(-380px, 0) scale(.86); } }
+@keyframes finIn { 0% { opacity: 0; transform: translateX(160px) scale(.8); } 100% { opacity: 1; transform: none; } }
+/* 数字を出したあとは、演出の絵を隠す（下に残して重ねない） */
+.fx.is-fin .fx-stage { visibility: hidden; }
+/* 撮影用: 動きを終わりの形で止める */
+.fx-still *, .fx-still *::before { animation-duration: .001s !important; animation-delay: 0s !important; }
+
+/* ---------- A 抽選機 ---------- */
+.fa-wrap { position: absolute; left: 0; top: 0; width: 1600px; height: 900px; overflow: hidden; background: radial-gradient(ellipse at 50% 18%, #e2f8ff 0%, #8fdcff 34%, #49b6f5 70%, #2f9ae6 100%); }
+.fa-floor { position: absolute; left: -200px; width: 2000px; top: 560px; height: 900px; border-radius: 50%; background: radial-gradient(ellipse at 50% 20%, #fffbe6 0%, #ffe9a8 40%, #ffd15a 100%); box-shadow: 0 -8px 0 rgba(255, 255, 255, .6); }
+.fa-cv { position: absolute; left: 0; top: 0; width: 1600px; height: 900px; display: block; }
+
+/* ---------- B スロット ---------- */
+.fb-wrap { position: absolute; left: 0; top: 0; width: 1600px; height: 900px; overflow: hidden; background: radial-gradient(ellipse at 50% 30%, #fff8c8 0%, #ffd95a 40%, #ffac33 100%); }
+.fb-mc { position: absolute; left: 200px; top: 84px; width: 1120px; height: 780px; border-radius: 46px; background: linear-gradient(180deg, #ff6b7c 0%, #e23a4e 55%, #c92240 100%); border: 9px solid #fff1c0; box-shadow: 0 0 0 5px #e6a92e, 0 16px 0 rgba(120, 50, 0, .28); }
+.fb-sign { height: 136px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; }
+.fb-sign em { font-size: 70px; line-height: 1; color: #fff; text-shadow: 0 4px 0 #8f1028; letter-spacing: .03em; } .fb-sign em i { color: #ffe680; font-style: italic; }
+.fb-sign .bl { display: flex; gap: 28px; } .fb-sign .bl i { width: 16px; height: 16px; border-radius: 50%; background: #fff6c8; box-shadow: 0 0 10px 3px rgba(255, 240, 150, .9); animation: fbBulb .8s steps(2, start) infinite; } .fb-sign .bl i:nth-child(2n) { animation-delay: .4s; }
+.fb-wrap.hot .fb-sign .bl i { animation-duration: .3s; background: #fff; } .fb-wrap.hot .fb-sign .bl i:nth-child(2n) { animation-delay: .15s; }
+@keyframes fbBulb { to { opacity: .25; } }
+.fb-reels { position: relative; margin: 0 44px; height: 468px; padding: 24px 170px; display: flex; gap: 24px; border-radius: 28px; background: linear-gradient(180deg, #8f1028, #6d0b1f); box-shadow: inset 0 0 0 6px #ffd15a; }
+.fb-win { position: relative; flex: 1 1 0; height: 420px; overflow: hidden; border-radius: 18px; background: #fffdf5; }
+.fb-win .sh { position: absolute; left: 0; top: 0; right: 0; bottom: 0; background: linear-gradient(180deg, rgba(60, 20, 0, .42) 0%, rgba(60, 20, 0, 0) 22%, rgba(60, 20, 0, 0) 78%, rgba(60, 20, 0, .42) 100%); pointer-events: none; }
+.fb-win.on { box-shadow: 0 0 0 7px #ffe680, 0 0 30px 8px rgba(255, 230, 128, .9); }
+.fb-strip { position: absolute; left: 0; right: 0; top: 0; will-change: transform; }
+.fb-strip .c { height: 300px; display: flex; align-items: center; justify-content: center; } .fb-strip .c b { font-size: 270px; line-height: 1; color: #14254f; }
+.fb-reels .ar { position: absolute; top: 50%; margin-top: -30px; width: 0; height: 0; border: 30px solid transparent; } .fb-reels .ar.l { left: 12px; border-left-color: #ffd15a; border-right-width: 0; } .fb-reels .ar.r { right: 12px; border-right-color: #ffd15a; border-left-width: 0; }
+.fb-foot { height: 150px; display: flex; align-items: center; justify-content: center; gap: 60px; }
+.fb-foot i { width: 150px; height: 46px; border-radius: 23px; background: linear-gradient(180deg, #fff1c0, #e6a92e); box-shadow: 0 5px 0 #8f1028; } .fb-foot i:nth-child(2) { width: 300px; }
+.fb-lever { position: absolute; left: 1380px; top: 250px; width: 80px; height: 330px; transform-origin: 50% 100%; }
+.fb-lever .rod { position: absolute; left: 30px; top: 50px; width: 20px; height: 280px; border-radius: 10px; background: linear-gradient(90deg, #dfe6f2, #8fa2c4); }
+.fb-lever .knob { position: absolute; left: 0; top: 0; width: 80px; height: 80px; border-radius: 50%; background: radial-gradient(circle at 34% 28%, #fff 0%, #ff6b7c 24%, #c92240 100%); box-shadow: 0 5px 0 rgba(120, 50, 0, .28); }
+
+/* ---------- C ルーレット ---------- */
+.fc-wrap { position: absolute; left: 0; top: 0; width: 1600px; height: 900px; overflow: hidden; background: radial-gradient(ellipse at 50% 40%, #d9ffe0 0%, #63de93 42%, #1fb36b 100%); }
+.fc-cam { position: absolute; left: 0; top: 0; width: 1600px; height: 900px; transform-origin: 0 0; will-change: transform; }
+.fc-wheel { position: absolute; left: 420px; top: 82px; width: 760px; height: 760px; border-radius: 50%; box-shadow: 0 22px 0 rgba(0, 70, 30, .28); }
+.fc-rot { position: absolute; left: 0; top: 0; width: 760px; height: 760px; will-change: transform; }
+.fc-rot canvas { position: absolute; left: 0; top: 0; width: 760px; height: 760px; display: block; }
+.fc-ball { position: absolute; left: -7px; top: -7px; width: 14px; height: 14px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff 0%, #fff 40%, #c9cfd9 100%); box-shadow: 0 2px 3px rgba(0, 0, 0, .45); will-change: transform; }
+/* 針（真上）と、いま針の下にある数字を大きく出す窓 */
+.fc-ptr { position: absolute; left: 760px; top: 392px; width: 0; height: 0; border-left: 40px solid transparent; border-right: 40px solid transparent; border-top: 70px solid #ffd84a; filter: drop-shadow(0 5px 0 #14254f); z-index: 3; }
+.fc-now { position: absolute; left: 560px; top: 84px; width: 480px; height: 300px; border-radius: 40px; background: #fff8ea; border: 10px solid #14254f; box-shadow: 0 0 0 7px #ffd84a, 0 14px 0 rgba(0, 70, 30, .3); display: flex; align-items: center; justify-content: center; z-index: 3; }
+.fc-now b { font-size: 250px; line-height: 1; color: var(--c); font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+.fc-now.fix { background: #fff; box-shadow: 0 0 0 10px #ffd84a, 0 0 60px 26px #fff; transform: scale(1.08); }
+.fc-glow { position: absolute; left: 0; top: 0; width: 760px; height: 760px; pointer-events: none; }
+/* 玉が入ったポケットに重ねる、くっきりした数字の札（円盤の絵は寄ると少しぼやけるため） */
+.fc-glow b { position: absolute; left: 369px; top: 70px; width: 22px; height: 86px; border: 2px solid #fff; border-radius: 4px; background: linear-gradient(180deg, var(--c) 0 52%, var(--d) 52% 100%); opacity: 0; display: block; }
+.fc-glow b em { display: block; margin-top: 3px; font-size: 11px; line-height: 14px; text-align: center; color: #fff; letter-spacing: -.04em; }
+.fc-glow.on b { opacity: 1; animation: fcGlow .5s ease-in-out infinite alternate; }
+@keyframes fcGlow { from { box-shadow: 0 0 4px 1px #fff6a0; } to { box-shadow: 0 0 12px 5px #fff; } }
+
+/* ---------- D カードめくり ---------- */
+.fd-wrap { position: absolute; left: 0; top: 0; width: 1600px; height: 900px; overflow: hidden; background: radial-gradient(ellipse at 50% 20%, #e3fff8 0%, #7be8d2 40%, #1fbfa3 100%); }
+.fd-felt { position: absolute; left: -150px; top: 190px; width: 1900px; height: 1200px; border-radius: 50%; background: radial-gradient(ellipse at 50% 22%, #5fe0c6 0%, #25b89d 55%, #149a82 100%); border: 16px solid #ffd15a; box-shadow: 0 0 0 8px #fff8ea; }
+.fd-felt .arc { position: absolute; left: 150px; top: 60px; width: 1568px; height: 1000px; border-radius: 50%; border: 5px dashed rgba(255, 255, 255, .55); }
+.fd-deck { position: absolute; left: 1330px; top: 96px; width: 200px; height: 284px; transform: rotate(8deg) scale(.6); transform-origin: 0 0; }
+.fd-deck i { position: absolute; left: 0; top: 0; width: 200px; height: 284px; border-radius: 16px; background: #d8283e; border: 8px solid #fff; box-shadow: 0 3px 0 rgba(0, 0, 0, .2); } .fd-deck i:nth-child(2) { left: -8px; top: -8px; } .fd-deck i:nth-child(3) { left: -16px; top: -16px; }
+.fd-card { position: absolute; left: 0; top: 0; width: 200px; height: 284px; perspective: 1100px; will-change: transform; opacity: 0; }
+.fd-card .in { position: absolute; left: 0; top: 0; width: 200px; height: 284px; transform-style: preserve-3d; }
+.fd-card .bk, .fd-card .ft { position: absolute; left: 0; top: 0; width: 200px; height: 284px; border-radius: 16px; -webkit-backface-visibility: hidden; backface-visibility: hidden; box-shadow: 0 6px 0 rgba(0, 60, 50, .3); }
+.fd-card .bk { background: repeating-linear-gradient(45deg, #e23a4e 0 14px, #c92240 14px 28px); border: 9px solid #fff; display: flex; align-items: center; justify-content: center; }
+.fd-card .bk i { width: 96px; height: 96px; transform: rotate(45deg); background: #ffd15a; border: 7px solid #fff8ea; border-radius: 12px; }
+.fd-card .ft { transform: rotateY(180deg); background: #fffdf5; border: 7px solid #e6a92e; display: flex; align-items: center; justify-content: center; }
+.fd-card .ft b { font-size: 100px; line-height: 1; color: var(--c); letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.fd-card .ft .cn { position: absolute; font-size: 30px; line-height: 1; color: var(--d); } .fd-card .ft .cn.tl { left: 12px; top: 10px; } .fd-card .ft .cn.br { right: 12px; bottom: 10px; transform: rotate(180deg); }
+.fd-sel { position: absolute; left: 0; top: 0; width: 228px; height: 312px; border-radius: 26px; border: 9px solid #ffe680; box-shadow: 0 0 0 4px #fff, 0 0 30px 10px rgba(255, 240, 150, .95); opacity: 0; z-index: 8; pointer-events: none; }
+
+/* ---------- E 金庫 ---------- */
+.fe-wrap { position: absolute; left: 0; top: 0; width: 1600px; height: 900px; overflow: hidden; background: radial-gradient(ellipse at 50% 40%, #f6ecff 0%, #c9a4ff 45%, #9a63ee 100%); }
+.fe-box { position: absolute; left: 430px; top: 104px; width: 740px; height: 720px; border-radius: 40px; background: linear-gradient(160deg, #f4f7fc 0%, #c5d0e2 60%, #a8b6cf 100%); border: 12px solid #6f83a8; box-shadow: 0 18px 0 rgba(60, 20, 120, .28); perspective: 1700px; }
+.fe-box.shake { animation: feShake .14s linear infinite; }
+@keyframes feShake { 0% { transform: translate(0, 0); } 25% { transform: translate(-4px, 2px); } 50% { transform: translate(3px, -3px); } 75% { transform: translate(-2px, -2px); } 100% { transform: translate(0, 0); } }
+.fe-cav { position: absolute; left: 38px; top: 38px; width: 640px; height: 620px; border-radius: 22px; overflow: hidden; background: radial-gradient(circle at 50% 50%, #fffbe0 0%, #ffd95a 45%, #e6a92e 100%); box-shadow: inset 0 0 0 6px #b87a12; z-index: 1; }
+.fe-cav .lt { position: absolute; left: -280px; top: -290px; width: 1200px; height: 1200px; background: repeating-conic-gradient(from 0deg, rgba(255, 255, 255, .75) 0deg 8deg, transparent 8deg 20deg); opacity: 0; }
+.fe-leak { position: absolute; left: 38px; top: 38px; width: 640px; height: 620px; border-radius: 22px; box-shadow: 0 0 40px 22px #fff6a0, 0 0 90px 40px rgba(255, 220, 90, .8); opacity: 0; z-index: 2; pointer-events: none; }
+.fe-door { position: absolute; left: 38px; top: 38px; width: 640px; height: 620px; transform-origin: 0 50%; transform-style: preserve-3d; z-index: 3; will-change: transform; }
+.fe-door::after { content: ""; position: absolute; left: 0; top: 0; width: 640px; height: 620px; border-radius: 22px; background: linear-gradient(200deg, #c5d0e2, #8fa2c4); border: 7px solid #6f83a8; transform: rotateY(180deg); -webkit-backface-visibility: hidden; backface-visibility: hidden; }
+.fe-door .pl { position: absolute; left: 0; top: 0; width: 640px; height: 620px; border-radius: 22px; background: linear-gradient(160deg, #ffffff 0%, #dfe6f2 45%, #b9c6dc 100%); border: 7px solid #6f83a8; -webkit-backface-visibility: hidden; backface-visibility: hidden; }
+.fe-door .rv { position: absolute; width: 30px; height: 30px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff, #8fa2c4); } .fe-door .rv.a { left: 22px; top: 22px; } .fe-door .rv.b { right: 22px; top: 22px; } .fe-door .rv.c { left: 22px; bottom: 22px; } .fe-door .rv.d { right: 22px; bottom: 22px; }
+.fe-lamps { position: absolute; left: 0; right: 0; top: 44px; display: flex; justify-content: center; gap: 40px; }
+.fe-lamps i { width: 56px; height: 56px; border-radius: 50%; background: #9aa7bd; border: 6px solid #6f83a8; } .fe-lamps i.on { background: #35e07a; border-color: #fff; box-shadow: 0 0 24px 8px rgba(53, 224, 122, .9); }
+.fe-dial { position: absolute; left: 46px; top: 190px; width: 290px; height: 290px; border-radius: 50%; background: #14254f; border: 10px solid #e6a92e; box-shadow: 0 8px 0 rgba(20, 37, 79, .3); }
+.fe-dial .dk { position: absolute; left: 12px; top: 12px; width: 246px; height: 246px; border-radius: 50%; background: repeating-conic-gradient(from -1deg, #fff 0deg 2deg, #24407f 2deg 9deg); will-change: transform; }
+.fe-dial .dk::after { content: ""; position: absolute; left: 22px; top: 22px; width: 202px; height: 202px; border-radius: 50%; background: #24407f; }
+.fe-dial .dk em { position: absolute; left: 0; top: 0; width: 246px; height: 246px; z-index: 1; } .fe-dial .dk em b { position: absolute; left: 0; right: 0; top: 26px; text-align: center; font-size: 26px; line-height: 1; color: #fff; }
+.fe-dial .pt { position: absolute; left: 50%; top: -30px; margin-left: -16px; border: 16px solid transparent; border-top: 28px solid #e23a4e; border-bottom-width: 0; z-index: 2; }
+.fe-dial .hb { position: absolute; left: 95px; top: 95px; width: 80px; height: 80px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff6c8, #e6a92e); box-shadow: 0 4px 0 rgba(0, 0, 0, .25); z-index: 2; }
+.fe-hand { position: absolute; left: 372px; top: 220px; width: 230px; height: 230px; will-change: transform; }
+.fe-hand i { position: absolute; left: 0; top: 99px; width: 230px; height: 32px; border-radius: 16px; background: linear-gradient(180deg, #fff1c0, #e6a92e); box-shadow: 0 3px 0 rgba(0, 0, 0, .2); } .fe-hand i:nth-child(2) { transform: rotate(60deg); } .fe-hand i:nth-child(3) { transform: rotate(120deg); }
+.fe-hand b { position: absolute; left: 75px; top: 75px; width: 80px; height: 80px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff6c8, #d9952a); border: 5px solid #fff1c0; }
+.fe-coins { position: absolute; left: 0; top: 0; width: 1600px; height: 900px; z-index: 4; pointer-events: none; }
+.fe-coin { position: absolute; left: -27px; top: -27px; width: 54px; height: 54px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fffbe0 0%, #ffd95a 45%, #e6a92e 100%); border: 4px solid #c98a12; opacity: 0; will-change: transform; }
+.fe-orb { position: absolute; left: 0; top: 0; width: 300px; height: 300px; border-radius: 50%; z-index: 5; opacity: 0; display: flex; align-items: center; justify-content: center; background: radial-gradient(circle at 34% 26%, #fff 0%, #fff3a0 26%, #ffc233 70%, #f09a12 100%); box-shadow: 0 0 60px 24px rgba(255, 246, 160, .95); will-change: transform; }
+.fe-orb span { font-size: 190px; line-height: 1; color: #a85d00; }
+
+/* ---------- F 電飾ボード ---------- */
+.ff-wrap { position: absolute; left: 0; top: 0; width: 1600px; height: 900px; overflow: hidden; background: radial-gradient(ellipse at 50% 30%, #fff0f7 0%, #ff9ccb 45%, #f55aa5 100%); }
+.ff-board { position: absolute; left: 34px; top: 92px; width: 1532px; height: 778px; padding: 20px; border-radius: 30px; background: #fff8ea; border: 8px solid #14254f; box-shadow: 0 0 0 6px #ffd15a, 0 14px 0 rgba(120, 10, 70, .28); display: flex; flex-direction: column; gap: 8px; }
+.ff-row { display: flex; gap: 6px; height: 65px; border-radius: 14px; }
+.ff-row .c.no { visibility: hidden; }
+.ff-row .c { flex: none; width: 143px; height: 65px; border-radius: 12px; background: #fff; border: 3px solid #f0d9a8; font-size: 44px; display: flex; align-items: center; justify-content: center; font-variant-numeric: tabular-nums; position: relative; }
+.ff-row .c.dn { background: var(--c); border-color: var(--d); color: #fff; opacity: .45; }
+.ff-row.on { box-shadow: 0 0 0 6px #ffd15a, 0 0 26px 10px rgba(255, 220, 90, .9); background: #ffe680; }
+.ff-row.on .c:not(.dn) { background: #fffbe0; border-color: #ffc233; }
+.ff-wrap.locked .ff-row:not(.on) { opacity: .4; }
+.ff-row .c.on { background: #ffd15a; border-color: #fff; transform: scale(1.5, 2.3); box-shadow: 0 0 0 4px #14254f, 0 0 26px 10px rgba(255, 240, 150, .95); z-index: 2; }
+.ff-row .c.fix { background: #e23a4e !important; color: #fff; border-color: #fff; transform: scale(1.9, 2.9); z-index: 3; animation: ffFix .28s steps(2, start) infinite; }
+@keyframes ffFix { to { box-shadow: 0 0 0 5px #ffe680, 0 0 34px 14px #fff; } }
