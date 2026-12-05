@@ -39,7 +39,7 @@ html, body { margin: 0; height: 100%; background: #7d0f2a; overflow: hidden; }
 /* 今日 出た数字 */
 .bd { margin-top: 12px; display: flex; flex-direction: column; gap: 4px; }
 .bd .rw { display: flex; align-items: center; gap: 8px; height: 40px; }
-.bd .c { flex: none; width: 100px; height: 40px; border-radius: 12px; font-size: 30px; line-height: 40px; text-align: center; color: #a3957c; font-variant-numeric: tabular-nums; }
+.bd .c { flex: none; width: 100px; height: 40px; border-radius: 12px; font-size: 30px; line-height: 40px; text-align: center; color: #84765e; font-variant-numeric: tabular-nums; } /* まだ出ていない数字: 離れた席からも読める濃さ（前の #a3957c より約 2 割濃く） */
 .bd .c.no { visibility: hidden; }
 .bd .c.on { background: var(--c); color: #fff; box-shadow: inset 0 -4px 0 rgba(0, 0, 0, .18); }
 .bd .c.nw { box-shadow: inset 0 0 0 5px var(--gold), 0 0 0 3px var(--ink); animation: btNew 1s ease-in-out infinite alternate; position: relative; z-index: 1; }
@@ -58,6 +58,7 @@ html, body { margin: 0; height: 100%; background: #7d0f2a; overflow: hidden; }
 .ls .lb { flex: none; font-size: 41px; animation: btPop .7s cubic-bezier(.2, 1.5, .3, 1) both; }
 @keyframes btPop { 0% { transform: scale(.3); } 100% { transform: scale(1); } }
 .ls .sd { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 16px; }
+.ls .sd > .nks { margin-top: -4px; gap: 8px 12px; } /* リーチの箱と名前をひとまとまりに（間を約 3 割つめる） */
 .ls .st { display: flex; align-items: center; justify-content: space-between; height: 132px; padding: 0 32px; border-radius: 24px; background: #fff; border: 5px solid var(--ink); }
 .ls .st.hot { background: linear-gradient(180deg, #fff3b0, #ffd84a); border-color: #c2410c; }
 .ls .st small { font-size: 44px; } .ls .st p { display: flex; align-items: baseline; gap: 8px; } .ls .st b { font-size: 104px; line-height: 1; color: #c2410c; font-variant-numeric: tabular-nums; } .ls .st i { font-size: 40px; }
@@ -94,6 +95,7 @@ html, body { margin: 0; height: 100%; background: #7d0f2a; overflow: hidden; }
 .has-pend .bt-qr .free { margin-top: 12px; height: 66px; width: 318px; } .has-pend .bt-qr .free b { font-size: 40px; } .has-pend .bt-qr .free small { display: none; }
 .has-pend .bt-qr .code { margin-top: 12px; } .has-pend .bt-qr .ft { display: none; }
 .bt-pend { left: 1196px; top: 652px; width: 374px; height: 218px; background: linear-gradient(180deg, #fff7c2, #ffd84a); border-color: #c2410c; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; animation: btGlow 1.2s ease-in-out infinite alternate; }
+.bt-pend p { font-size: 24px !important; line-height: 1.25 !important; text-align: center; } .bt-pend b { font-size: 54px !important; } .bt-pend b.lg { font-size: 36px !important; } /* 案内は文節で 2 行（スタッフに／スマホの画面を 見せてください） */
 .bt-pend small { font-size: 24px; line-height: 1.3; color: #a3123a; } .bt-pend b { font-size: 62px; line-height: 1.15; max-width: 350px; overflow: hidden; } .bt-pend b.lg { font-size: 36px; line-height: 1.6; } .bt-pend b i { font-size: .5em; margin-left: 8px; } .bt-pend p { font-size: 26px; line-height: 1.3; }
 @keyframes btGlow { from { box-shadow: 0 7px 0 rgba(110, 10, 40, .35); } to { box-shadow: 0 7px 0 rgba(110, 10, 40, .35), 0 0 0 7px rgba(255, 255, 255, .85); } }
 
