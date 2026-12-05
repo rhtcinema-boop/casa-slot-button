@@ -90,7 +90,7 @@
   R.pick = () => {
     const me = C.state.me; pickSig = offerSig(me); if (pickSel >= me.offer.length) pickSel = 0;
     return '<div class="scr pickscr"><h1>' + esc(TX.pickHead) + '</h1><div class="cwrap" id="pickWrap">' + pickCard(me, 'deal') + '</div>' +
-      '<div class="thumbs" role="tablist" style="--n:' + Core.SIZE + '">' + me.offer.map((c, i) => '<button type="button" class="th d-' + esc(c.design) + (i === pickSel ? ' on' : '') + '" role="tab" aria-selected="' + (i === pickSel) + '" aria-label="' + esc(TX.dName[c.design] || '') + '" data-act="sel" data-i="' + i + '"><span>' + (SUIT[c.design] || '') + '</span><em aria-hidden="true">' + new Array(Core.CELLS + 1).join('<i></i>') + '</em></button>').join('') + '</div>' +
+      '<div class="thumbs" role="tablist">' + me.offer.map((c, i) => '<button type="button" class="th d-' + esc(c.design) + (i === pickSel ? ' on' : '') + '" role="tab" aria-selected="' + (i === pickSel) + '" aria-label="' + esc(TX.dName[c.design] || '') + '" data-act="sel" data-i="' + i + '"><span>' + (SUIT[c.design] || '') + '</span><b>' + (i + 1) + '</b></button>').join('') + '</div>' +
       '<p class="err" id="err" role="alert"></p><button type="button" class="btn" data-act="choose">' + esc(TX.pickBtn) + '</button></div>';
   };
   function pickTo(i, dir) {
