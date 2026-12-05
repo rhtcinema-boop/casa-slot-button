@@ -75,18 +75,41 @@
     const j = await r.json().catch(() => ({}));
     return { r, j };
   }
+  /* 2026-12-05（5 回目）: このスマホの casa DERBY の匿名アカウントを覚えて使い回す（前は開くたびに新しいアカウント＝毎回「新しいスマホ」で札が要った）。
+     決まり（★sec3）は「同じアカウント・同じ店・同じ PIN」の登録し直しに札を求めないので、だれかが札を取り続けていても登録済みのスマホは止まらない。
+     覚えるのは refreshToken と uid だけ（この店の PIN は前から同じ場所に覚えていて、そちらのほうが強い。トークンで増える危なさは無い）。
+     トークンが使えない（消された・無効）ときは忘れて、今までどおり新しく作る */
+  const ANON_KEY = 'casa.derbyAnon.v1';
+  const TOKEN = (stub || 'https://securetoken.googleapis.com') + '/v1/token?key=' + KEY;
+  async function refreshAnon() {
+    let a = null; try { a = JSON.parse(lsGet(ANON_KEY)); } catch (e) { a = null; }
+    if (!a || typeof a.rt !== 'string' || !a.rt) return null;
+    let r, j;
+    try { r = await fetch(TOKEN, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'grant_type=refresh_token&refresh_token=' + encodeURIComponent(a.rt), credentials: 'omit', cache: 'no-store' }); j = await r.json().catch(() => ({})); }
+    catch (e) { throw new Error('casa DERBY につながりませんでした。通信を確認してください。'); }
+    if (r.ok && j.id_token && j.user_id) {
+      if (j.refresh_token && j.refresh_token !== a.rt) lsSet(ANON_KEY, JSON.stringify({ uid: j.user_id, rt: j.refresh_token }));
+      return { idToken: j.id_token, uid: j.user_id, exp: Date.now() + (Number(j.expires_in) || 3600) * 1000 - 60000 };
+    }
+    if (r.status === 400 || r.status === 401 || r.status === 403) lsSet(ANON_KEY, null); // 無効なトークン: 忘れて新しく作る
+    return null;
+  }
   async function signIn() {
     if (sess && Date.now() < sess.exp) return sess;
+    const prev = sess;
+    const got = await refreshAnon();
+    if (got) { sess = Object.assign(got, { staff: prev && prev.uid === got.uid ? prev.staff : '' }); return sess; }
     const { r, j } = await post(SIGNUP, { returnSecureToken: true });
     if (!r.ok || !j.idToken) throw new Error('casa DERBY につながりませんでした（' + r.status + '）。通信を確認してください。');
     sess = { idToken: j.idToken, uid: j.localId, exp: Date.now() + (Number(j.expiresIn) || 3600) * 1000 - 60000, staff: '' };
+    if (j.refreshToken) lsSet(ANON_KEY, JSON.stringify({ uid: j.localId, rt: j.refreshToken }));
     return sess;
   }
   /* 2026-12-05 PIN の総当たりよけ（casa DERBY の v2/client-firestore.js の staffEnsure と同じ形）: 先に店ごとの「試しの札」derbyStaffTry/<店> に
-     { uid: 自分, pin: 打った PIN, at: サーバーの時刻 } を書いてから derbyStaff を書く。今の本番の決まりでは札は断られる（403）→ 無視して今までどおり登録。
-     札も登録も断られたとき、このスマホで前に札が書けたことがある（＝決まりを貼ったあと。同じ店のだれかが 3 秒以内に試した）ときだけ、3.2 秒あけて 1 回やり直す。
-     今の本番の決まりでは札は一度も書けないので、PIN が違うときは待たずにすぐ「違います」（b266 と同じ速さ。2026-12-05 総点検）。札は登録と別の commit（決まりの get は書く前の中身を見るため） */
-  const TRY_OK_KEY = 'casa.derbyStaffTryOk'; // このスマホで札が書けたことがあるか（決まりを貼ったあとだけ '1' になる）
+     { uid: 自分, pin: 打った PIN, at: サーバーの時刻 } を書いてから derbyStaff を書く。札は登録と別の commit（決まりの get は書く前の中身を見るため）。
+     札が書けて登録が断られた＝PIN が本当にちがう → すぐ「ちがいます」（bad_pin。覚えた PIN を忘れる）。
+     札が書けずに登録も断られた＝同じ店のだれかが 3 秒以内に試した → 3.2 秒あけて 2 回までやり直し、それでもだめなら「少し待ってからもう一度」（PIN は忘れない）。
+     同じアカウント・同じ店・同じ PIN の登録し直しは札が無くても通る（決まりの ★sec3） */
   async function staffTag(s, id, pin) {
     try {
       const { r } = await post(FS + ':commit', { writes: [{
@@ -101,11 +124,11 @@
     if (s.staff === k) return s;
     for (let n = 0; ; n++) {
       const tagged = await staffTag(s, id, pin);
-      if (tagged && lsGet(TRY_OK_KEY) !== '1') lsSet(TRY_OK_KEY, '1');
       const { r } = await post(FS + ':commit', { writes: [{ update: { name: DB + '/derbyStaff/' + s.uid, fields: { storeId: { stringValue: id }, pin: { stringValue: String(pin) }, at: { integerValue: String(Date.now()) } } } }] }, s.idToken);
       if (r.ok) { s.staff = k; return s; }
-      if (r.status === 403 && !tagged && n < 1 && lsGet(TRY_OK_KEY) === '1') { await new Promise((res) => setTimeout(res, 3200)); continue; }
-      if (r.status === 403) { const e = new Error('casa DERBY のスタッフ PIN が違います。'); e.code = 'bad_pin'; throw e; }
+      if (r.status === 403 && tagged) { const e = new Error('casa DERBY のスタッフ PIN が違います。'); e.code = 'bad_pin'; throw e; }
+      if (r.status === 403 && n < 2) { await new Promise((res) => setTimeout(res, 3200)); continue; }
+      if (r.status === 403) { const e = new Error('少し待ってからもう一度押してください。'); e.code = 'busy'; throw e; }
       throw new Error('casa DERBY にログインできませんでした（' + r.status + '）。');
     }
   }
