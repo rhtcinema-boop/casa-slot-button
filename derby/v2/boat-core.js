@@ -408,7 +408,9 @@
        winners の 1 行 ＝ { owner, nick, storeId, n: 当たった枚数, amount: 当たりの額（枚数 × 払戻）, gain: 実際に増える分, capped?: 上限で止まった }。paid ＝ gain の合計。
        発表のときに残りが変わっていても 3,000 は超えない（creditPlan が止める。決めた gain より多くは増やさない） */
   const clampOdds = (o) => Math.min(ODDS_HI, Math.max(ODDS_LO, Math.round((Number(o) || ODDS_HI) * 10) / 10)); // 確定の倍率も 2〜40 倍に収める（2026-11-20 オーナー決定「40 倍で止める」。締切後の ±10% のずらしのあと）
-  function decide(Engine, Outcome, race, secret, votes, cfg, salt, t, usedToday, bals, lateMaxMs) { // lateMaxMs（2026-11-21 深夜 M5）: 映像を後ろへずらしてよい長さ（省くと 60 秒）
+  /* dayWins（2026-12-05 オーナー決定「案A」）: { 持ち主: その営業日にボートで当たったレースの数 }（boatStats/<営業日> の dw。競馬とは別に数える）。
+     Core.WIN_CAP_DAY（5）回に達した人の券は、当たりを選ぶとき（組番ごとの枚数＝重み・候補）に数えない。払う額の計算（payAt・上限）には入れる＝自然にその組番が選ばれたら払う。テストのレースは数えない */
+  function decide(Engine, Outcome, race, secret, votes, cfg, salt, t, usedToday, bals, lateMaxMs, dayWins) { // lateMaxMs（2026-11-21 深夜 M5）: 映像を後ろへずらしてよい長さ（省くと 60 秒）
     const c = configOf(cfg), list = (votes || []).filter((v) => v && v.owner);
     const balOf = (o) => Math.min(BPT_MAX, Math.max(0, Number(bals && bals[o]) || 0));
     const capPay = Math.max(0, Math.min(c.capRace, c.capDay - Math.max(0, Number(usedToday) || 0))); // 払ってよい BPT（0 ＝ 1 日の上限を使い切った）
@@ -423,9 +425,10 @@
       payAt: (k, oddT) => { const tot = gainAt(H, k, Outcome.amountT(Math.min(Number(oddT) || 0, ODDS_HI * 10))); return { per: { _: tot }, total: tot }; } })); // 選ぶときも 40 倍で止めて数える（2026-11-21。確定の倍率は 40 倍で止まるので、44 倍で数えると目安より低く出た）
     const wouldPay = (ch, H) => (ch.combo == null ? 0 : gainAt(H, ch.combo, Outcome.payFor(clampOdds(ch.comboOdds))));
     const bptTickets = list.reduce((a, v) => a + betCount(betsOf(v)), 0);
-    let m = comboCounts(list, false), H = holders(false), ch = choose(m, H), backAll = false, noPay = false;
+    const capped = (v) => !race.test && typeof Core.winCapped === 'function' && Core.winCapped(dayWins, v.owner), pick = list.some(capped) ? list.filter((v) => !capped(v)) : list; // 上限に達した人の券は重み・候補から外す（いなければ今までと同じ）
+    let m = comboCounts(pick, false), H = holders(false), ch = choose(m, H), backAll = false, noPay = false;
     if (!race.test && wouldPay(ch, H) > capPay) {
-      if (bptTickets > 0) { backAll = true; m = comboCounts(list, true); H = holders(true); ch = choose(m, H); } // 2) BPT の券を全部返還にして、無料の券だけで決め直す
+      if (bptTickets > 0) { backAll = true; m = comboCounts(pick, true); H = holders(true); ch = choose(m, H); } // 2) BPT の券を全部返還にして、無料の券だけで決め直す
       if (wouldPay(ch, H) > capPay) noPay = true; // 3) 無料の券だけでも超える: 払い戻しなし
     }
     const mr = Object.assign({}, race.model, { exacta: race.exacta });
@@ -458,12 +461,12 @@
     if (backAll) result.bptBack = true;
     if (noPay) result.noPay = true;
     const bad = list.filter(betsBad).length;
-    return {
+    return ({
       runAt, revealAt, endAt, result,
       hidden: Object.assign({ seed: fs.seed, order: fs.order, winSec, natural: fs.natural, runAt, revealAt }, inc ? { incident: inc } : {}),
-      decision: Object.assign({ reason: noPay ? 'cap_nopay' : ch.reason, target: input.target, cap, capPay, paid, nominal, lost: nominal - paid /* 3,000 で止まって消えた分 */, refunded, refundTickets, tickets: list.filter(freeKey).length + bptTickets, bpt: bptTickets, people: list.length, at: t }, backAll ? { bptBack: true } : {}, bad ? { badVotes: bad } : {}),
+      decision: Object.assign({ reason: noPay ? 'cap_nopay' : ch.reason, target: input.target, cap, capPay, paid, nominal, lost: nominal - paid /* 3,000 で止まって消えた分 */, refunded, refundTickets, tickets: list.filter(freeKey).length + bptTickets, bpt: bptTickets, people: list.length, at: t }, backAll ? { bptBack: true } : {}, bad ? { badVotes: bad } : {}, list.some(capped) ? { winCap: { cap: Core.WIN_CAP_DAY, owners: new Set(list.filter(capped).map((v) => v.owner)).size, won: winners.filter((w) => capped({ owner: w.owner })).length } } : {}), // winCap: 案A の記録（持ち主の番号は書かない）
       winners, refunds, refunded, paid,
-    };
+    });
   }
   // 取り消したレースで戻す BPT: { 持ち主: BPT }（足した券の枚数 × 100。無料の券は戻すものが無い）
   function refundPlan(votes) { const o = {}; (votes || []).forEach((v) => { const n = betCount(betsOf(v)); if (n > 0 && v.owner && !v.back) o[v.owner] = (o[v.owner] || 0) + n * STAKE; }); return o; }
