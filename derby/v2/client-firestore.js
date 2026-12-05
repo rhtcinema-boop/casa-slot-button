@@ -1110,7 +1110,7 @@
       const [vq, recent] = await Promise.all([db.collection(COL.votes).where('raceId', '==', raceId).get(), NR.on && !r.test ? recentWinnersFor(r, NR.races).catch((e) => ({ error: (e && (e.code || e.message)) || 'error' })) : null]);
       const votes = vq.docs.map((d) => d.data());
       const day = r.day || Core.bizDate(r.at, sc.tuning.dayStartHour), st = data(await doc(COL.stats, day).get());
-      const d = Core.decideRace(Engine, Outcome, r, secret, votes, sc.tuning, sc.salt, now(), (st && st.committed) || 0, recent); /* ビッグレース（2026-11-11）: 上限は bigCap（Core.effectiveCap）。committed は ふだんのレースの分だけ */
+      const d = Core.decideRace(Engine, Outcome, r, secret, votes, sc.tuning, sc.salt, now(), (st && st.committed) || 0, recent, (st && st.dw) || null); /* dw: その営業日に当たったレースの数（持ち主ごと。案A 2026-12-05。もう読んでいる集計の書類＝読み取りは増えない） */ /* ビッグレース（2026-11-11）: 上限は bigCap（Core.effectiveCap）。committed は ふだんのレースの分だけ */
       if (d.decision.noRepeat) logD([now(), 'norepeat ' + raceId + ' ' + (d.decision.noRepeat.error ? 'error ' + d.decision.noRepeat.error : 'devices=' + d.decision.noRepeat.devices + ' recent=' + d.decision.noRepeat.recent)]); // 直近の当たり端末（記録は derbyRaceSecrets の decision）
       if (d.decision.manyBills) logD([now(), 'many_bills ' + raceId + ' ' + d.decision.manyBills.map((x) => x.dev + ':' + x.bills).join(',')]); // 1 台で番号が多いスマホ（2026-10-27。決め方に数えない。記録は derbyRaceSecrets の decision と当たりの flag）
       const exp = Core.expireAtFor(Math.max(r.at, d.revealAt), sc.tuning.dayStartHour);
@@ -1161,7 +1161,8 @@
         tx.set(doc(COL.results, raceId), Object.assign({ raceId, runAt: d.runAt, runAtTs: Ts(d.runAt), revealAt: d.revealAt }, d.result));
         tx.set(doc(COL.secrets, raceId), { decision }, { merge: true });
         tx.update(ref, { status: 'decided', runAt: d.runAt, runAtTs: Ts(d.runAt), revealAt: d.revealAt, endAt: d.endAt, revealAtTs: Ts(d.revealAt), photo: d.photo, photo2: d.photo2, participants: pubPart, decidedAt: now(), wm: false /* 当たりの印はまだ（発表で true。2026-12-05 4 回目） */ });
-        tx.set(doc(COL.stats, day), { date: day, [r.big ? 'committedBig' : 'committed']: FieldValue.increment(d.decision.paidReal || 0) }, { merge: true }); /* ビッグレースの払い出しは committedBig に（1 日の上限に数えない。2026-11-11） */
+        const dwInc = {}; if (!r.test && typeof Core.winOwners === 'function') Core.winOwners(d.payouts).forEach((o) => { dwInc[o] = FieldValue.increment(1); }); // 案A（2026-12-05）: このレースで当たった人をその日の数に 1 ずつ
+        tx.set(doc(COL.stats, day), Object.assign({ date: day, [r.big ? 'committedBig' : 'committed']: FieldValue.increment(d.decision.paidReal || 0) }, Object.keys(dwInc).length ? { dw: dwInc } : {}), { merge: true }); /* ビッグレースの払い出しは committedBig に（1 日の上限に数えない。2026-11-11） */
         /* 参加人数（derbyCounts/live）: 締切のあとも観戦が出せるよう、決めたときの人数（順番の印つき）を残す。3 時間より前のレースの分は消す（2026-12-05 3 回目の点検）。
            前は消していたが、当たった票に印を書いた見張りの通知で直後に書き戻され（観戦はそれで人数を出していた）、書き戻しは消えずにたまっていた。印は発表のときに移したので、ここで書く */
         const cu = { [raceId]: pubPart }; Object.keys(cnt0).forEach((k) => { if (k === raceId || k.charAt(0) === '_') return; const at = typeof Outcome.raceTimeOf === 'function' ? Outcome.raceTimeOf(k) : null; if (at != null && at < now() - 3 * 3600000) cu[k] = FieldValue.delete(); });
@@ -1288,6 +1289,7 @@
         const pl = Core.voidPlan(pays), wd = rr.status === 'done';
         const inc = { date: day, [rr.big ? 'committedBig' : 'committed']: FieldValue.increment(-pl.voided), byStore: {} }; /* ビッグレースは committedBig から戻す（2026-11-11） */
         if (wd && !rr.test) { inc.paid = FieldValue.increment(-pl.voided); const by = {}; pl.voids.forEach((p) => { by[p.storeId] = (by[p.storeId] || 0) + p.amount; }); Object.keys(by).forEach((s) => { inc.byStore[s] = { paid: FieldValue.increment(-by[s]) }; }); }
+        if (!rr.test && typeof Core.winOwners === 'function') { const dwDec = {}; Core.winOwners(pays).forEach((o) => { dwDec[o] = FieldValue.increment(-1); }); if (Object.keys(dwDec).length) inc.dw = dwDec; } // 案A: 取り消したレースの当たりは数えない（決めたときに足した分を戻す）
         tx.set(doc(COL.stats, day), inc, { merge: true });
         tx.update(ref, { refunded: true, refundedAt: t, voided: pl.voided, winners: [] });
         tx.set(doc(COL.secrets, raceId), { decision: { paid: pl.kept.reduce((a, p) => a + p.amount, 0), refunded: true } }, { merge: true });
