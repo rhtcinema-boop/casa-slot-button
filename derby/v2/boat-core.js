@@ -410,7 +410,7 @@
   const clampOdds = (o) => Math.min(ODDS_HI, Math.max(ODDS_LO, Math.round((Number(o) || ODDS_HI) * 10) / 10)); // 確定の倍率も 2〜40 倍に収める（2026-11-20 オーナー決定「40 倍で止める」。締切後の ±10% のずらしのあと）
   /* dayWins（2026-12-05 オーナー決定「案A」）: { 持ち主: その営業日にボートで当たったレースの数 }（boatStats/<営業日> の dw。競馬とは別に数える）。
      Core.WIN_CAP_DAY（5）回に達した人の券は、当たりを選ぶとき（組番ごとの枚数＝重み・候補）に数えない。払う額の計算（payAt・上限）には入れる＝自然にその組番が選ばれたら払う。テストのレースは数えない */
-  function decide(Engine, Outcome, race, secret, votes, cfg, salt, t, usedToday, bals, lateMaxMs, dayWins) { // lateMaxMs（2026-11-21 深夜 M5）: 映像を後ろへずらしてよい長さ（省くと 60 秒）
+  function decide(Engine, Outcome, race, secret, votes, cfg, salt, t, usedToday, bals, lateMaxMs, dayWins, capOpt) { // capOpt（5 回目）: { line, tuning }（LINE でない持ち主も上限の人と同じ扱い。競馬と同じ Core.lineGateOf） // lateMaxMs（2026-11-21 深夜 M5）: 映像を後ろへずらしてよい長さ（省くと 60 秒）
     const c = configOf(cfg), list = (votes || []).filter((v) => v && v.owner);
     const balOf = (o) => Math.min(BPT_MAX, Math.max(0, Number(bals && bals[o]) || 0));
     const capPay = Math.max(0, Math.min(c.capRace, c.capDay - Math.max(0, Number(usedToday) || 0))); // 払ってよい BPT（0 ＝ 1 日の上限を使い切った）
@@ -421,14 +421,22 @@
     /* 組番ごとの「持ち主と枚数」と、その人の空き（3,000 − 残り。noBpt ＝ BPT の券を全部返還にするときは、戻る分だけ空きが減る） */
     const holders = (noBpt) => { const H = {}; list.forEach((v) => { const room = Math.max(0, BPT_MAX - balOf(v.owner) - (noBpt ? betCount(betsOf(v)) * STAKE : 0)), fk = freeKey(v), b = noBpt ? {} : betsOf(v), ks = Object.keys(b); if (fk && ks.indexOf(fk) < 0) ks.push(fk); ks.forEach((k) => { (H[k] = H[k] || []).push([ticketsOn(v, k, noBpt), room]); }); }); return H; };
     const gainAt = (H, k, per) => (H[k] || []).reduce((a, x) => a + Math.min(x[0] * per, x[1]), 0); // その組番が当たったときに実際に増える分の合計（1 枚 per BPT）
-    const choose = (m, H) => Outcome.chooseCombo(Object.assign({}, input, { votes: Object.keys(m).sort().map((k) => { const p = k.split('-').map(Number); return { first: p[0], second: p[1], w: m[k] }; }), // 組番ごとの枚数のまま（券を 1 枚ずつ並べない）
+    const asVotes = (mm) => Object.keys(mm).sort().map((k) => { const p = k.split('-').map(Number); return { first: p[0], second: p[1], w: mm[k] }; });
+    const choose = (m, H) => Outcome.chooseCombo(Object.assign({}, input, xm && Object.keys(xm).length ? { extra: asVotes(xm) } : {}, { votes: asVotes(m), // extra（5 回目）: 当たりを選ぶときに数えない券（上限にだけ数える） // 組番ごとの枚数のまま（券を 1 枚ずつ並べない）
       payAt: (k, oddT) => { const tot = gainAt(H, k, Outcome.amountT(Math.min(Number(oddT) || 0, ODDS_HI * 10))); return { per: { _: tot }, total: tot }; } })); // 選ぶときも 40 倍で止めて数える（2026-11-21。確定の倍率は 40 倍で止まるので、44 倍で数えると目安より低く出た）
     const wouldPay = (ch, H) => (ch.combo == null ? 0 : gainAt(H, ch.combo, Outcome.payFor(clampOdds(ch.comboOdds))));
     const bptTickets = list.reduce((a, v) => a + betCount(betsOf(v)), 0);
-    const capped = (v) => !race.test && typeof Core.winCapped === 'function' && Core.winCapped(dayWins, v.owner), pick = list.some(capped) ? list.filter((v) => !capped(v)) : list; // 上限に達した人の券は重み・候補から外す（いなければ今までと同じ）
+    const lineGate = typeof Core.lineGateOf === 'function' && Core.lineGateOf(capOpt && capOpt.tuning, capOpt);
+    const capped = (v) => !race.test && typeof Core.winCapped === 'function' && (Core.winCapped(dayWins, v.owner) || (lineGate && !Core.isLineUid(v.owner)));
+    /* 上限に達した人（5 回目から LINE でない持ち主も）の券は重み・候補から外して extra（上限にだけ数える＝自然に選ばれたら払う）。いなければ今までと同じ。
+       候補に残る人が全体の半分より少なければ、全部の券を extra にして自然の抽選（競馬と同じ。5 回目） */
+    let pick = list.some(capped) ? list.filter((v) => !capped(v)) : list, xpick = list.filter(capped);
+    const naturalB = xpick.length > 0 && new Set(pick.map((v) => v.owner)).size * 2 < new Set(list.map((v) => v.owner)).size;
+    if (naturalB) { xpick = list; pick = []; }
+    let xm = xpick.length ? comboCounts(xpick, false) : null;
     let m = comboCounts(pick, false), H = holders(false), ch = choose(m, H), backAll = false, noPay = false;
     if (!race.test && wouldPay(ch, H) > capPay) {
-      if (bptTickets > 0) { backAll = true; m = comboCounts(pick, true); H = holders(true); ch = choose(m, H); } // 2) BPT の券を全部返還にして、無料の券だけで決め直す
+      if (bptTickets > 0) { backAll = true; m = comboCounts(pick, true); xm = xpick.length ? comboCounts(xpick, true) : null; H = holders(true); ch = choose(m, H); } // 2) BPT の券を全部返還にして、無料の券だけで決め直す
       if (wouldPay(ch, H) > capPay) noPay = true; // 3) 無料の券だけでも超える: 払い戻しなし
     }
     const mr = Object.assign({}, race.model, { exacta: race.exacta });
@@ -464,7 +472,7 @@
     return ({
       runAt, revealAt, endAt, result,
       hidden: Object.assign({ seed: fs.seed, order: fs.order, winSec, natural: fs.natural, runAt, revealAt }, inc ? { incident: inc } : {}),
-      decision: Object.assign({ reason: noPay ? 'cap_nopay' : ch.reason, target: input.target, cap, capPay, paid, nominal, lost: nominal - paid /* 3,000 で止まって消えた分 */, refunded, refundTickets, tickets: list.filter(freeKey).length + bptTickets, bpt: bptTickets, people: list.length, at: t }, backAll ? { bptBack: true } : {}, bad ? { badVotes: bad } : {}, list.some(capped) ? { winCap: { cap: Core.WIN_CAP_DAY, owners: new Set(list.filter(capped).map((v) => v.owner)).size, won: winners.filter((w) => capped({ owner: w.owner })).length } } : {}), // winCap: 案A の記録（持ち主の番号は書かない）
+      decision: Object.assign({ reason: noPay ? 'cap_nopay' : ch.reason, target: input.target, cap, capPay, paid, nominal, lost: nominal - paid /* 3,000 で止まって消えた分 */, refunded, refundTickets, tickets: list.filter(freeKey).length + bptTickets, bpt: bptTickets, people: list.length, at: t }, backAll ? { bptBack: true } : {}, bad ? { badVotes: bad } : {}, list.some(capped) ? { winCap: Object.assign({ cap: Core.WIN_CAP_DAY, owners: new Set(list.filter(capped).map((v) => v.owner)).size, won: winners.filter((w) => capped({ owner: w.owner })).length }, lineGate ? { line: true } : {}, naturalB ? { natural: true } : {}) } : {}), // winCap: 案A の記録（持ち主の番号は書かない）
       winners, refunds, refunded, paid,
     });
   }
