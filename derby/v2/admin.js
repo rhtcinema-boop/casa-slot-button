@@ -373,13 +373,13 @@
   const TH = () => window.DerbyTvHealth || null;
   function healthHtml(x) {
     const T = TH(); if (!T) return '';
-    const L = T.label(x.h);
+    const L = T.label(T.clean ? T.clean(x.h) : x.h); // 2026-12-05 5 回目: 名乗りの調子（h）は誰でも書ける。形の合わない物は「情報なし」として扱う（中の文字を画面に入れない）
     if (!L.has) return '<div class="tvh none"><small>' + esc(L.text) + '</small></div>';
     const big = (lv, n, word, name, title) => '<span class="sc lv-' + lv + '"' + (title ? ' title="' + esc(title) + '"' : '') + '><b>' + (n == null ? '—' : n) + '<i>点</i></b><small>' + esc(name) + ' ' + esc(word) + '</small></span>';
     const r = L.race;
     return '<div class="tvh">' + big(L.sig.lv, L.sig.score, L.sig.word, '電波', '直近 5 分') + (L.sig.cut ? '<span class="chip cut">切れていた</span>' : '') +
       (r ? big(r.lv, r.score, r.word, 'なめらかさ', '直近のレース') + (r.avgN > 1 ? '<span class="avg">直近 ' + r.avgN + ' レースの平均 <b>' + r.avg + '点</b></span>' : '') : '<span class="sc lv-none"><b>—</b><small>なめらかさ まだレースなし</small></span>') +
-      '<small class="hd">' + esc(L.net) + (r ? '<br>' + esc(r.text) + (r.last.off ? '・レース中に切れていた ' + r.last.off + '秒' : '') : '') + '<br>' + esc(L.vid) + '</small></div>';
+      '<small class="hd">' + esc(L.net) + (r ? '<br>' + esc(r.text) + (r.last.off ? '・レース中に切れていた ' + esc(Number(r.last.off) || 0) + '秒' : '') : '') + '<br>' + esc(L.vid) + '</small></div>';
   }
   function healthStores(tvs) { // 店ごとの 1 行（いちばん悪いテレビに合わせる）
     const T = TH(); if (!T) return '';
