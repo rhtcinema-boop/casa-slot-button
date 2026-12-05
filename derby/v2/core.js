@@ -973,7 +973,15 @@
      テストのレース・テストの店の票: 本物の票があるときは決め方に入れない。当たりは作らない（winners には test つきで出す。スマホは「テストなので受け取りはありません」）
      recent（2026-10-31。直近の当たり端末）: recentWinners の答え { races, devices }（調整の noRepeatWin がオンで本物のレースのときに呼ぶ側が読んで渡す）。
        読めなかったときは { error: '…' }（決まりを使わずに決める＝レースは止めない。decision.noRepeat.error に残す）。null・省略 ＝ 使わない */
-  function decideRace(Engine, Outcome, race, secret, votes, tuning, salt, t, usedToday, recent) {
+  /* ---------- 1 人の 1 営業日の当たりは WIN_CAP_DAY 回まで（2026-12-05 オーナー決定「案A」。締切直前に票の並びを見て選ぶ攻めへの対策） ----------
+     dayWins: { 持ち主（ownerOf ＝ LINE の番号 LU… か端末の uid）: その営業日（朝 5 時の区切り）に当たったレースの数 }（競馬とボートは別。呼ぶ側がその日の集計の書類から渡す）。
+     上限に達した人の本物の票は、当たりを選ぶとき（決め方の重み・候補）に数えない＝1 台で番号が多いスマホの票（extra）と同じ扱い（上限にだけ数える・自然にその組み合わせが選ばれたら払う）。
+     テストのレース・テストの票は数えない。noRepeatWin（直近の当たり端末）のオン・オフとは別で、いつも効く。上限に達した人がいなければ今までとまったく同じ入力＝同じ結果 */
+  const WIN_CAP_DAY = 5;
+  function winCapped(dayWins, owner) { return !!dayWins && owner != null && (Number(dayWins[owner]) || 0) >= WIN_CAP_DAY; }
+  // 1 レースの当たりで、その日の数に足す持ち主（テストでない当たり。同じ人の 2 票目・追加の券は 1 回）
+  function winOwners(payouts) { const o = {}; (payouts || []).forEach((p) => { if (!p || p.test || p.status === 'void') return; const k = ownerOf(p); if (k) o[k] = 1; }); return Object.keys(o).sort(); }
+  function decideRace(Engine, Outcome, race, secret, votes, tuning, salt, t, usedToday, recent, dayWins) {
     const T = tuningOf(tuning);
     const list = (votes || []).filter((v) => v && v.first != null && v.second != null && v.bptBack !== true).sort((a, b) => (a.vid < b.vid ? -1 : 1)); // 順番で結果が変わらないように。bptBack: もう BPT を戻した追加の券（2026-11-20。追加の券が無ければ今までと同じ）
     const isT = (v) => !!v.test || !!race.test;
@@ -984,7 +992,8 @@
     /* 直近の当たり端末（2026-10-31）: その端末の本物の票は当てない（input.block。多いスマホの票でもこちらが先） */
     const NR = noRepeatOf(T), useNR = NR.on && !race.test && !!recent && !recent.error, recentDev = useNR && recent.devices ? recent.devices : null;
     const isBlocked = (v) => { if (!recentDev || isT(v)) return false; const o = ownerOf(v); return o != null && Object.prototype.hasOwnProperty.call(recentDev, o); };
-    const honest = basis.filter((v) => !isHeavy(v) && !isBlocked(v)), extra = basis.filter((v) => isHeavy(v) && !isBlocked(v)), block = basis.filter(isBlocked); // 外す票が無ければ今までと同じ honest・extra
+    const isCapped = (v) => !isT(v) && !race.test && winCapped(dayWins, ownerOf(v)); // 1 日の当たりが上限の人（2026-12-05 案A）
+    const honest = basis.filter((v) => !isHeavy(v) && !isCapped(v) && !isBlocked(v)), extra = basis.filter((v) => (isHeavy(v) || isCapped(v)) && !isBlocked(v)), block = basis.filter(isBlocked); // 外す票が無ければ今までと同じ honest・extra
     const t0 = Date.now(), cap = real.length ? effectiveCap(T, usedToday, !!race.big) : 0, er = engineRace(race); // テストの票だけのときは払わないので上限は見ない
     const incident = incidentFor(Outcome, salt, race.id, T, (race.horses || []).length || 6, race.horses); // 脱落（2026-11-04）: 走りにも入れる（その馬は最後）
     if (incident) er.incident = incident;
@@ -1004,7 +1013,7 @@
     if (cap > 0 && real.some(isExtra)) {
       const ch0 = Outcome.chooseCombo(input), n0 = ch0.combo == null ? 0 : real.filter((v) => comboOf(v) === ch0.combo).length, would = n0 ? n0 * payFor(ch0.comboOdds) : 0;
       if (would > cap) {
-        const backs = real.filter(isExtra), out = decideRace(Engine, Outcome, race, secret, (votes || []).filter((v) => !isExtra(v)), tuning, salt, t, usedToday, recent);
+        const backs = real.filter(isExtra), out = decideRace(Engine, Outcome, race, secret, (votes || []).filter((v) => !isExtra(v)), tuning, salt, t, usedToday, recent, dayWins);
         out.bptBack = backs.map((v) => ({ vid: v.vid, owner: ownerOf(v) }));
         out.decision.bptBack = { tickets: backs.length, why: 'cap', combo: ch0.combo, would, cap };
         out.participants = countVotes(list); // 人気の数は投票のときのまま（返還した券も入れる）
@@ -1045,8 +1054,9 @@
     winners.sort((a, b) => b.amount - a.amount || (a.storeId < b.storeId ? -1 : a.storeId > b.storeId ? 1 : a.bill < b.bill ? -1 : 1));
     decision.paid = paid; decision.paidReal = paid; decision.winners = winners.length; decision.votes = real.length; decision.testVotes = list.length - real.length;
     const xv = real.filter(isExtra).length; if (xv) decision.extraTickets = xv; // 追加の券の数（2026-11-18。votes は券の数＝追加の券も入る）
-    if (extra.length) { // 1 台で番号が多いスマホ（管理のオーナー用・記録）
-      decision.manyBills = Object.keys(heavy).sort().map((o) => ({ dev: shortDev(o), bills: heavy[o] })); decision.manyBillVotes = extra.length;
+    { const capO = {}; basis.forEach((v) => { if (isCapped(v)) capO[ownerOf(v)] = 1; }); const n = Object.keys(capO).length; if (n) decision.winCap = { cap: WIN_CAP_DAY, owners: n, votes: basis.filter(isCapped).length, won: payouts.filter((x) => capO[x.owner]).length }; } // 案A（記録。持ち主の番号は書かない）
+    if (extra.some(isHeavy)) { // 1 台で番号が多いスマホ（管理のオーナー用・記録）
+      decision.manyBills = Object.keys(heavy).sort().map((o) => ({ dev: shortDev(o), bills: heavy[o] })); decision.manyBillVotes = extra.filter(isHeavy).length;
       decision.manyBillPaid = payouts.filter((x) => x.flag === 'many_bills').reduce((a, x) => a + x.amount, 0); decision.maxBills = T.maxBillsPerDevice;
     }
     /* 直近の当たり端末（2026-10-31。管理のオーナー用・記録）: races＝数えるレースの数（調整）・counted＝実際に見たレース・recent＝その中で当たった端末の数・
@@ -1199,6 +1209,6 @@
     tuneOf, engineRace, raceBase, oddsFor, buildRace, visibleTo, canVote, currentRaceFor, openRaceFor, popularCombos, publicRace, stateFor, todayRaces, voteWindow, votingOpen, manualStages,
     BILL_RE, cleanBill, cleanNick, cleanPair, cleanVote, voteId, parseVoteId, baseVid, comboOf, countVotes, BPT_PER_TICKET, TICKETS_MAX, EXTRA_MAX, BPT_MAX, bptBackSpent, bptBackSplit, extraVid, isExtra, bptBalance, bptWeek, BPT_WEEK0, extraCount, extraLeft, bptBackPlan, ticketsOf, secondOk, bonusKey, bonusDevKey, bonusDeviceOk, bonusOk, devicePlan, stampOf, stampResult, stampGain, stampsForRace, stampBalance, stampAward, STAMP_HIST, mergeWinners, parseCode, voteView, payFor, payoutView, sortWins,
     effectiveCap, decideRace, ownerOf, shortDev, maxBillsOf, billsByOwner, manyBillOwners, NOREPEAT_MAX, NOREPEAT_DEFAULT, NOREPEAT_LOOKBACK_MS, NOREPEAT_PAGE_EXTRA, NOREPEAT_PAGES, noRepeatOf, recentRaces, recentWinners, bigStoreOf, abuseReport, winnersView, winnersFrom, unpaidByStore, UNPAID_HOLD_MAX_MS, voidPlan, pidFor, tvAutoPlan, deciderStall, deciderStallText, DECIDER_STALE_MS, DECIDER_MISS_MS,
-    CUE_KEYS, DEFAULT_CUES, cuesOf, cuesFor, withoutCues, comboRanks, publicParticipants, DEFAULT_INCIDENT, SCRATCH_EXTRA_SEC, incidentTuning, incidentFor,
+    CUE_KEYS, DEFAULT_CUES, cuesOf, cuesFor, withoutCues, comboRanks, publicParticipants, WIN_CAP_DAY, winCapped, winOwners, DEFAULT_INCIDENT, SCRATCH_EXTRA_SEC, incidentTuning, incidentFor,
     TV_GAMES, tvGameOf, tvSwitchDoc, TV_QUALITIES, tvQualityOf, TV_STRIP_KEYS, TV_STRIP_A, TV_STRIP_B, tvStripOf, tvStripCode, PW_CHARS, genTvPassword };
 });
