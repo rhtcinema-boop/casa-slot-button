@@ -1,0 +1,14 @@
+/* casa BINGO スタッフだけの足し分（2026-12-06）。土台は競馬の v2/staff.css。 */
+.top .crest .bname { font-size: 20px; font-weight: 900; letter-spacing: .06em; color: #fff; }
+.dockbar.one { grid-template-columns: minmax(0, 1fr); }
+.nextrow .nl1 b { color: var(--cream); font-size: 18px; font-weight: 900; font-variant-numeric: tabular-nums; }
+/* ビンゴの行: 会計番号・額が無いので、左は「ビンゴ」の札、名前を大きく */
+.win.bg .wl { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "bill nk" "bill meta"; }
+.win.bg .bill { min-width: 0; padding: 6px 10px; border-radius: 10px; font-size: 15px; line-height: 1.2; letter-spacing: .06em; background: linear-gradient(180deg, var(--cream), var(--gold2)); color: #1a1408; }
+.win.bg.paid .bill, .win.bg.expired .bill { font-size: 13px; min-width: 0; background: none; border: 1px solid var(--line); color: var(--dim); }
+.win.bg .nk { font-size: 22px; font-weight: 900; }
+.win.bg.paid .nk, .win.bg.expired .nk { font-size: 17px; font-weight: 700; }
+.win.bg .prize { display: block; color: var(--cream); font-weight: 700; }
+.histl .win { padding: 8px 12px; }
+.sheet .hday { text-align: center; white-space: nowrap; align-self: center; }
+.sheet .row2.nav3 { grid-template-columns: 1fr auto 1fr; align-items: center; border-top: 0; padding-top: 0; }
