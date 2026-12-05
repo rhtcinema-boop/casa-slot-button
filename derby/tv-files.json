@@ -163,18 +163,18 @@
   },
   {
    "path": "art/voice-boat/ann.json",
-   "size": 1364,
-   "sha256": "8ece9b4f6ad5659f83480956903f897d82b4da7dcfbfefe18d04cc74a9ed26e5"
+   "size": 1365,
+   "sha256": "7fc12413088e7ddfeb751d22a6b7ba52a9fdb1ad8b3770cdebf3f8eb4691c8b1"
   },
   {
    "path": "art/voice-boat/ann.m4a",
-   "size": 173705,
-   "sha256": "78563d11b40cd4485e8e5af29eb53258d215ee8e4e0f23a6545f619d385e43a6"
+   "size": 217351,
+   "sha256": "f8705bca7f3d958eee9f9e07450849e3db418e738e1633bf266289a52cc17f55"
   },
   {
    "path": "art/voice-boat/announce.m4a",
-   "size": 3046276,
-   "sha256": "68576ac2e6113d680503b9c60470080c4ceea198e6913de59a40cdc2de6945e4"
+   "size": 3407747,
+   "sha256": "c82a131f76c03e29fb4964d4ae4d8450a60ef3191723491909a6e7cd9d2ea8b8"
   },
   {
    "path": "art/voice-boat/buzzer.m4a",
@@ -193,8 +193,8 @@
   },
   {
    "path": "art/voice-boat/index.json",
-   "size": 27394,
-   "sha256": "f661f5fa83832363e9856afcb7f14a504ec975d02911a3fd30031b8fc051e640"
+   "size": 27434,
+   "sha256": "db6399b97c843d433fdc302bd18c56a512df19d6423acdef9d48bb4e5729a719"
   },
   {
    "path": "art/voice/c.m4a",
@@ -213,13 +213,13 @@
   },
   {
    "path": "art/voice/index.json",
-   "size": 41100,
-   "sha256": "b42cdbff39b93c91f704927e38a2c91bcca137dba70209e7c723e71d9386f859"
+   "size": 42234,
+   "sha256": "76c5680a8a5886892c78f484b05817bbef383441cd099c175a703ec6fe19cae2"
   },
   {
    "path": "art/voice/n.m4a",
-   "size": 459592,
-   "sha256": "f59a0a642c0755dd386ae75e203501b47cdea4f96da4da66be18c856c60e19eb"
+   "size": 542195,
+   "sha256": "fb69c62ad39b5eef3c47407a72e8ae601c8182c55614a5d7ee29749f1a25f97a"
   },
   {
    "path": "art/voice/x.m4a",
@@ -233,8 +233,8 @@
   },
   {
    "path": "boat/boat3d.js",
-   "size": 127872,
-   "sha256": "9844aa52804b8286c14774815670cd6b97824b6add92de998573c3c36195a36f"
+   "size": 129766,
+   "sha256": "a92afe7541c407cf3a10a3b594c39d3a2d98006bd2f82fdaa1d98ba596b6b6a3"
   },
   {
    "path": "boat/course.js",
@@ -258,23 +258,23 @@
   },
   {
    "path": "boat/race-boat.js",
-   "size": 144691,
-   "sha256": "a499cdcc1bcc0636125b8f313d11a15375682c61fa8dfdbac882cda11e8e189c"
+   "size": 148794,
+   "sha256": "f90d1bcc3323769a22bc5e35a6d7b82d2a389cfeb1d0ab3587a2839b84c5b741"
   },
   {
    "path": "boat/sound.js",
-   "size": 31774,
-   "sha256": "b941b615560c87c694ee4e751f59e50b861229fc742df548c07206c468b02799"
+   "size": 38006,
+   "sha256": "716d7f3c9e057eece9c35b2d6a1be8b5440b549b9e87351fde86ffd5f51ea260"
   },
   {
    "path": "boat/venue3d.js",
-   "size": 94216,
-   "sha256": "4df4a94807eb48b83d7cac03e6af1ca6e981cd580375bbe9c86684c0a9f4cee6"
+   "size": 95715,
+   "sha256": "9d066cfb56e94233634bfc4541472659f39fabc6743a467e11d185c8d32f8ad7"
   },
   {
    "path": "css/style.css",
-   "size": 50028,
-   "sha256": "6ba6fd7949c9fad948e64674c23aaf99b24fa4e386a4a9933ce06bce51040ccf"
+   "size": 50174,
+   "sha256": "b8a5e510259023a8aac43899b9024867251aa6fe25e6eba1110c1e9ae90e6172"
   },
   {
    "path": "icon-derby-180.png",
@@ -283,8 +283,8 @@
   },
   {
    "path": "index.html",
-   "size": 29867,
-   "sha256": "d462c7330d664d70ca6480b1a91fd50e65130462babccebc63726e61c4a8e910"
+   "size": 32259,
+   "sha256": "be67b68c4fecece28e9b2506f8bfedcb1b07d5374eabe3bb048cb86e6c040dc2"
   },
   {
    "path": "js/audio.js",
@@ -303,13 +303,13 @@
   },
   {
    "path": "js/commentary.js",
-   "size": 60967,
-   "sha256": "d57b858887bceeab6a358dc40b6f2665d717985f1341f357164e1aae47a37d0e"
+   "size": 65938,
+   "sha256": "47b0a3233bf7021b1583945cce39329cfd0306bffa97a87f632a888581901706"
   },
   {
    "path": "js/engine.js",
-   "size": 41938,
-   "sha256": "51fac656bbb3e151753528f663afcda56ba55271b3e6be067feb06695edb2b11"
+   "size": 42118,
+   "sha256": "3ee07e5914dc9da1a73979a715ec5a4ef93a001d8e356d376ab09bf3c107bc04"
   },
   {
    "path": "js/game.js",
@@ -363,8 +363,8 @@
   },
   {
    "path": "js/race3d.js",
-   "size": 265354,
-   "sha256": "9db0a1ae43ec8622ae223d5a6f1eaf716980a5a9dfa47c2ba49a4d8ab3c299c2"
+   "size": 265741,
+   "sha256": "b15e647cc1b123819f602f46c61734b125a59107b592448e165607062d3c163c"
   },
   {
    "path": "js/splash3d.js",
@@ -398,33 +398,33 @@
   },
   {
    "path": "v2/boat-core.js",
-   "size": 59973,
-   "sha256": "90eae742c48726f203e236f84f07b91847106d4fdb7f9450961e22682f1b027c"
+   "size": 62525,
+   "sha256": "e789c62f3861298f681916dfaa7c72f204f88787a1dc0b742e2f079475d07d1a"
   },
   {
    "path": "v2/boat-firestore.js",
-   "size": 58153,
-   "sha256": "2d606170052bf51fb0cbf5ea600c98e9e27c8b593c46d636fef4c52dfb7188e2"
+   "size": 63273,
+   "sha256": "a20c8e301372f41c995aa0a2986088880b463253e2d737d37f9d40008f73ccb7"
   },
   {
    "path": "v2/client-firestore.js",
-   "size": 198103,
-   "sha256": "7f867021720b59a7f7839f1df2f2bd24c49e65cc2d793a78480fab54504223a9"
+   "size": 262365,
+   "sha256": "ca939402ab6cc9854841bdfac6302b4d59208947f36133404842da8042eb800a"
   },
   {
    "path": "v2/client.js",
-   "size": 38439,
-   "sha256": "ca4b877eabecfa2830f7c6d224fcde755d6ccc14fef05fd59061f472a5882e54"
+   "size": 40271,
+   "sha256": "b13a62bded812ea62bf6db9c907fb79148ff9ca11a8314e29ae1142a06dc9225"
   },
   {
    "path": "v2/config.js",
-   "size": 1823,
-   "sha256": "e8275b52eb9989476fd519b26ae66670d19adf94671a3d643b649e4b6c0d8cd6"
+   "size": 2586,
+   "sha256": "903489ee88a3d5bfd57e890134af8d9ab1398fec00f4fcf045d71fb0185ce666"
   },
   {
    "path": "v2/core.js",
-   "size": 139321,
-   "sha256": "ebec7211f6acad9d6a97fb1187f3c675a78a06d0455dc42ecac5aa6b26591113"
+   "size": 147188,
+   "sha256": "43021ebe0a1ef01bac13b2102bb059a21986192d1b98706dfed3fdec4b9a832c"
   },
   {
    "path": "v2/form.js",
@@ -438,8 +438,8 @@
   },
   {
    "path": "v2/outcome.js",
-   "size": 31170,
-   "sha256": "5b4ae3bfe6bf22decb335927cc446f3f3cc721c04a07b2c0cb46587bf2df702a"
+   "size": 38609,
+   "sha256": "c45a2381ca9a0c3f787f8d81b3e0461e59acb828707e80d27c52b0897358a75f"
   },
   {
    "path": "v2/qr.js",
@@ -448,23 +448,23 @@
   },
   {
    "path": "v2/tv-boat.css",
-   "size": 52020,
-   "sha256": "18521dd2d0f20ddedef5b05d22961043b47e7d80c6ec6e67a0863b5385baeb95"
+   "size": 62776,
+   "sha256": "a96c3ad46eccd6503c57ef99d170fd2f27d28411ae8ab4a3db3fadd48a4bb644"
   },
   {
    "path": "v2/tv-boat.js",
-   "size": 109489,
-   "sha256": "1e72d8e2ab2b909fcaae9f0008c1217c75115e329ac82eb899fa90dea33ac5e6"
+   "size": 113444,
+   "sha256": "d8fd80d68dd1e18b7131b7b4b99ef7ae49db93976745888d59237401571c9b26"
   },
   {
    "path": "v2/tv.css",
-   "size": 168343,
-   "sha256": "5ca7ac01e305628c670988fb3a36f603a87eed4cb079fe593fb053ed9ca59c9c"
+   "size": 176358,
+   "sha256": "9a577b50d17f4bc9637394dcb0eda6d92ed0c316ffa2f3dbbf3c3e0daefb0937"
   },
   {
    "path": "v2/tv.js",
-   "size": 160510,
-   "sha256": "9403e278a7cf08b2a37c98eaa97ddb0ffddcc92ca7e1513fb0e861ded9585b9f"
+   "size": 162862,
+   "sha256": "1edb93c1fdb1527102cfc600a943a65ea194ce76f8d17e5f6269b5c88739f767"
   },
   {
    "path": "v2/tvhealth.js",
@@ -473,18 +473,23 @@
   },
   {
    "path": "v2/tvswitch.js",
-   "size": 28825,
-   "sha256": "e364a683ac1466d50dfa38ac129f65d16b3c965714d190b0dcbd77e05c66bbd8"
+   "size": 29101,
+   "sha256": "e7dc825be06b505c1b000c63ecdc2f0bee9eb7e2339e7e0ffefac392f4831dd8"
   },
   {
    "path": "v2/watch.css",
-   "size": 18168,
-   "sha256": "19bdbe3243d7ea636e2fb0de557051cc057c5f1f066dcdf836fd41f9a6399b0b"
+   "size": 20433,
+   "sha256": "f3b6726be1ba7f1f8a0c43436e65fb872ae16b3dfe7726ace85debe39bfd4685"
   },
   {
    "path": "v2/watch.js",
-   "size": 26137,
-   "sha256": "99fc003519ead62d7b6215cd47f1a1ce600744509cd56aaeb9c27b7f964862e7"
+   "size": 26636,
+   "sha256": "5ea2941920a897160168122ba534959072402f8e66f83af5a37470c7d3065fea"
+  },
+  {
+   "path": "v2/tv-sound-guard.js",
+   "size": 19509,
+   "sha256": "075ac72c72da5e324f31a437e6c0fd14fd59e33903234ef1ca3a19ff040d1260"
   }
  ]
 }
