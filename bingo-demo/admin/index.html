@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0B101B">
+<meta name="robots" content="noindex">
+<title>casa BINGO 管理</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&display=swap">
+<link rel="stylesheet" href="../v2/admin.css"><!-- 競馬・競艇の管理画面の見た目をそのまま使う（ここには書き込まない） -->
+<link rel="stylesheet" href="admin-bingo.css">
+</head>
+<body>
+<!-- casa BINGO の管理画面（デモ・2026-12-06）: 本番にはつながない。模擬クラウド（BingoClient）だけ。
+     いちばん上のゲームのタブに casa BINGO を足した形の見本（ほかのゲームのタブはデモでは押せない） -->
+<nav class="games" id="games"><a data-game="slot" aria-disabled="true">casa SLOT</a><a data-game="derby" aria-disabled="true">casa DERBY</a><a data-game="bingo" class="cur" aria-current="page">casa BINGO</a><a data-game="boat" aria-disabled="true">casa BOAT</a></nav>
+<header><h1 class="logo-h1"><b class="bingo-name">casa BINGO</b><span>管理</span></h1><span class="sp"></span><small id="clock"></small><small id="who" class="chip info">デモ</small></header>
+<nav class="tabs" id="tabs">
+  <button data-tab="today" class="on">今日</button><button data-tab="config">設定</button><button data-tab="stats">集計</button>
+</nav>
+<main id="main" class="wide"><div class="empty">つないでいます</div></main>
+<div id="toast" role="status"></div>
+<script src="../bingo-core.js"></script>
+<script src="../bingo-server.js"></script>
+<script src="../bingo-client.js"></script>
+<script src="admin-bingo.js"></script>
+</body>
+</html>
