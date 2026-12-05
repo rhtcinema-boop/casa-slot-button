@@ -1,0 +1,93 @@
+/* casa BINGO デモの舞台（2026-12-06）。明るい地（ゲームの画面と同じ世界）。パソコン幅は全部並べる、スマホ幅は 1 つずつ切り替え。 */
+:root { --ink: #1b2a4a; --sub: #5b6885; --line: #d9ccaa; --bg: #fff6dc; --card: #fffdf6; --red: #e8413c; --gold: #f5b921; --navy: #1b2a4a; --sat: env(safe-area-inset-top, 0px); --sab: env(safe-area-inset-bottom, 0px); }
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; background: var(--bg); color: var(--ink); font: 500 14px/1.5 "Noto Sans JP", "Hiragino Sans", "Yu Gothic", sans-serif; word-break: keep-all; overflow-wrap: anywhere; }
+button { font: inherit; color: inherit; cursor: pointer; }
+#wrap { position: fixed; inset: 0; display: flex; flex-direction: column; background: radial-gradient(1200px 500px at 50% -10%, #fffef5, rgba(255, 254, 245, 0) 70%), var(--bg); }
+
+/* 上の操作の帯 */
+#bar { flex: none; padding: calc(var(--sat) + 8px) 12px 8px; background: var(--card); border-bottom: 2px solid var(--line); display: flex; flex-direction: column; gap: 6px; z-index: 5; }
+#bar .r1 { display: flex; align-items: baseline; gap: 14px; min-width: 0; }
+.ttl { font-size: 20px; font-weight: 900; letter-spacing: .02em; white-space: nowrap; }
+.ttl span { margin-left: 8px; padding: 1px 9px; border-radius: 999px; background: var(--red); color: #fff; font-size: 12px; font-weight: 900; vertical-align: 3px; }
+#st { flex: 1 1 auto; min-width: 0; display: flex; flex-wrap: wrap; gap: 0 16px; justify-content: flex-end; font-weight: 700; color: var(--sub); font-variant-numeric: tabular-nums; white-space: nowrap; }
+#st b { color: var(--ink); font-weight: 900; font-size: 16px; margin: 0 2px; }
+#st .clk b { font-size: 20px; }
+#st .hot, #st .hot b { color: var(--red); }
+#st i { font-style: normal; } #st .sm { display: none; }
+#bar .r2 { display: flex; align-items: flex-end; gap: 10px; flex-wrap: wrap; }
+#more { display: contents; }
+.grp { display: flex; flex-direction: column; gap: 2px; }
+.grp small { font-size: 11px; font-weight: 700; color: var(--sub); line-height: 1.2; }
+.seg { display: inline-flex; border: 2px solid var(--navy); border-radius: 12px; overflow: hidden; background: #fff; }
+.seg button { height: 36px; min-width: 52px; padding: 0 12px; border: 0; background: transparent; font-weight: 900; font-size: 14px; white-space: nowrap; }
+.seg button + button { border-left: 2px solid var(--navy); }
+.seg button.on { background: var(--navy); color: #fff; }
+.seg button:active, #bar .r2 > button:active, #more > button:active { transform: translateY(1px); }
+#bar .r2 > button, #more > button { height: 40px; padding: 0 16px; border-radius: 12px; border: 2px solid var(--navy); background: #fff; font-weight: 900; font-size: 14px; white-space: nowrap; box-shadow: 0 3px 0 var(--navy); }
+#bar .r2 > button.hot { background: linear-gradient(180deg, #ffd84d, var(--gold)); }
+#resetBtn { margin-left: auto; }
+.fxrow { display: flex; gap: 8px; align-items: center; }
+#fx { height: 40px; min-width: 196px; padding: 0 30px 0 12px; border-radius: 12px; border: 2px solid var(--navy); background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%231b2a4a' stroke-width='2'/%3E%3C/svg%3E") no-repeat right 10px center / 12px 8px; color: var(--ink); font: inherit; font-weight: 900; font-size: 14px; -webkit-appearance: none; appearance: none; cursor: pointer; }
+#labLink { height: 40px; display: inline-flex; align-items: center; padding: 0 12px; border-radius: 12px; border: 2px solid var(--navy); background: #fff; color: var(--ink); font-weight: 900; font-size: 14px; white-space: nowrap; text-decoration: none; }
+#bar button:disabled { opacity: .45; pointer-events: none; }
+.moreBtn, .moreClose { display: none; }
+
+/* 画面を並べる所 */
+#tabs { display: none; }
+#stage { flex: 1 1 auto; min-height: 0; position: relative; }
+.pane { position: absolute; display: flex; flex-direction: column; min-width: 0; }
+.pane .head { flex: none; height: 28px; display: flex; align-items: center; gap: 8px; padding: 0 2px; font-weight: 900; font-size: 13px; white-space: nowrap; }
+.pane .head { overflow: hidden; } .pane .head span { min-width: 0; overflow: hidden; text-overflow: ellipsis; } .pane .head .dot, .pane .head button { flex: none; }
+.pane .head .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--red); }
+.pane .head button { margin-left: auto; height: 24px; padding: 0 10px; border-radius: 999px; border: 1.5px solid var(--navy); background: #fff; font-size: 12px; font-weight: 700; }
+.pane .view { flex: 1 1 auto; min-height: 0; position: relative; overflow: hidden; border-radius: 14px; background: #fff; border: 3px solid var(--navy); box-shadow: 0 6px 0 rgba(27, 42, 74, .18); }
+.pane.tv .view { border-radius: 10px; border-width: 5px; background: #000; }
+.pane.phone .view, .pane.staff .view { border-radius: 20px; }
+.pane iframe { position: absolute; left: 0; top: 0; border: 0; transform-origin: 0 0; background: #fff; display: block; }
+.pane.zoom { z-index: 20; }
+#scrim { position: absolute; inset: 0; z-index: 15; background: rgba(255, 246, 220, .94); }
+#scrim[hidden] { display: none; }
+
+#toast { position: fixed; left: 50%; bottom: calc(var(--sab) + 24px); transform: translate(-50%, 16px); opacity: 0; transition: .2s; z-index: 60; width: max-content; max-width: calc(100vw - 32px); padding: 10px 18px; border-radius: 12px; background: var(--navy); color: #fff; font-weight: 700; font-size: 14px; text-align: center; pointer-events: none; }
+#toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+/* スマホ幅: 画面を 1 つずつ切り替える */
+@media (max-width: 899px) {
+  #bar { padding: calc(var(--sat) + 6px) 10px 8px; gap: 6px; }
+  .ttl { font-size: 15px; }
+  .ttl span { font-size: 11px; margin-left: 6px; }
+  #bar .r1 { align-items: center; gap: 8px; }
+  #st { gap: 0 10px; font-size: 12px; }
+  #st b { font-size: 14px; } #st .clk b { font-size: 16px; }
+  #st .opt, #st .lg, #nextBtn .lg { display: none; } #st .sm { display: inline; }
+  #st { flex: 0 1 auto; margin-left: auto; justify-content: flex-start; flex-wrap: nowrap; overflow: hidden; gap: 0 7px; font-size: 11px; }
+  #st b { font-size: 13px !important; } #st .clk b { font-size: 15px !important; margin-left: 0; }
+  .fxrow { gap: 8px; } #fx { flex: 1 1 auto; min-width: 0; height: 46px; } #labLink { height: 46px; padding: 0 16px; }
+  /* テレビのタブ: 下の空きに「ほかの操作」をそのまま並べる（開く・閉じるは要らない） */
+  body.tvtab #more { display: flex; box-shadow: none; border-top: 2px solid var(--line); border-radius: 0; z-index: 4; padding-top: 12px; gap: 10px; }
+  body.tvtab .moreBtn, body.tvtab .moreClose { display: none; }
+  body.tvtab .tvtip { display: none; }
+  #bar .r2 { flex-wrap: nowrap; gap: 8px; align-items: stretch; }
+  #bar .r2 > .grp small { display: none; }
+  #bar .r2 > .grp .seg button { height: 40px; min-width: 0; padding: 0 9px; font-size: 13px; }
+  #bar .r2 > button { flex: 1 1 auto; min-width: 0; padding: 0 8px; font-size: 13px; }
+  .moreBtn { display: block; flex: 0 0 auto !important; }
+  #more { display: none; position: fixed; left: 0; right: 0; bottom: 0; z-index: 50; flex-direction: column; gap: 12px; padding: 16px 16px calc(var(--sab) + 16px); background: var(--card); border-top: 3px solid var(--navy); border-radius: 20px 20px 0 0; box-shadow: 0 -12px 40px rgba(27, 42, 74, .3); }
+  #more.open { display: flex; }
+  #more .seg { display: flex; } #more .seg button { flex: 1 1 0; height: 44px; min-width: 0; padding: 0 4px; }
+  #more > button { height: 46px; }
+  #resetBtn { margin-left: 0; }
+  .moreClose { display: block; box-shadow: none !important; border-color: var(--line) !important; }
+  #tabs { flex: none; display: flex; gap: 4px; padding: 6px 8px; background: var(--bg); }
+  #tabs button { flex: 1 1 0; min-width: 0; height: 36px; padding: 0; border-radius: 10px; border: 2px solid var(--line); background: #fff; font-size: 12px; font-weight: 900; white-space: nowrap; color: var(--sub); }
+  #tabs button.on { border-color: var(--navy); background: var(--navy); color: #fff; }
+  .pane { visibility: hidden; pointer-events: none; }
+  .pane.cur { visibility: visible; pointer-events: auto; }
+  .pane .head { display: none; }
+  .pane .view { border-radius: 0 !important; border-width: 0 !important; box-shadow: none; background: var(--bg); }
+  .pane.tv .view { background: var(--bg); }
+  .pane.tv iframe { box-shadow: 0 0 0 3px var(--navy); }
+  .tvtip { position: absolute; left: 0; right: 0; text-align: center; font-size: 13px; font-weight: 700; color: var(--sub); }
+}
+@media (min-width: 900px) { .tvtip { display: none; } }
