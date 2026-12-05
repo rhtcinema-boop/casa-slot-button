@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>casa BINGO 発表の演出 見くらべ</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@700;900&display=swap">
+<link rel="stylesheet" href="fx/fx.css">
+<style>
+  /* 見くらべ用のページ（朝オーナーが演出を選ぶ）。本番・模擬クラウドにはつながない。演出の部品（fx/）をそのまま流すだけ */
+  html, body { margin: 0; height: 100%; background: #fff8ea; color: #14254f; font-family: "Noto Sans JP", "Hiragino Sans", "Yu Gothic", sans-serif; font-weight: 700; overflow: hidden; }
+  #bar { position: absolute; left: 0; right: 0; top: 0; box-sizing: border-box; padding: 10px 14px 8px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; background: #fff; border-bottom: 3px solid #14254f; z-index: 5; }
+  #bar .fxs { display: flex; flex-wrap: wrap; gap: 8px; }
+  #bar button { font: inherit; font-weight: 900; font-size: 18px; height: 48px; padding: 0 18px; border-radius: 14px; border: 3px solid #14254f; background: #fff8ea; color: #14254f; cursor: pointer; white-space: nowrap; }
+  #bar button b { display: inline-block; min-width: 26px; height: 26px; line-height: 26px; margin-right: 8px; border-radius: 8px; background: #14254f; color: #fff; font-size: 16px; text-align: center; }
+  #bar button.on { background: #ffd84a; box-shadow: 0 4px 0 #14254f; }
+  #bar .opt { display: flex; align-items: center; gap: 6px; font-size: 15px; white-space: nowrap; }
+  #bar .opt button { height: 40px; padding: 0 12px; font-size: 15px; border-width: 2px; border-radius: 10px; }
+  #bar .opt input { font: inherit; font-weight: 900; width: 64px; height: 36px; border: 2px solid #14254f; border-radius: 10px; text-align: center; font-size: 17px; }
+  #bar .sp { flex: 1 1 auto; }
+  #view { position: absolute; left: 0; right: 0; bottom: 0; overflow: hidden; background: #14254f; }
+  #stage { position: absolute; left: 0; top: 0; width: 1600px; height: 900px; transform-origin: 0 0; background: radial-gradient(circle at 50% 40%, #fffbe6, #ffe680 60%, #ffc233); overflow: hidden; }
+  #idle { position: absolute; left: 0; top: 0; width: 1600px; height: 900px; display: flex; align-items: center; justify-content: center; font-size: 64px; font-weight: 900; color: #14254f; }
+  body.bare #bar { display: none; }
+</style>
+</head>
+<body>
+<div id="bar">
+  <div class="fxs" id="fxs"></div>
+  <span class="sp"></span>
+  <div class="opt" id="oDur">長さ</div>
+  <div class="opt" id="oHeat">見せ方</div>
+  <div class="opt">数字 <input id="num" inputmode="numeric" placeholder="おまかせ" aria-label="出す数字（1〜99。空ならおまかせ）"></div>
+  <div class="opt"><button id="bLoop">くり返す</button><button id="bSnd">音</button><button id="bLow">軽い画質</button></div>
+</div>
+<div id="view"><div id="stage"><div id="idle">演出を選んでください</div></div></div>
+<script src="../bingo-core.js"></script>
+<script src="../js/vendor/three.min.js"></script>
+<script src="sound.js"></script>
+<script src="fx/fx-core.js"></script>
+<script src="fx/fx-a.js"></script>
+<script src="fx/fx-b.js"></script>
+<script src="fx/fx-c.js"></script>
+<script src="fx/fx-d.js"></script>
+<script src="fx/fx-e.js"></script>
+<script src="fx/fx-f.js"></script>
+<script>
+(function () {
+  'use strict';
+  var q = {}; location.search.replace(/^\?/, '').split('&').forEach(function (kv) { var p = kv.split('='); if (p[0]) q[decodeURIComponent(p[0])] = decodeURIComponent(p[1] || ''); });
+  var $ = function (id) { return document.getElementById(id); }, stage = $('stage'), view = $('view'), bar = $('bar');
+  var S = { fx: (q.fx || '').toUpperCase(), dur: Number(q.dur) || 11, heat: q.heat || 'normal', loop: q.loop === '1', snd: q.mute !== '1' && q.snd !== '0', low: q.q === 'low' }, cur = null, seq = 0, loopT = 0;
+  if (q.bare === '1' || q.at != null) document.body.classList.add('bare');
+  BingoSound.init({ mute: q.mute === '1' });
+  function fit() { var top = document.body.classList.contains('bare') ? 0 : bar.offsetHeight; view.style.top = top + 'px'; var w = view.clientWidth, h = view.clientHeight, s = Math.min(w / 1600, h / 900); stage.style.transform = 'translate(' + ((w - 1600 * s) / 2).toFixed(1) + 'px,' + ((h - 900 * s) / 2).toFixed(1) + 'px) scale(' + s.toFixed(5) + ')'; }
+  window.addEventListener('resize', fit);
+  function btn(txt, on, fn) { var b = document.createElement('button'); b.innerHTML = txt; if (on) b.className = 'on'; b.addEventListener('click', fn); return b; }
+  function draw() {
+    var f = $('fxs'); f.innerHTML = ''; BingoFX.list().forEach(function (x) { f.appendChild(btn('<b>' + x.id + '</b>' + x.name, S.fx === x.id, function () { S.fx = x.id; draw(); go(); })); });
+    f.appendChild(btn('毎回ちがう演出で 続けて流す', S.fx === BingoFX.AUTO, function () { S.fx = BingoFX.AUTO; S.loop = true; draw(); go(); })); // 6 つをひと回りするまで同じ物を出さない（テレビと同じ選び方）
+    var d = $('oDur'); d.innerHTML = '長さ'; [8, 11, 15, 20].forEach(function (s) { d.appendChild(btn(s + ' 秒', S.dur === s, function () { S.dur = s; draw(); })); });
+    var h = $('oHeat'); h.innerHTML = '見せ方'; [['normal', 'ふつう'], ['reach', 'じらし']].forEach(function (x) { h.appendChild(btn(x[1], S.heat === x[0], function () { S.heat = x[0]; draw(); })); });
+    $('bLoop').className = S.loop ? 'on' : ''; $('bSnd').className = S.snd ? 'on' : ''; $('bLow').className = S.low ? 'on' : '';
+    fit();
+  }
+  $('bLoop').addEventListener('click', function () { S.loop = !S.loop; draw(); });
+  $('bSnd').addEventListener('click', function () { S.snd = !S.snd; if (!S.snd) BingoSound.stopAll(); draw(); });
+  $('bLow').addEventListener('click', function () { S.low = !S.low; draw(); });
+  function input(n) {
+    seq++; var nn = Number(n != null ? n : $('num').value); if (!(nn >= 1 && nn <= BingoFX.MAXN)) nn = 1 + Math.floor(Math.random() * BingoFX.MAXN);
+    var drawn = []; for (var i = 1; i <= BingoFX.MAXN; i++) if (i !== nn && (i * 37 + seq * 11) % 5 === 0) drawn.push(i); // 見本: もう出た数字が 2 割ある場面
+    var hot = S.heat !== 'normal';
+    return { seq: 12 + seq, n: Math.round(nn), opened: hot ? 14 : 9, reach: hot ? 3 : 1, reachAdd: hot ? 2 : 0, reachNew: hot ? ['さくら', 'だいち'] : [], players: 24, heat: S.heat, drawn: drawn };
+  }
+  function go(opt) {
+    opt = opt || {}; clearTimeout(loopT); if (cur) { cur.stop(); cur = null; } if (!S.fx) return null; $('idle').hidden = true;
+    var inp = input(opt.n); cur = BingoFX.play(stage, BingoFX.choose(S.fx, seq, 'lab'), inp, { dur: S.dur * 1000, fin: 4500, sound: S.snd ? BingoSound : null, quality: S.low ? 'low' : '', freezeAt: opt.freezeAt,
+      onEnd: function () { if (S.loop) loopT = setTimeout(function () { go(); }, 600); } });
+    return cur;
+  }
+  /* コマ落ちを測る（試験用。Mac の数字は目安。本当の調子は Fire TV の実機で見る）: その演出を等倍で流し、絵の更新の間隔を数える */
+  window.__bench = function (id, sec, low) {
+    return new Promise(function (res) {
+      S.fx = id; S.dur = sec || 11; S.low = !!low; S.loop = false; var ds = [], last = 0, h = go({ n: 42 });
+      function tick(ts) { if (last) ds.push(ts - last); last = ts; if (h.revealed()) { h.stop(); cur = null; ds.sort(function (a, b) { return a - b; }); var sum = ds.reduce(function (a, b) { return a + b; }, 0), n = ds.length;
+        res({ fx: h.id, frames: n, fps: Math.round(n / sum * 10000) / 10, p95: Math.round(ds[Math.floor(n * 0.95)] * 10) / 10, worst: Math.round(ds[n - 1] * 10) / 10, over25: ds.filter(function (d) { return d > 25; }).length, over50: ds.filter(function (d) { return d > 50; }).length }); return; }
+        requestAnimationFrame(tick); }
+      requestAnimationFrame(tick);
+    });
+  };
+  window.__lab = { S: S, go: go, cur: function () { return cur; } };
+  draw();
+  if (S.fx && (q.auto === '1' || q.at != null)) go({ n: q.n, freezeAt: q.at != null ? Number(q.at) : undefined });
+  else if (q.n) $('num').value = q.n;
+})();
+</script>
+</body>
+</html>
