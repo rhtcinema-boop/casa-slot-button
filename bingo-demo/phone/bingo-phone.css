@@ -56,7 +56,7 @@ main { flex: 1 1 auto; min-height: 0; width: 100%; max-width: 520px; margin: 0 a
 .btn.ghost:active { transform: translateY(2px); box-shadow: 0 0 0 1px var(--line), 0 1px 0 rgba(0, 0, 0, .2); }
 .btn.demo { background: var(--test-bg); color: var(--test); font-weight: 900; font-size: 17px; min-height: 52px; box-shadow: 0 0 0 2px var(--test), 0 4px 0 rgba(0, 0, 0, .2); }
 .btn.demo small { margin-left: 8px; padding: 2px 8px; border-radius: 999px; background: var(--test); color: #fff; font-size: 12px; font-weight: 700; vertical-align: 2px; }
-.link { flex: none; align-self: center; background: none; border: 0; color: var(--dim); font-size: 14px; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; padding: 6px 14px; min-height: 44px; cursor: pointer; }
+.link { flex: none; align-self: center; background: none; border: 0; color: var(--dim); font-size: 17px; font-weight: 700; text-decoration: underline; text-underline-offset: 4px; padding: 10px 28px; min-height: 48px; cursor: pointer; }
 .toast { --em: #6e3f17; position: fixed; left: 16px; right: 16px; top: calc(var(--sat) + 6px); z-index: 80; padding: 10px 14px; border-radius: 14px; background: var(--card2); border: 1px solid var(--line); color: var(--em); text-align: center; font-size: 14px; font-weight: 700; pointer-events: none; box-shadow: 0 0 0 1.5px var(--line), 0 10px 24px rgba(0, 0, 0, .3); animation: toastIn .25s ease-out; }
 .toast.err { background: #fff0ee; border-color: #e53935; color: #a31515; }
 @keyframes toastIn { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: none; } }
@@ -110,16 +110,16 @@ input.big:focus { box-shadow: 0 0 0 3px rgba(255, 196, 31, .8), 0 4px 0 rgba(0, 
 .c { position: relative; display: grid; place-items: center; min-width: 0; min-height: 0; border-radius: 16%; background: #fff; color: #2a1a0e; box-shadow: 0 calc(var(--W) * .008) 0 rgba(0, 0, 0, .22), inset 0 0 0 1px rgba(0, 0, 0, .1); }
 .c b { font-family: var(--display); font-weight: 900; font-size: calc(var(--W) * .15); line-height: 1; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
 /* 穴: 丸く沈んだ色の面（カードの色）。数字は白 */
-.c.open { border-radius: 50%; margin: 3%; color: #fff; background: radial-gradient(circle at 34% 26%, rgba(255, 255, 255, .5), rgba(255, 255, 255, 0) 52%), linear-gradient(180deg, var(--dc), var(--dc2)); box-shadow: inset 0 calc(var(--W) * .012) calc(var(--W) * .018) rgba(0, 0, 0, .38), 0 0 0 calc(var(--W) * .006) rgba(255, 255, 255, .7); }
-.c.open b { text-shadow: 0 1px 0 rgba(0, 0, 0, .3); }
+.c.open { border-radius: 50%; margin: 3%; color: #fff; background: radial-gradient(circle at 32% 20%, rgba(255, 255, 255, .35), rgba(255, 255, 255, 0) 40%), radial-gradient(circle at 50% 54%, rgba(0, 0, 0, .26) 0 34%, rgba(0, 0, 0, 0) 62%), linear-gradient(180deg, var(--dc), var(--dc2)); /* 光沢は弱め・数字の後ろだけ濃く（白い数字が読みやすいように。2026-12-06 採点） */ box-shadow: inset 0 calc(var(--W) * .012) calc(var(--W) * .018) rgba(0, 0, 0, .38), 0 0 0 calc(var(--W) * .006) rgba(255, 255, 255, .7); }
+.c.open b { text-shadow: 0 1px 0 rgba(0, 0, 0, .45); }
 /* 穴が開く瞬間: はねて回り、金の輪が広がる */
 .c.pop { z-index: 3; animation: punch .75s cubic-bezier(.3, 1.4, .5, 1) both; }
 .c.pop::after { content: ""; position: absolute; inset: 0; border-radius: 50%; box-shadow: 0 0 0 calc(var(--W) * .012) var(--gold), 0 0 calc(var(--W) * .05) calc(var(--W) * .02) rgba(255, 216, 74, .8); animation: ring .8s ease-out both; pointer-events: none; }
 @keyframes punch { 0% { transform: scale(1); border-radius: 18%; background: #fff; color: #2a1a0e; } 28% { transform: scale(1.55) rotate(-10deg); border-radius: 30%; background: var(--gold); color: #2a1a0e; } 55% { transform: scale(.8) rotate(4deg); } 78% { transform: scale(1.08); } 100% { transform: scale(1); } }
 @keyframes ring { 0% { transform: scale(.8); opacity: 1; } 100% { transform: scale(2.4); opacity: 0; } }
-/* リーチ（3×3 は 2 つ開けばリーチ＝よく起きる・列が何本も重なる）: 静かに。そろいかけの列の穴に細い金の輪・あと 1 つのマスは薄い金に内側のふち（大きさは変えない）でゆっくり鼓動 */
+/* リーチ（3×3 は 2 つ開けばリーチ＝よく起きる・列が何本も重なる）: 静かに。そろいかけの列の穴に細い金の輪・あと 1 つのマスは白い地のまま金の太い点線で囲ってゆっくり鼓動（金で塗るのはビンゴが成立したマスだけ＝「もう出た」と「これから要る」を迷わせない。2026-12-06 採点） */
 .c.rl { box-shadow: inset 0 calc(var(--W) * .012) calc(var(--W) * .018) rgba(0, 0, 0, .38), 0 0 0 calc(var(--W) * .009) var(--gold); }
-.c.rc { background: linear-gradient(180deg, #fffbe0, #ffec9a); color: #3d2a05; box-shadow: inset 0 0 0 calc(var(--W) * .012) var(--gold2), 0 calc(var(--W) * .008) 0 rgba(0, 0, 0, .22); animation: want 1.8s ease-in-out infinite; }
+.c.rc { background: #fff; color: #2a1a0e; border: calc(var(--W) * .016) dashed var(--gold2); box-shadow: 0 calc(var(--W) * .008) 0 rgba(0, 0, 0, .22); animation: want 1.8s ease-in-out infinite; }
 @keyframes want { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.03); } }
 /* ビンゴの列: 金の面に濃い字 */
 .c.win { color: #3d2a05; background: radial-gradient(circle at 34% 26%, #fff, rgba(255, 255, 255, 0) 55%), linear-gradient(180deg, #ffe680, #f0a81e); box-shadow: inset 0 calc(var(--W) * .008) calc(var(--W) * .012) rgba(120, 70, 0, .35), 0 0 0 calc(var(--W) * .008) #fff, 0 0 calc(var(--W) * .04) rgba(255, 216, 74, 1); animation: winc 1.2s ease-in-out infinite; }
@@ -149,8 +149,7 @@ input.big:focus { box-shadow: 0 0 0 3px rgba(255, 196, 31, .8), 0 4px 0 rgba(0, 
 @keyframes thin { from { opacity: 0; transform: translateY(26px) rotate(6deg); } to { opacity: 1; } }
 .th span { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: #fff; box-shadow: 0 2px 0 rgba(0, 0, 0, .2); }
 .th svg { width: 20px; height: 20px; fill: var(--dc); }
-.th em { flex: none; display: grid; grid-template-columns: repeat(var(--n, 3), 1fr); gap: 3px; width: 44px; height: 44px; }
-.th em i { border-radius: 3px; background: rgba(255, 255, 255, .92); }
+.th b { flex: none; font-family: var(--display); font-weight: 900; font-size: 32px; line-height: 1; color: #fff; text-shadow: 0 2px 0 rgba(0, 0, 0, .28); }
 .th.on { transform: translateY(-8px); box-shadow: 0 0 0 3px #fff, 0 0 0 6px var(--gold2), 0 12px 0 rgba(0, 0, 0, .2); }
 .th:not(.on) { filter: saturate(.8) brightness(.96); }
 
@@ -268,7 +267,7 @@ input.big:focus { box-shadow: 0 0 0 3px rgba(255, 196, 31, .8), 0 4px 0 rgba(0, 
   .now { height: 92px; } .ball { width: 60px; height: 60px; } .ball span { width: 42px; height: 42px; } .ball b { font-size: 26px; } .now .waitbox .wt { font-size: 40px; }
   .hist { height: 38px; }
   .hit .t { font-size: 38px; } .show { font-size: 19px; }
-  .th { height: 62px; } .th em { width: 38px; height: 38px; }
+  .th { height: 62px; } .th b { font-size: 28px; }
   #howto .in { gap: 12px; } #howto .steps { gap: 10px; } #howto .st { padding: 10px 12px 10px 8px; }
 }
 @media (max-height: 600px) {
