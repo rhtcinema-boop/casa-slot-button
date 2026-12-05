@@ -1,9 +1,9 @@
 {
- "v": "b273",
+ "v": "b274",
  "files": [
   {
    "path": "index.html",
-   "sha256": "1eb32fc54d1c1105a2587f7e83d1fa9742dac7f5879f3bdb3db89cb9fd74f865"
+   "sha256": "db63f384a6cd67f9b7dfc6118c574b8d8304c4f7b4b09ab2657ba29a1a2cf1a0"
   },
   {
    "path": "manifest.webmanifest",
@@ -323,7 +323,7 @@
   },
   {
    "path": "derby/index.html",
-   "sha256": "9348f1a8cd07694afa56c37562431f39b44608e208ed1318da2ea813b3c0d7b8"
+   "sha256": "e5f1bd03c951f28c2bf6b8813bc7b734344767b4d5d8e8d50f94ced93ba3a88f"
   },
   {
    "path": "derby/js/audio.js",
@@ -415,15 +415,15 @@
   },
   {
    "path": "derby/v2/boat-core.js",
-   "sha256": "b14324c002d4a3955533f6c77b8eddbd7016bd31c7e3fe89a0678a24cf062ff1"
+   "sha256": "366fc003d3873e91a0bfc0c18d5b4f0631e2383d0d029aa23bdad48632efacc4"
   },
   {
    "path": "derby/v2/boat-firestore.js",
-   "sha256": "cf110d9b625c09ccc1373a09f4814700501011f2dba5f0741b6910b9a6910a0b"
+   "sha256": "e59778703a482ff0316a7455f4a0ac69bc686047b982874646f7d875821431dd"
   },
   {
    "path": "derby/v2/client-firestore.js",
-   "sha256": "b57063e91193cccf0df6a9abe5de73934117c6adfd76bd100cd847711a492578"
+   "sha256": "35de753f403e9ff39ba521e29f779c9826f491175eeeb16dc94828edb7f42f69"
   },
   {
    "path": "derby/v2/client.js",
@@ -435,7 +435,7 @@
   },
   {
    "path": "derby/v2/core.js",
-   "sha256": "8f10551b18853dadeb1d9c6b894536ae1d2b8295c4c33499bc78904ffe6f2907"
+   "sha256": "1002d66f29d5313b6cda062e85a6a90d1559de552240944304a86f1cd32dc3e4"
   },
   {
    "path": "derby/v2/form.js",
