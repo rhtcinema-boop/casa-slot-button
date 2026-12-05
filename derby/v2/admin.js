@@ -373,7 +373,10 @@
   const TH = () => window.DerbyTvHealth || null;
   function healthHtml(x) {
     const T = TH(); if (!T) return '';
-    const L = T.label(T.clean ? T.clean(x.h) : x.h); // 2026-12-05 5 回目: 名乗りの調子（h）は誰でも書ける。形の合わない物は「情報なし」として扱う（中の文字を画面に入れない）
+    let hh = T.clean ? T.clean(x.h) : x.h; // 2026-12-05 5 回目: 名乗りの調子（h）は誰でも書ける。形の合わない物は「情報なし」として扱う（中の文字を画面に入れない）
+    /* 5 回目の穴探し: 「進行役」「予備」の字は、テレビが書いた h.r ではなく管理画面が読んだ本当の役（derbyDeciders）から出す（にせのテレビが自称できないように） */
+    if (hh && typeof hh === 'object') { const pd = pairData || {}, role = pd.decider && pd.decider.id === x.id ? 'p' : (pd.backups || []).some((b) => b.id === x.id) ? 'b' : ''; hh = Object.assign({}, hh, { r: role }); }
+    const L = T.label(hh);
     if (!L.has) return '<div class="tvh none"><small>' + esc(L.text) + '</small></div>';
     const big = (lv, n, word, name, title) => '<span class="sc lv-' + lv + '"' + (title ? ' title="' + esc(title) + '"' : '') + '><b>' + (n == null ? '—' : n) + '<i>点</i></b><small>' + esc(name) + ' ' + esc(word) + '</small></span>';
     const r = L.race;
