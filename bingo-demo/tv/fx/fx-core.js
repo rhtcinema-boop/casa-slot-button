@@ -113,7 +113,7 @@
       sk = Math.max(sk, (hot ? 9 : 4) * c);
       if (hot) rb = Math.max(rb, 0.3 * U.seg(t, T - Math.min(3200, T * 0.35), C0) * (0.6 + 0.4 * Math.sin(t / 55)) + 0.08 * c);
       stage.style.transform = (sk > 0.2 || z > 1.001) ? 'translate3d(' + (Math.sin(t * 0.091) * sk).toFixed(1) + 'px,' + (Math.cos(t * 0.127) * sk).toFixed(1) + 'px,0) scale(' + z.toFixed(4) + ')' : '';
-      ovF.style.opacity = fl.toFixed(2); ovL.style.opacity = (c * 0.75).toFixed(2); ovR.style.opacity = rb.toFixed(2); ovD.style.opacity = U.seg(t, T - 170, T - 50).toFixed(2);
+      ovF.style.opacity = fl.toFixed(2); ovL.style.opacity = (c * 0.5).toFixed(2); // 集中線は数字が読める濃さまで ovR.style.opacity = rb.toFixed(2); ovD.style.opacity = U.seg(t, T - 170, T - 50).toFixed(2);
     }
 
     var perf0 = performance.now(), base = Math.max(0, Number(opt.elapsed) || 0), syncAt = perf0;
