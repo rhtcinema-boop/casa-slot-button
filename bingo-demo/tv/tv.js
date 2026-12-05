@@ -72,7 +72,7 @@
       '<div class="s"><b>2</b><div><em>カードを 3 枚から 1 枚選ぶ</em><small>数字は ' + st.everyMin + ' 分ごとに 1 つ。穴は自動で開きます</small></div></div>' +
       '<div class="s"><b>3</b><div><em>たて・よこ・ななめ 1 列で ビンゴ！</em><small>スマホの画面を スタッフに 見せてください</small></div><span class="mini">' + miniHtml() + '</span></div></div>' +
       '<p class="nt">参加は無料です。換金はできません</p>';
-    if (name === 'board') return '<h3>今日 出た数字<small>' + st.numbers.length + ' 個</small>' + (st.winner ? '<span class="wn">ビンゴ <b>' + esc(st.winner.nick) + '</b> さん</span>' : '') + '</h3>' + boardHtml(st, st.last && st.phase === 'open' ? st.last.n : 0);
+    if (name === 'board') return '<h3>今日 出た数字' + (st.winner ? '<span class="wn">ビンゴ <b>' + esc(st.winner.nick) + '</b> さん</span>' : '') + '</h3>' + boardHtml(st, st.last && st.phase === 'open' ? st.last.n : 0);
     if (name === 'reach') return '<h3>リーチ</h3><div class="rc"><p class="big"><b>' + st.reach + '</b><i>人</i></p><div class="nks">' + nickChips(st.reachNicks || [], st.reach, 4) + '</div></div>';
     if (name === 'last') { var L = st.last; return '<h3>' + L.seq + ' 個目の数字</h3><div class="ls">' + ball(L.n, 'lb') + '<div class="sd"><div class="st"><small>穴が開いた</small><p><b>' + L.opened + '</b><i>人</i></p></div><div class="st' + (L.reachAdd > 0 ? ' hot' : '') + '"><small>リーチ</small><p><b>' + L.reach + '</b><i>人</i></p></div>' +
       (st.reach > 0 ? '<div class="nks">' + nickChips(st.reachNicks || [], st.reach, 2) + '</div>' : '') + '</div></div>'; }
@@ -102,7 +102,7 @@
   function renderClock(st, t) {
     var h, chips = '<div class="chips"><span class="ch"><small>参加</small><b>' + st.players + '</b><i>人</i></span><span class="ch' + (st.reach > 0 ? ' hot' : '') + '"><small>リーチ</small><b>' + st.reach + '</b><i>人</i></span></div>';
     if (st.phase === 'before') h = '<div class="l"><small>開始</small><b>' + hm(st.startAt) + '</b></div><div class="r"><small>開始まで あと</small><b id="btLeft"></b></div>';
-    else if (st.phase === 'open' && st.nextAt) h = '<div class="l"><small>次の数字</small><b>' + hm(st.nextAt) + '</b></div>' + chips + '<div class="r"><small>あと</small><b id="btLeft"></b></div>';
+    else if (st.phase === 'open' && st.nextAt) h = '<div class="l"><small>次の数字</small><b>' + hm(st.nextAt) + '</b></div>' + chips + '<div class="r"><small>発表まで あと</small><b id="btLeft"></b></div>';
     else if (st.phase === 'open' && !st.stopped) h = '<div class="l one"><b>まもなく 数字の発表</b></div>' + chips;
     else if (st.phase === 'open') h = '<div class="l one"><b>本日の数字は 終了しました</b></div>' + chips;
     else if (st.phase === 'closed') h = '<div class="l one"><b>本日は 終了しました</b></div>' + chips;
@@ -119,7 +119,7 @@
   function renderPend(st) {
     var w = st.winner, on = !!(w && w.claim === 'wait');
     hide($('btPend'), !on); stage.classList.toggle('has-pend', on);
-    if (on) setH($('btPend'), '<small>ビンゴ！ 受け取りが まだの方</small><b class="' + (String(w.nick).length > 5 ? 'lg' : '') + '">' + esc(w.nick) + '<i>さん</i></b><p>スタッフに 見せてください</p>');
+    if (on) setH($('btPend'), '<small>ビンゴ！ 受け取りが まだの方</small><b class="' + (String(w.nick).length > 5 ? 'lg' : '') + '">' + esc(w.nick) + '<i>さん</i></b><p>スタッフに<br>スマホの画面を 見せてください</p>');
   }
   function render() {
     var st = S.fake || S.st; if (!st) return; var t = now();
