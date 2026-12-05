@@ -93,7 +93,7 @@
   function holdNote(s) { const h = holdOf(s); return h ? '<div class="swarn" style="border-color:rgba(120,170,255,.6);color:#cfe3ff;background:rgba(120,170,255,.08)">📺 ' + fmtDate(h.until) + ' まで casa SLOT のまま（競馬の時刻になっても切り替わりません）</div>' : ''; }
   /* テレビの画面のようす（2026-10-31 b177）: 端末が stat.screen に 1 本/3 本・文字・当たりの設定・状態を送る（紙幣モード以外の店も stat を送るようにした） */
   function screenNote(s) {
-    const st = s && s.stat, sc = st && st.screen; if (!sc) return '';
+    const st = s && s.stat, sc = st && st.screen; if (!sc || typeof sc !== 'object') return ''; // 2026-12-05: stat は誰でも書ける。物でなければ出さない
     const mode = { idle: '待機中', spin: '回転中', shown: '結果を表示中' }[sc.mode] || sc.mode || '';
     const kind = sc.single ? (sc.text ? 'リール 1 本・文字' : 'リール 1 本') : 'リール 3 本';
     return '<div class="smeta">📺 画面: ' + kind + '「' + esc(sc.preset || '（設定なし）') + '」・' + esc(mode) + (sc.last ? '・直前 ' + esc(String(sc.last)) : '') + '<small>（' + fmtDate(st.at) + ' 時点・' + esc(sc.ver || '') + '）</small></div>';
