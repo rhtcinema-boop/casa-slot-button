@@ -285,8 +285,8 @@
          読めなかった人は残り 0 と見る（空き 3,000。発表のときにもう一度確かめて 3,000 で止めるので、超えることは無い） */
       const bals = r.test ? {} : await balsOf(votes.map((v) => v.owner));
       for (let k = 0; k < 3; k++) {
-        const used = usedOf(data(await sref.get()));
-        const d = Boat.decide(Engine, Outcome, r, sec, votes, cfg, sc.salt, now(), used, bals, lim != null ? lim - r.runAt : null);
+        const st0 = data(await sref.get()), used = usedOf(st0);
+        const d = Boat.decide(Engine, Outcome, r, sec, votes, cfg, sc.salt, now(), used, bals, lim != null ? lim - r.runAt : null, (st0 && st0.dw) || null); // dw: その営業日にボートで当たったレースの数（案A。競馬とは別）
         if (lim != null && d.runAt - r.runAt > 60000 && d.revealAt > lim) return (await voidStale(r, 'late')) ? true : false; // 次のレースまでに映像が終わらない: 取り消して全額戻す
         /* 2026-12-05 セキュリティ（2026-11-21 の「見せない」）: スマホも読める boatRaces に、組み合わせごとの票の数を書かない（人気の順番の印＝Core.publicParticipants。並べ方は同じ）。
            本当の数は進行役だけの boatSecrets の combos に。古い core.js（publicParticipants が無い）なら今までどおり */
@@ -300,7 +300,8 @@
           tx.update(doc(COLB.races, r.id), patch);
           tx.set(doc(COLB.secrets, r.id), { combos: part.combos || {}, result: d.result, decision: d.decision, paid: d.paid, refunds: d.refunds, refunded: d.refunded, winners: d.winners.map((w) => Object.assign({ owner: w.owner, nick: w.nick, storeId: w.storeId, storeName: names[w.storeId] || w.storeId, amount: w.amount, n: w.n, gain: w.gain }, w.capped ? { capped: true } : {})) }, { merge: true }); // amount: 当たりの額・gain: 実際に増える分（3,000 まで）
           tx.set(doc(COLB.results, r.id), Object.assign({}, d.hidden, { runAtTs: Ts(d.hidden.runAt) }));
-          if (!r.test) tx.set(sref, { committed: used + (Number(d.paid) || 0) }, { merge: true });
+          const dwInc = {}; if (!r.test) new Set((d.winners || []).filter((w) => w && w.owner && Number(w.amount) > 0).map((w) => w.owner)).forEach((o) => { dwInc[o] = (Number(st && st.dw && st.dw[o]) || 0) + 1; }); // 案A: このレースで当たった人をその日の数に 1 ずつ（取引の中で読んだ数に足す）
+          if (!r.test) tx.set(sref, Object.assign({ committed: used + (Number(d.paid) || 0) }, Object.keys(dwInc).length ? { dw: dwInc } : {}), { merge: true });
           res = 'ok';
         });
         if (res === 'ok') { note(r.id, patch); return true; }
@@ -505,7 +506,7 @@
             const t = now(), held = r.status === 'decided' && !r.test;
             const sec = r.status === 'decided' ? data(await tx.get(doc(COLB.secrets, id))) || {} : null, st = held ? data(await tx.get(doc(COLB.stats, r.day))) : null;
             if (sec && sec.credited && Object.keys(sec.credited).length) throw E(409, 'crediting', '発表の途中（BPT を入れ始めた）のレースは取り消せません。少し待つと発表されます'); // 2026-11-21（G2・J1）: 当たりと返還の両方が残らないように
-            if (held) tx.set(doc(COLB.stats, r.day), { committed: Math.max(0, usedOf(st) - (Number(sec.paid) || 0)) }, { merge: true });
+            if (held) { const dwDec = {}; new Set((sec.winners || []).filter((w) => w && w.owner && Number(w.amount) > 0).map((w) => w.owner)).forEach((o) => { dwDec[o] = Math.max(0, (Number(st && st.dw && st.dw[o]) || 0) - 1); }); tx.set(doc(COLB.stats, r.day), Object.assign({ committed: Math.max(0, usedOf(st) - (Number(sec.paid) || 0)) }, Object.keys(dwDec).length ? { dw: dwDec } : {}), { merge: true }); } // 案A: 取り消したレースの当たりは数えない
             tx.update(rref, { status: 'void', refunded: true, backDone: false, revealAt: Math.max(t, r.openAt), endAt: Math.max(t, r.openAt) + 60000 });
           });
           const back = await finishVoid(id);
