@@ -2060,7 +2060,8 @@
         tvs: wrap(async () => {
           /* 2026-10-28: 予備（derbyDeciders の role 'backup'）も。一覧は 7 日以内に連絡のあったテレビ（予備にしたテレビは 14 日まで）。fireTvs: 「全店の Fire TV を予備にする」の候補（14 日以内の Fire TV） */
           const [q, dq, lk, okm] = await Promise.all([db.collection(COL.tvs).where('at', '>=', Ts(now() - 14 * 86400000)).get(), db.collection(COL.deciders).get(), doc(COL.lock, 'decider').get(), tvOkMap()]);
-          const all = q.docs.map((d) => { const x = d.data(); return { id: d.id, store: x.store, kind: x.kind, at: msOf(x.at), code: x.code, ask: Number(x.ask) || 0, h: x.h && typeof x.h === 'object' ? x.h : null, ok: !!okm[d.id] /* 2026-11-21 管理画面で許可したテレビ */ }; }).sort((a, b) => b.at - a.at);
+          /* 2026-12-05 5 回目: 名乗りの調子（h）は誰でも書ける。形の合わない物は管理画面に渡さない（v2/tvhealth.js の clean。無ければ今までどおり） */ const tvhClean = (h) => { if (!h || typeof h !== 'object') return null; try { const T = (typeof window !== 'undefined' && window.DerbyTvHealth) || (typeof DerbyTvHealth !== 'undefined' ? DerbyTvHealth : null); return T && T.clean ? T.clean(h) : h; } catch (e) { return null; } };
+          const all = q.docs.map((d) => { const x = d.data(); return { id: d.id, store: x.store, kind: x.kind, at: msOf(x.at), code: x.code, ask: Number(x.ask) || 0, h: tvhClean(x.h), ok: !!okm[d.id] /* 2026-11-21 管理画面で許可したテレビ */ }; }).sort((a, b) => b.at - a.at);
           /* 2026-11-21 深夜（M1）: 許可ずみ（tvOk にある）なのに印 ok の無い進行役・予備の書類（印を足す前に作ったもの）は、ここで ok を付ける（新しい決まりでも働くように）。許可の無いものはそのまま＝新しい決まりでは働かない */
           try { const fix = dq.docs.filter((d) => okm[d.id] && (d.data() || {}).ok !== true); if (fix.length) { const fb = db.batch(); fix.forEach((d) => fb.update(doc(COL.deciders, d.id), { ok: true })); await fb.commit(); } } catch (e) { /* 次に開いたとき */ }
           const ds = dq.docs.map((d) => Object.assign({ id: d.id }, d.data())), bset = new Set(ds.filter((d) => d.role === 'backup').map((d) => d.id));
