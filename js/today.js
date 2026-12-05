@@ -28,10 +28,15 @@
     if (d.getTime() > now) d.setDate(d.getDate() - 1);
     return d.getTime();
   }
+  /* 2026-12-05 守り（5 回目）: stat は誰でも書ける。文字にして 60KB を超える stat は使わず、前の値のまま（重くならないように。スマホの紙幣ページ js/bill.js と同じ） */
+  function keepStat(d, old) {
+    let size = Infinity; try { size = JSON.stringify(d.stat || null).length; } catch (e) { /* 大きすぎる・読めない */ }
+    return size > 60000 ? Object.assign({}, d, { stat: old ? old.stat : null }) : d;
+  }
   function checkOf(storeId, ts, value) { // b105: 端末は結果を出した時刻（配当履歴と同じ ts）で会計番号を記録する。同じ時刻・同じ金額のものだけ
     const d = docs[storeId], list = d && d.stat && Array.isArray(d.stat.checks) ? d.stat.checks : [];
-    const c = list.find((x) => Math.abs((x.ts || 0) - ts) <= 1500 && x.value === value);
-    return c ? c.check : '';
+    const c = list.find((x) => x && typeof x === 'object' && Math.abs((x.ts || 0) - ts) <= 1500 && x.value === value); // 2026-12-05: 中身が物でない行は飛ばす
+    return c && (typeof c.check === 'string' || typeof c.check === 'number') ? c.check : '';
   }
   function render() {
     const now = Date.now();
@@ -74,7 +79,7 @@
     catch (e) { stores = []; feedOk = false; render(); setTimeout(init, 8000); return; }
     renderChips();
     try { (await Cloud.listPresets()).forEach((p) => { presets[p.id] = p; }); } catch (e) { /* 区切りは端末の値か 19 時で */ }
-    stores.forEach((s) => Cloud.watchStore(s.id, (d) => { if (d) docs[s.id] = d; render(); }));
+    stores.forEach((s) => Cloud.watchStore(s.id, (d) => { if (d) docs[s.id] = keepStat(d, docs[s.id]); render(); }));
     const since = Date.now() - 36 * 60 * 60 * 1000; // b105: 300 件の上限で今日の分が切れないよう、直近 36 時間だけを取る
     Cloud.watchFeed(2000, (list) => { if (list === null) { feedOk = false; render(); return; } feedOk = true; feed = list; render(); }, since);
     render();
