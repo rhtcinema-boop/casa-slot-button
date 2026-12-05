@@ -907,7 +907,7 @@
         try { await enroll(); staffOk = k; return; }
         catch (e) {
           denied(e);
-          if (tagged || n >= 1 || !staffTryOkGet()) throw E(401, 'bad_pin', '暗証番号がちがいます');
+          if (tagged || n >= 2) throw E(401, 'bad_pin', '暗証番号がちがいます'); // 5 回目: 札が書けて登録が断られた＝PIN ちがい → すぐ。札が断られた（同じ店のだれかが 3 秒以内に試した）→ 初めての端末でも 3.2 秒あけて 2 回までやり直す（新しい決まりは 21:00 から本番）
           await new Promise((res) => setTimeout(res, 3200));
         }
       }
@@ -1095,6 +1095,9 @@
       for (let i = 0; i < ids.length; i += 10) (await db.collection(COL.payouts).where('raceId', 'in', ids.slice(i, i + 10)).get()).docs.forEach((d) => pays.push(d.data()));
       return Core.recentWinners(list, pays, r, n);
     }
+    /* 5 回目の穴探し（2026-12-05）: LINE ログインを使っているか（v2/config.js の DERBY_LINE。急いで匿名に戻す日は null ＝ false）。true のとき、LINE の形でない持ち主の票は
+       当たりを選ぶときに数えない（Core.decideRace の capOpt.line。裏の設定 winCapLine: false でも止められる）。試験は env.lineGate で差し替える */
+    const capLine = () => (env.lineGate !== undefined ? !!env.lineGate : !!(typeof self !== 'undefined' && self.DERBY_LINE && self.DERBY_LINE.liffId && self.DERBY_LINE.loginUrl));
     async function decideRace(raceId, actor) {
       const ref = doc(COL.races, raceId), t = now(), key = randId('k', 12);
       const claimed = await db.runTransaction(async (tx) => {
@@ -1110,7 +1113,7 @@
       const [vq, recent] = await Promise.all([db.collection(COL.votes).where('raceId', '==', raceId).get(), NR.on && !r.test ? recentWinnersFor(r, NR.races).catch((e) => ({ error: (e && (e.code || e.message)) || 'error' })) : null]);
       const votes = vq.docs.map((d) => d.data());
       const day = r.day || Core.bizDate(r.at, sc.tuning.dayStartHour), st = data(await doc(COL.stats, day).get());
-      const d = Core.decideRace(Engine, Outcome, r, secret, votes, sc.tuning, sc.salt, now(), (st && st.committed) || 0, recent, (st && st.dw) || null); /* dw: その営業日に当たったレースの数（持ち主ごと。案A 2026-12-05。もう読んでいる集計の書類＝読み取りは増えない） */ /* ビッグレース（2026-11-11）: 上限は bigCap（Core.effectiveCap）。committed は ふだんのレースの分だけ */
+      const d = Core.decideRace(Engine, Outcome, r, secret, votes, sc.tuning, sc.salt, now(), (st && st.committed) || 0, recent, (st && st.dw) || null, { line: capLine() }); /* dw: その営業日に当たったレースの数（持ち主ごと。案A 2026-12-05。もう読んでいる集計の書類＝読み取りは増えない） */ /* ビッグレース（2026-11-11）: 上限は bigCap（Core.effectiveCap）。committed は ふだんのレースの分だけ */
       if (d.decision.noRepeat) logD([now(), 'norepeat ' + raceId + ' ' + (d.decision.noRepeat.error ? 'error ' + d.decision.noRepeat.error : 'devices=' + d.decision.noRepeat.devices + ' recent=' + d.decision.noRepeat.recent)]); // 直近の当たり端末（記録は derbyRaceSecrets の decision）
       if (d.decision.manyBills) logD([now(), 'many_bills ' + raceId + ' ' + d.decision.manyBills.map((x) => x.dev + ':' + x.bills).join(',')]); // 1 台で番号が多いスマホ（2026-10-27。決め方に数えない。記録は derbyRaceSecrets の decision と当たりの flag）
       const exp = Core.expireAtFor(Math.max(r.at, d.revealAt), sc.tuning.dayStartHour);
@@ -1347,7 +1350,10 @@
          その記録は 1 回だけ「その日の最初」と同じに扱い、太平洋時間 0 時から 5 分に 1,500 ずつ信じてきたことにして引き上げる（前の記録の trust より下げない）。
          base0 を書くので次からはふだんどおり（一気に足された分は 5 分に 1,500 ＋ 自分の数 × 3 まで）。時刻だけの下限をいつも当てると、午後に一気に 5 万足された分をそのまま信じてしまうため 1 回だけ */
       const legacy = !!prev && !(Number(prev.f) >= 2); // 2026-12-05 6 回目: b270 は前の版の記録に base0: 0 を書いてしまったので、base0 の有無ではなく「新しい形の印 f: 2」の有無で見分ける
-      if (!prev || legacy) trust = Math.max(legacy ? Math.min(raw, Number(prev.trust) || 0) : 0, Math.min(raw, own + USAGE.TRUST_FIRST + USAGE.TRUST_SLACK * Math.ceil(ptMinutes(t) / 5))); // その日の記録が無い（公開した日・その日の最初）: 太平洋時間 0 時から 5 分に 1,500 ずつ信じてきたことにする（2026-12-05 4 回目。前は自分の分＋2,500 だけ＝公開した日に本当 3.2 万を 3 千と見て節約に入らなかった）
+      /* 5 回目の穴探し: その日の記録が無くても、前の日の記録（新しい形 f: 2）があれば「公開した日」ではない → その日の最初の読みで信じるのは 6 回分（9,000）＋自分の分まで */
+      let firstCap = own + USAGE.TRUST_FIRST + USAGE.TRUST_SLACK * Math.ceil(ptMinutes(t) / 5);
+      if (!prev) { try { const pd = data(await withTimeout(doc(COL.stats, 'ut-' + ptDay(t - 86400000)).get(), READ_MS, 'usage-trust')); if (pd && Number(pd.f) >= 2) firstCap = own + USAGE.TRUST_SLACK * 6; } catch (e) { /* 読めなければ今までどおり */ } }
+      if (!prev || legacy) trust = Math.max(legacy ? Math.min(raw, Number(prev.trust) || 0) : 0, Math.min(raw, firstCap)); // その日の記録が無い（公開した日・その日の最初）: 太平洋時間 0 時から 5 分に 1,500 ずつ信じてきたことにする（2026-12-05 4 回目。前は自分の分＋2,500 だけ＝公開した日に本当 3.2 万を 3 千と見て節約に入らなかった）
       else {
         const k = Math.min(USAGE.TRUST_KMAX, Math.max(1, Math.round((t - (Number(prev.at) || t)) / USAGE.POLL_MS))), mine = prev.dev === me ? Math.max(0, own - (Number(prev.own) || 0)) : 0;
         const room = mine * USAGE.TRUST_MUL + USAGE.TRUST_SLACK * k;
@@ -1682,7 +1688,12 @@
     async function tvArrival(sid, reqAt, t) {
       if (tvsDeniedAt && local() - tvsDeniedAt < 10 * 60000) return null;
       let q;
-      try { q = await db.collection(COL.tvs).where('store', '==', sid).get(); tvsDeniedAt = 0; }
+      try {
+        /* 5 回目の穴探し: にせの名乗りを大量に作られても読み過ぎない（30 件まで）。許可したその店のテレビ（derbyConfig/secret の tvOk）は必ず入れる */
+        q = await db.collection(COL.tvs).where('store', '==', sid).limit(30).get(); tvsDeniedAt = 0;
+        const have = new Set(q.docs.map((d) => d.id)), okm = await tvOkMap(), add = Object.keys(okm).filter((id) => okm[id] && okm[id].store === sid && !have.has(id)).slice(0, 10);
+        for (const id of add) { const sn = await doc(COL.tvs, id).get(); if (sn.exists) q.docs.push(sn); }
+      }
       catch (e) { if (e && e.code === 'permission-denied') { tvsDeniedAt = local(); logD([now(), 'tvs denied']); } return null; }
       return Core.testTvWait(q.docs.map((d) => { const x = d.data() || {}; return { store: x.store, kind: x.kind, at: msOf(x.at) }; }), sid, reqAt, t);
     }
@@ -1966,6 +1977,13 @@
     }
 
     /* ---------- 管理（マスターのメールアドレスでログイン） ---------- */
+    /* 5 回目の穴探し: 名乗り（derbyTvs）の一覧は新しい順に 100 件まで（にせの名乗りを大量に作られても読み過ぎない）。
+       許可したテレビ・進行役・予備（多くて数台）は一覧から漏れても 1 件ずつ足す（本物は必ず入る） */
+    const tvsRecent = async () => { const q = await db.collection(COL.tvs).where('at', '>=', Ts(now() - 14 * 86400000)).orderBy('at', 'desc').limit(100).get(); return { docs: q.docs.slice() }; };
+    async function tvsAddKnown(q, okm, roleIds) {
+      const have = new Set(q.docs.map((d) => d.id)), want = Object.keys(okm || {}).concat(roleIds || []).filter((id, i, a) => a.indexOf(id) === i && !have.has(id)).slice(0, 20);
+      for (const id of want) { try { const sn = await doc(COL.tvs, id).get(); if (sn.exists && msOf((sn.data() || {}).at) >= now() - 14 * 86400000) q.docs.push(sn); } catch (e) { /* 飛ばす */ } }
+    }
     const tvOkDoc = (id, tv) => Object.assign({ tvOk: { [id]: { store: (tv && tv.store) || null, at: now() } } }, tv && typeof tv.store === 'string' && /^[a-z0-9_-]{1,32}$/.test(tv.store) ? { tvByStore: { [tv.store]: id } } : {}); // 2026-12-05: 店ごとの許可したテレビも
     const isMasterNow = () => { const u = auth.currentUser; return !!(u && u.email && cfg.masterEmail && u.email === cfg.masterEmail); };
     // 管理画面を開いたとき（2026-12-05）: この端末にマスターのログインが残っているか（残っていれば admin(null) でパスワードなしに入れる）
@@ -2059,13 +2077,14 @@
         /* 進行役のテレビ（2026-10-19）: 名乗っているテレビ（7 日以内に連絡）・いまの進行役・いま進めているテレビ（決める係の鍵） */
         tvs: wrap(async () => {
           /* 2026-10-28: 予備（derbyDeciders の role 'backup'）も。一覧は 7 日以内に連絡のあったテレビ（予備にしたテレビは 14 日まで）。fireTvs: 「全店の Fire TV を予備にする」の候補（14 日以内の Fire TV） */
-          const [q, dq, lk, okm] = await Promise.all([db.collection(COL.tvs).where('at', '>=', Ts(now() - 14 * 86400000)).get(), db.collection(COL.deciders).get(), doc(COL.lock, 'decider').get(), tvOkMap()]);
+          const [q, dq, lk, okm] = await Promise.all([tvsRecent(), db.collection(COL.deciders).get(), doc(COL.lock, 'decider').get(), tvOkMap()]);
+          await tvsAddKnown(q, okm, dq.docs.map((d) => d.id));
           /* 2026-12-05 5 回目: 名乗りの調子（h）は誰でも書ける。形の合わない物は管理画面に渡さない（v2/tvhealth.js の clean。無ければ今までどおり） */ const tvhClean = (h) => { if (!h || typeof h !== 'object') return null; try { const T = (typeof window !== 'undefined' && window.DerbyTvHealth) || (typeof DerbyTvHealth !== 'undefined' ? DerbyTvHealth : null); return T && T.clean ? T.clean(h) : h; } catch (e) { return null; } };
           const all = q.docs.map((d) => { const x = d.data(); return { id: d.id, store: x.store, kind: x.kind, at: msOf(x.at), code: x.code, ask: Number(x.ask) || 0, h: tvhClean(x.h), ok: !!okm[d.id] /* 2026-11-21 管理画面で許可したテレビ */ }; }).sort((a, b) => b.at - a.at);
           /* 2026-11-21 深夜（M1）: 許可ずみ（tvOk にある）なのに印 ok の無い進行役・予備の書類（印を足す前に作ったもの）は、ここで ok を付ける（新しい決まりでも働くように）。許可の無いものはそのまま＝新しい決まりでは働かない */
           try { const fix = dq.docs.filter((d) => okm[d.id] && (d.data() || {}).ok !== true); if (fix.length) { const fb = db.batch(); fix.forEach((d) => fb.update(doc(COL.deciders, d.id), { ok: true })); await fb.commit(); } } catch (e) { /* 次に開いたとき */ }
           const ds = dq.docs.map((d) => Object.assign({ id: d.id }, d.data())), bset = new Set(ds.filter((d) => d.role === 'backup').map((d) => d.id));
-          const tvs = all.filter((x) => now() - x.at < 7 * 86400000 || bset.has(x.id) || ds.some((d) => d.id === x.id));
+          const tvs = all.filter((x) => x.ok || now() - x.at < 7 * 86400000 || bset.has(x.id) || ds.some((d) => d.id === x.id)); // 7 日より古い未許可の名乗りは出さない（許可したテレビ・進行役・予備は出す）
           const dd = ds.filter((d) => d.role !== 'backup').sort((a, b) => (b.at || 0) - (a.at || 0))[0] || null, l = data(lk);
           const backups = ds.filter((d) => d.role === 'backup').map((d) => ({ id: d.id, store: d.store || null, at: d.setAt || d.at || null, seen: (all.find((x) => x.id === d.id) || {}).at || null }));
           backups.forEach((b) => { b.ok = !!okm[b.id]; });
@@ -2142,7 +2161,7 @@
         }),
         // 全店の Fire TV（14 日以内に連絡）を予備にする。進行役・もう予備のテレビはそのまま → { ok, added: [id] }
         setBackupsAll: wrap(async () => {
-          const [q, dq, okm] = await Promise.all([db.collection(COL.tvs).where('at', '>=', Ts(now() - 14 * 86400000)).get(), db.collection(COL.deciders).get(), tvOkMap()]);
+          const [q, dq, okm] = await Promise.all([tvsRecent(), db.collection(COL.deciders).get(), tvOkMap()]); await tvsAddKnown(q, okm, []);
           const have = new Set(dq.docs.map((d) => d.id)), b = db.batch(), added = [];
           q.docs.forEach((d) => { const x = d.data() || {}; if (x.kind !== 'casatv' || have.has(d.id) || !okm[d.id]) return; /* 許可したテレビだけ（2026-11-21 G1） */ b.set(doc(COL.deciders, d.id), { role: 'backup', store: x.store || null, setAt: now(), at: now(), ok: true }); added.push(d.id); });
           if (added.length) await b.commit();
@@ -2311,8 +2330,8 @@
     }
 
     /* casa BOAT（2026-11-19）: v2/boat-firestore.js を同じログイン・同じ見回りにつなぐ（部品が無いページ＝競馬のスマホでは何もしない） */
-    const BoatFS = env.BoatFS || (typeof self !== 'undefined' && self.DerbyBoatFS) || null, BoatC = env.Boat || (typeof self !== 'undefined' && self.BoatCore) || null, BoatM = env.BoatModel || (typeof self !== 'undefined' && self.BoatModel) || null;
-    const boat = BoatFS && BoatC ? BoatFS.attach({ db, doc, data, now, uid, ready, role, store, Ts, Core, Boat: BoatC, Engine, Outcome, BoatModel: BoatM, E, oddsAsync: env.oddsAsync || null, getStores, auto: opts.deciderAuto !== false && typeof setTimeout !== 'undefined', cap, myBpt, bptNote, usage: meter, usageMode, usageSlow /* 読み取りの枠（2026-11-25）: 数える係・進行役が決めたモード・間隔の倍率 */ /* 2026-11-20: 取引を分ける大きさ（競馬と同じ）・自分の BPT の手元の写し（競馬と同じもの） */ }) : null;
+    const BoatFS = env.BoatFS || (typeof self !== 'undefined' && self.DerbyBoatFS) || null, /* capLine: 5 回目の穴探し（下） */ BoatC = env.Boat || (typeof self !== 'undefined' && self.BoatCore) || null, BoatM = env.BoatModel || (typeof self !== 'undefined' && self.BoatModel) || null;
+    const boat = BoatFS && BoatC ? BoatFS.attach({ db, doc, data, now, uid, ready, role, store, Ts, Core, Boat: BoatC, Engine, Outcome, BoatModel: BoatM, E, oddsAsync: env.oddsAsync || null, getStores, auto: opts.deciderAuto !== false && typeof setTimeout !== 'undefined', cap, myBpt, bptNote, usage: meter, usageMode, usageSlow, capLine /* 読み取りの枠（2026-11-25）: 数える係・進行役が決めたモード・間隔の倍率 */ /* 2026-11-20: 取引を分ける大きさ（競馬と同じ）・自分の BPT の手元の写し（競馬と同じもの） */ }) : null;
     return {
       store, role, serverNow: now, syncClock, get offset() { return offset; }, get synced() { return synced; }, backend: 'firestore',
       get link() { return linkState ? Object.assign({}, linkState) : null; }, // テレビ: つながっているか（2026-10-29。{ up, at } | null）
