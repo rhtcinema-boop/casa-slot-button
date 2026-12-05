@@ -59,7 +59,7 @@
     const chk = $('chk');
     if (saved.check) { chk.classList.remove('hidden'); chk.innerHTML = '会計 No.<b>' + esc(saved.check) + '</b>' + (saved.stage ? '<span class="stg s' + saved.stage + '">STAGE ' + saved.stage + '</span>' : ''); } else chk.classList.add('hidden');
     ['acc', 'bill', 'hint'].forEach((id) => { const el = $(id); [1, 2, 3].forEach((n) => el.classList.toggle('s' + n, saved.stage === n)); }); // b107: 選んだステージの色
-    if (!$('adm').classList.contains('hidden')) renderAdmIfChanged();
+    if (!$('adm').classList.contains('hidden')) { try { renderAdmIfChanged(); } catch (e) { /* 2026-12-05: 設定の描き直しで落ちても、紙幣の画面は止めない */ } }
   }
 
   /* ---------- 3つの扉（b108） ----------
@@ -201,7 +201,7 @@
     try { const r = await withTimeout(Cloud.pushInsertNow(who.storeId, { ts: Date.now(), phone: who.phone, seq, check: who.check, stage: who.stage }), 8000); id = r.id; sent = r.sent; }
     catch (e) { finish(false, navigator.onLine === false ? '通信できません。電波を確認してもう一度' : '届きませんでした。通信を確認してもう一度'); return; }
     let slow = false; // b105: 書き込みが 8 秒で終わらないときは「確認中」にして、返事を待ち続ける（あとから届いて二重に入るのを防ぐ）
-    withTimeout(sent, 8000).catch(() => { if (!done) { slow = true; setMsg('通信が遅れています… 届いたら自動で反映されます（もう一度入れないでください）', 'err'); } });
+    withTimeout(sent, 8000).catch((e) => { if (e && e.code === 'permission-denied') return; if (!done) { slow = true; setMsg('通信が遅れています… 届いたら自動で反映されます（もう一度入れないでください）', 'err'); } });
     let done = false;
     const un = Cloud.watchInsert(who.storeId, id, (d) => {
       if (done || !d || d.state === 'new') return;
@@ -211,6 +211,8 @@
     });
     const giveUp = () => { if (done) return; if (slow && Date.now() - lastSent < 40000) { setTimeout(giveUp, 2000); return; } done = true; un(); finish(false, slow ? '届きませんでした（端末は 30 秒より古い紙幣を受け付けません）。もう一度入れてください' : '端末から返事がありません。端末の画面と通信を確認してください'); };
     setTimeout(giveUp, 9000); // b99: 端末の片付け待ち（最長 5 秒）＋往復分。b105: 通信が遅いときは最長 40 秒まで待つ
+    // 2026-12-05（5 回目）: スマホの時計が大きくずれていると、決まりが紙幣を断る（permission-denied）。40 秒待たずに、前からある「時計がずれています」を出す
+    Promise.resolve(sent).catch((e) => { if (done || !e || e.code !== 'permission-denied') return; done = true; un(); finish(false, '届くのが遅すぎました（スマホか端末の時計がずれています）'); });
   }
   let msgTimer = 0;
   function touchMsg() { // 触ったのに動かないときの理由（1.5 秒）
@@ -272,6 +274,18 @@
     return result;
   }
   const stat = () => (storeDoc && storeDoc.stat) || null;
+  /* 2026-12-05 守り（5 回目）: stat は誰でも書ける。配列のはずの物（checks・presets・recent）が配列でない・中身が物でないときは空として扱い、
+     today は物でなければ空にする。文字にして 60KB を超える stat は使わず、前の値のまま（重くならないように）。ふつうの stat は中身を変えずにそのまま使う */
+  const STAT_MAX = 60000;
+  let statGood = null;
+  function takeStat(raw) {
+    if (raw == null) return null;
+    let size = Infinity; try { size = JSON.stringify(raw).length; } catch (e) { /* 大きすぎる・読めない */ }
+    if (typeof raw !== 'object' || Array.isArray(raw) || size > STAT_MAX) return statGood;
+    const arr = (v) => (Array.isArray(v) ? v.filter((x) => x && typeof x === 'object' && !Array.isArray(x)) : []);
+    statGood = Object.assign({}, raw, { checks: arr(raw.checks), presets: arr(raw.presets), recent: arr(raw.recent), today: raw.today && typeof raw.today === 'object' && !Array.isArray(raw.today) ? raw.today : {} });
+    return statGood;
+  }
   let admSig = '';
   function renderAdmIfChanged() { // b99: 端末の状態が変わったときだけ描き直す（スクロール位置や音量スライダーを守る）
     const st = stat(); const sig = JSON.stringify([st && st.at, storeDoc && storeDoc.phase, storeDoc && storeDoc.lastSeen, deleted, meter && [meter.enabled, meter.miss, meter.superLeft]]);
@@ -466,11 +480,11 @@
   }
   function watchStore() {
     if (unwatchStore) unwatchStore();
-    storeDoc = null; render();
+    storeDoc = null; statGood = null; render(); // 2026-12-05: 店舗を変えたら前の店の stat は使わない
     deleted = false;
     unwatchStore = Cloud.watchStore(saved.storeId, (d) => {
       if (!d) { storeDoc = null; deleted = true; render(); setMsg('この店舗はマスターで削除されました', 'err'); return; }
-      deleted = false; storeDoc = d; render();
+      deleted = false; storeDoc = Object.assign({}, d, { stat: takeStat(d.stat) }); render(); // 2026-12-05: stat は形を確かめてから（takeStat）
       if (d.activePresetId && d.activePresetId !== presetCacheId) { presetCacheId = d.activePresetId; Cloud.getPreset(d.activePresetId).then((p) => { presetCache = p; }).catch(() => {}); } // b107: ステージ選びの MAX 金額
     });
   }
@@ -482,7 +496,7 @@
     initSwipe();
     { // casa SLOT のロゴを 2.5 秒以内に 5 回タップで設定（端末と同じ流儀）
       let taps = [];
-      $('crest').addEventListener('pointerdown', (e) => { e.preventDefault(); const now = Date.now(); taps = taps.filter((t) => now - t < 2500).concat(now); if (taps.length >= 5) { taps = []; admTab = 'stats'; renderAdm(); $('adm').classList.remove('hidden'); } });
+      $('crest').addEventListener('pointerdown', (e) => { e.preventDefault(); const now = Date.now(); taps = taps.filter((t) => now - t < 2500).concat(now); if (taps.length >= 5) { taps = []; admTab = 'stats'; $('adm').classList.remove('hidden'); try { renderAdm(); } catch (err) { /* 2026-12-05: 描き直しで落ちても設定は開く（閉じるボタンだけの画面にする） */ $('adm').innerHTML = '<div class="head"><h2>設定</h2><button data-act="close">閉じる</button></div>'; $('adm').onclick = (ev) => { if (ev.target.closest('[data-act="close"]')) $('adm').classList.add('hidden'); }; } } });
     }
     document.addEventListener('pointerdown', unlockAudio, { once: true });
     if (!Cloud.enabled) { $('login').classList.remove('hidden'); $('login').innerHTML = '<h1>casa SLOT 紙幣</h1><p>この公開先は店舗モードではないため、紙幣ページは使えません。</p>'; return; }
