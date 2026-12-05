@@ -202,6 +202,19 @@
   if (!on) return;
   const g = (API.it = create());
   setInterval(() => { try { g.tick(); } catch (e) { /* 見張りの失敗でテレビを止めない */ } }, TICK);
+  /* 2026-12-05 上野のテレビが 12:17〜12:46 の間に固まった（原因不明）。次に固まったとき手がかりが残るよう、10 分おきに小さな記録を送る（見た目は変えない）:
+     mem ＝ 使っているメモリ（MB。取れない機種は -1）・dom ＝ 画面の部品の数・gap ＝ この 10 分で見張りの時計が止まっていた最長の秒数・scr ＝ 画面の印（body の class）・g ＝ いま映しているゲーム */
+  try {
+    let last = Date.now(), gap = 0;
+    setInterval(() => { const t = Date.now(); gap = Math.max(gap, t - last - 5000); last = t; }, 5000);
+    setInterval(() => {
+      try {
+        let mem = -1; try { const m = root.performance && root.performance.memory; if (m && m.usedJSHeapSize) mem = Math.round(m.usedJSHeapSize / 1048576); } catch (e) { mem = -1; }
+        let dom = -1, scr = '', gm = ''; try { dom = document.getElementsByTagName('*').length; scr = String(document.body.className || '').slice(0, 40); gm = document.querySelector('.bo-tv, #boatTv, [data-game="boat"]') ? 'boat' : 'derby'; } catch (e) { /* noop */ }
+        g.send('tv_alive', { mem, dom, gap: Math.round(gap / 1000), scr, g: gm }); gap = 0;
+      } catch (e) { /* 記録の失敗でテレビを止めない */ }
+    }, 10 * 60000);
+  } catch (e) { /* noop */ }
   try {
     document.addEventListener('visibilitychange', () => { if (!document.hidden) g.nudge(); });
     ['pageshow', 'focus', 'online'].forEach((ev) => root.addEventListener(ev, () => g.nudge()));
