@@ -18,10 +18,10 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4（2026-12-05 に v4 が指していた番号。v4.4.0）
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4（2026-12-05 に v4 が指していた番号。v4.9.1）
         with: { distribution: temurin, java-version: '17' }
-      - uses: gradle/actions/setup-gradle@v3
+      - uses: gradle/actions/setup-gradle@d9c87d481d55275bb5441eef3fe0e46805f9ef70 # v3（2026-12-05 に v3 が指していた番号。v3.5.0）
         with: { gradle-version: '8.9' }
       - name: Bundle web app into assets
         run: |
