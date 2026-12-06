@@ -66,7 +66,7 @@
       var p = Core.pickNext(cards, numbersOf(D), { inWindow: Core.inBingoWindow(at, D.day, cfg), bingoDone: !!D.winner, spread: cfg.bingoSpread, windowLeft: Core.windowLeft(at, D.day, cfg), rand: rand });
       if (!manual) D.sched++;
       if (p.kind === 'stop') { D.stopped = true; D.stoppedAt = t; return null; }
-      var rec = { seq: D.draws.length + 1, n: p.n, col: Core.colOf(p.n), at: t, showAt: t + cfg.announceSec * 1000, kind: p.kind, opened: p.opened, reach: p.reach, reachAdd: p.reachAdd, players: cards.length, fx: cfg.fx, heat: p.kind === 'bingo' ? 'bingo' : p.reachAdd > 0 ? 'reach' : 'normal', manual: !!manual };
+      var rec = { seq: D.draws.length + 1, n: p.n, col: Core.colOf(p.n), at: t, showAt: t + cfg.announceSec * 1000, kind: p.kind, opened: p.opened, reach: p.reach, reachAdd: p.reachAdd, players: cards.length, fx: Core.fxFor(cfg, D.draws.length ? D.draws[D.draws.length - 1].fx : null, rand), heat: p.kind === 'bingo' ? 'bingo' : p.reachAdd > 0 ? 'reach' : 'normal', manual: !!manual };
       if (p.kind === 'bingo') { rec.early = !!p.early; D.winner = { uid: p.winner, nick: (D.players[p.winner] || {}).nick || '', seq: rec.seq, at: rec.showAt, claimedAt: null, by: null }; }
       D.draws.push(rec);
       return rec;
@@ -122,7 +122,7 @@
       var over = D.stopped && !pend;
       return {
         now: t, store: { id: s.id, name: s.name }, day: D.day, on: cfg.on, phase: sc.phase, startAt: sc.startAt, endAt: sc.endAt,
-        nextAt: over || pend ? null : sc.nextAt, stopped: over, total: sc.total, everyMin: cfg.everyMin, announceSec: cfg.announceSec, fx: cfg.fx, prize: cfg.prize,
+        nextAt: over || pend ? null : sc.nextAt, stopped: over, total: sc.total, everyMin: cfg.everyMin, announceSec: cfg.announceSec, fx: cfg.fx, prize: Core.prizeLabel(cfg),
         numbers: nums, last: last ? { seq: last.seq, n: last.n, col: last.col, at: last.showAt, opened: last.opened, reach: last.reach, reachAdd: last.reachAdd, heat: last.heat } : null,
         announcing: pend ? { seq: pend.seq, at: pend.at, showAt: pend.showAt } : null,
         players: cardsOf(D).length, reach: rl.length, reachNicks: rl.map(function (r) { return r.nick; }),
