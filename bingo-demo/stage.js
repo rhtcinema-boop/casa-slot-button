@@ -21,7 +21,12 @@
     { id: 'admin', kind: 'admin', label: '管理画面', tab: '管理', page: 'admin/index.html', query: 'embed=1', role: 'admin' }
   ];
   var A = null, cur = /^(tv|p1|p2|p3|staff|admin)$/.test(q.tab || '') ? q.tab : 'tv', zoom = null, busy = false, toastT = null;
-  var isMobile = function () { return window.innerWidth < 900; };
+  /* スマホで開いた時は、いま見ているタブの画面だけ読み込む（6 つを同時に読み込むと iPhone の Safari が「問題が繰り返し起きました」で落ちる。2026-12-06 オーナーの iPhone で発生）。
+     ほかのタブは空にしておき、開いた時に読み込む。状態は模擬クラウドが持っているので、読み込み直しても続きから出る */
+  var LITE = q.lite === '1' || (q.lite !== '0' && (window.innerWidth < 900 || (navigator.maxTouchPoints > 0 && Math.min(screen.width || 9999, screen.height || 9999) < 700)));
+  var isMobile = function () { return LITE || window.innerWidth < 900; };
+  function load(p) { if (!p.loaded) { p.loaded = true; p.frame.src = p.src; } }
+  function unload(p) { if (p.loaded) { p.loaded = false; p.frame.src = 'about:blank'; } }
   function toast(t) { var el = $('toast'); el.textContent = t; el.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(function () { el.classList.remove('show'); }, 2600); }
   function left(ms) { var s = Math.max(0, Math.ceil(ms / 1000)), m = Math.floor(s / 60), h = Math.floor(m / 60); return h > 0 ? h + ' 時間 ' + (m % 60) + ' 分' : m + ':' + (s % 60 < 10 ? '0' : '') + (s % 60); }
   function mine() { var r = null; ((A && A.state && A.state.stores) || []).forEach(function (x) { if (x.store.id === STORE) r = x; }); return r; }
@@ -42,7 +47,7 @@
         var el = document.createElement('section'); el.className = 'pane ' + p.kind; el.id = 'pane-' + p.id;
         el.innerHTML = '<div class="head"><i class="dot"></i><span></span><button type="button">大きく</button></div><div class="view"><iframe title="" allow="autoplay"></iframe></div>';
         el.querySelector('.head span').textContent = p.label; var f = el.querySelector('iframe'); f.title = p.label; f.id = 'f-' + p.id;
-        f.src = base + '?' + qs + (p.code && code ? '#' + code : '');
+        p.src = base + '?' + qs + (p.code && code ? '#' + code : ''); p.loaded = false; p.frame = f; if (!LITE || p.id === cur) load(p);
         el.querySelector('.head button').addEventListener('click', function () { zoom = zoom === p.id ? null : p.id; layout(); });
         if (p.kind === 'tv') el.querySelector('.view').insertAdjacentHTML('beforeend', '<p class="tvtip">横向きにすると大きく見られます</p>');
         stage.appendChild(el); p.el = el; p.frame = f;
@@ -74,7 +79,7 @@
     Array.prototype.forEach.call($('tabs').children, function (b) { b.classList.toggle('on', b.dataset.id === cur); b.setAttribute('aria-selected', String(b.dataset.id === cur)); });
     $('scrim').hidden = mob || !zoom;
     document.body.classList.toggle('tvtab', mob && cur === 'tv'); // スマホ幅のテレビのタブ: テレビを幅いっぱいに出し、下に「ほかの操作」を並べる
-    if (mob) { PANES.forEach(function (p) { p.el.classList.toggle('cur', p.id === cur); p.el.classList.remove('zoom'); place(p, 0, 0, W, H, 'mobile'); }); if (cur === 'tv') closeMore(); var fr = PANES[0].frame.getBoundingClientRect(); $('more').style.top = cur === 'tv' ? Math.round(fr.bottom) + 'px' : ''; return; }
+    if (mob) { PANES.forEach(function (p) { if (LITE) { if (p.id === cur) load(p); else unload(p); } p.el.classList.toggle('cur', p.id === cur); p.el.classList.remove('zoom'); place(p, 0, 0, W, H, 'mobile'); }); if (cur === 'tv') closeMore(); var fr = PANES[0].frame.getBoundingClientRect(); $('more').style.top = cur === 'tv' ? Math.round(fr.bottom) + 'px' : ''; return; }
     $('more').style.top = '';
     var pad = 12, gap = 12, head = 28, bd = 6;
     var cellH = (H - 2 * pad - gap) / 2, ps = (cellH - head - bd) / 690, pw = Math.floor(390 * ps) + bd;
