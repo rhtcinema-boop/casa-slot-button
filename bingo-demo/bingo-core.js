@@ -27,7 +27,7 @@
   var FX_NAMES = { X: '毎回ちがう演出', A: '抽選機', B: 'スロット', C: 'ルーレット', D: 'カードめくり', E: '金庫', F: '電飾ボード' };
   var DAY_START_HOUR = 5, JST = 9 * 3600000, DAY = 86400000;
   var NICK_MAX = 8;
-  var DEF = { on: false, start: '19:00', end: '28:00', everyMin: 15, bingoFrom: '22:00', bingoTo: '24:00', fx: 'X', prize: '', announceSec: 11, bingoSpread: true }; // 2026-12-06 オーナー決定: 演出は約 15 秒（発表 11 秒＋数字の大写し 4.5 秒）・毎回ちがう演出（X）
+  var DEF = { on: false, start: '19:00', end: '28:00', everyMin: 15, bingoFrom: '22:00', bingoTo: '24:00', fx: 'X', fxSet: 'ABCDEF', prize: '', prizeChip: 0, announceSec: 11, bingoSpread: true }; // 2026-12-06 オーナー決定: 演出は約 15 秒（発表 11 秒＋数字の大写し 4.5 秒）・毎回ちがう演出（X）
 
   function err(status, code, message) { var e = new Error(message || code); e.status = status; e.code = code; return e; }
 
@@ -224,6 +224,17 @@
   function fmtBizTime(ms) { var day = bizDate(ms); return fmtHM(Math.floor((ms - dayStart(day)) / 60000)); }
 
   /* ---------- 設定（店ごと） ---------- */
+  function commas(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
+  // お客さん・テレビ・スタッフに見せる賞品の字（リングチップの数が決まっていれば「名前 数」。名前が空なら「リングチップ」）
+  function prizeLabel(cfg) { cfg = cfg || {}; var name = cfg.prize || ''; return cfg.prizeChip > 0 ? (name || 'リングチップ') + ' ' + commas(cfg.prizeChip) : name; }
+  // その回の演出の字: 1 つに固定ならその字。毎回ちがう演出（X）で、残す演出が全部ならテレビに任せる（X）。絞ってあれば、前の回と違う物をでたらめに 1 つ
+  function fxFor(cfg, prev, rand) {
+    if (cfg.fx !== 'X') return cfg.fx;
+    var set = String(cfg.fxSet || '').split('').filter(function (k) { return k !== 'X' && FX.indexOf(k) >= 0; });
+    if (!set.length || set.length >= FX.length - 1) return 'X';
+    var c = set.length > 1 ? set.filter(function (k) { return k !== prev; }) : set;
+    return pickOne(rand || cryptoRand, c);
+  }
   function configOf(raw) {
     raw = raw && typeof raw === 'object' ? raw : {};
     var o = {}, k; for (k in DEF) o[k] = DEF[k];
@@ -234,6 +245,10 @@
     var an = Math.round(Number(raw.announceSec)); if (an >= 5 && an <= 40) o.announceSec = an;
     if (typeof raw.fx === 'string' && /^[A-Z]$/.test(raw.fx)) o.fx = raw.fx;
     if (raw.prize != null) o.prize = cleanText(raw.prize, 30);
+    // 毎回ちがう演出（X）で使う演出（A〜F のうち残す物。2026-12-06 オーナー「気に入った物だけ残す」）。1 つも無ければ全部
+    if (typeof raw.fxSet === 'string') { var fs = FX.filter(function (k) { return k !== 'X' && raw.fxSet.indexOf(k) >= 0; }).join(''); if (fs) o.fxSet = fs; }
+    // 賞品のリングチップの数（1 日の当たりの上限。1 店 1 日 1 人なので、この数がその日の上限。0 ＝ 決めていない）。2026-12-06 オーナー「リングチップだから一日の当たる上限とか設定で決めれるように」
+    var pc = Math.floor(Number(raw.prizeChip)); if (pc >= 0 && pc <= 99999999) o.prizeChip = pc;
     if (parseHM(o.end) <= parseHM(o.start)) o.end = fmtHM(Math.min(28 * 60 + 59, parseHM(o.start) + 60));
     if (parseHM(o.bingoTo) <= parseHM(o.bingoFrom)) o.bingoTo = fmtHM(Math.min(28 * 60 + 59, parseHM(o.bingoFrom) + 60));
     if (o.announceSec > o.everyMin * 60 - 10) o.announceSec = Math.max(5, o.everyMin * 60 - 10); // 発表は次の数字の 10 秒前までに終わる
@@ -287,7 +302,7 @@
   function joinURL(base, store, code) { return String(base || '') + 'phone/index.html?store=' + encodeURIComponent(store) + (code ? '#' + code : ''); }
   function parseHash(h) { var m = /^#?([a-z0-9]{6,16})$/.exec(String(h || '')); return m ? m[1] : null; }
 
-  return { MAXN: MAXN, BANDED: BANDED, bandOf: bandOf, groupOf: groupOf, GROUPS: 5, SIZE: SIZE, CELLS: CELLS, FREE: FREE, PER_COL: PER_COL, COLS: COLS, DESIGNS: DESIGNS, FX: FX, FX_NAMES: FX_NAMES, LINES: LINES, DEF: DEF, NICK_MAX: NICK_MAX, DAY_START_HOUR: DAY_START_HOUR,
+  return { MAXN: MAXN, BANDED: BANDED, bandOf: bandOf, groupOf: groupOf, GROUPS: 5, SIZE: SIZE, CELLS: CELLS, FREE: FREE, PER_COL: PER_COL, COLS: COLS, DESIGNS: DESIGNS, FX: FX, FX_NAMES: FX_NAMES, fxFor: fxFor, prizeLabel: prizeLabel, LINES: LINES, DEF: DEF, NICK_MAX: NICK_MAX, DAY_START_HOUR: DAY_START_HOUR,
     err: err, cryptoRand: cryptoRand, seeded: seeded, randInt: randInt, pickOne: pickOne, newId: newId,
     colOf: colOf, validNumber: validNumber, makeCard: makeCard, makeCards: makeCards, validCard: validCard, maskOf: maskOf, isBingoMask: isBingoMask, reachOfMask: reachOfMask, cardState: cardState, pickNext: pickNext,
     bizDate: bizDate, dayStart: dayStart, dayEnd: dayEnd, parseHM: parseHM, fmtHM: fmtHM, atOf: atOf, fmtBizTime: fmtBizTime,
