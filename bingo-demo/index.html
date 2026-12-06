@@ -8,7 +8,7 @@
 <title>casa BINGO デモ</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@500;700;900&display=swap">
-<link rel="stylesheet" href="stage.css">
+<link rel="stylesheet" href="stage.css?v=2">
 </head>
 <body>
 <!-- casa BINGO デモの舞台（2026-12-06）: テレビ・お客さんのスマホ 3 台・スタッフ・管理を 1 ページに並べる。
@@ -23,7 +23,7 @@
       <div id="more">
         <div class="grp"><small>にせのお客さん</small><div class="seg"><button type="button" data-bots="5">+5 人</button><button type="button" data-bots="20">+20 人</button></div></div>
         <button type="button" id="jumpBtn">ビンゴの時間帯まで飛ぶ</button>
-        <div class="grp fxgrp"><small>発表の演出</small><div class="fxrow"><select id="fx" aria-label="発表の演出"></select><a id="labLink" href="tv/fx-lab.html" target="_blank" rel="noopener">見比べる</a></div></div>
+        <div class="grp fxgrp"><small>発表の演出</small><div class="fxrow"><select id="fx" aria-label="発表の演出"></select><button type="button" id="fxPlay">見る</button><a id="labLink" href="tv/fx-lab.html" target="_blank" rel="noopener">見比べる</a></div></div>
         <button type="button" id="resetBtn">最初からやり直す</button>
         <button type="button" class="moreClose" id="moreClose">閉じる</button>
       </div>
@@ -36,6 +36,6 @@
 <script src="bingo-core.js"></script>
 <script src="bingo-server.js"></script>
 <script src="bingo-client.js"></script>
-<script src="stage.js?v=2"></script>
+<script src="stage.js?v=3"></script>
 </body>
 </html>
