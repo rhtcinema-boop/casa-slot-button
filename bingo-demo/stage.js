@@ -123,6 +123,7 @@
     if (document.activeElement !== fx && fx.value !== x.cfg.fx) fx.value = x.cfg.fx;
     $('nextBtn').disabled = busy || !!x.announcing || x.stopped || !x.cfg.on;
     $('jumpBtn').disabled = busy || !x.cfg.on;
+    $('fxPlay').disabled = busy || !!x.announcing || x.stopped || !x.cfg.on;
   }
   function run(p, okText) { busy = true; paintBar(); return p.then(function (v) { busy = false; if (okText) toast(typeof okText === 'function' ? okText(v) : okText); paintBar(); return v; }, function (e) { busy = false; toast(e.message || 'できませんでした'); paintBar(); }); }
   function closeMore() { $('more').classList.remove('open'); }
@@ -148,7 +149,18 @@
     var b = e.target.closest('button'); if (!b || !A) return;
     if (b.dataset.bots) { closeMore(); run(A.addBots(STORE, Number(b.dataset.bots)), function (v) { return v && v.added ? 'にせのお客さんを ' + v.added + ' 人足しました（全部で ' + v.players + ' 人）' : 'これ以上は足せません'; }); }
   });
-  $('fx').addEventListener('change', function () { var k = $('fx').value; if (!A || !k) return; $('fx').blur(); closeMore(); run(A.saveConfig(STORE, { fx: k }), k === MIX ? '次の発表から、' + (fxName(MIX) || '毎回ちがう演出') : '次の発表から「' + k + (fxName(k) ? ' ' + fxName(k) : '') + '」だけ'); });
+  /* 選んだ演出は、このタブを閉じるまで覚える（「最初からやり直す」で毎回ちがう演出に戻らない。2026-12-06 オーナー指示） */
+  function keepFx(k) { try { sessionStorage.setItem('bingoDemoFx', k); } catch (e) { } }
+  function keptFx() { try { var k = sessionStorage.getItem('bingoDemoFx'); return k && Core.configOf({ fx: k }).fx === k ? k : null; } catch (e) { return null; } }
+  // 見る: 選んである演出で、数字を今すぐ 1 つ出す（スマホではテレビのタブに切り替える）
+  $('fxPlay').addEventListener('click', function () {
+    var x = mine(); if (!x || !A) return; closeMore();
+    if (cur !== 'tv' && isMobile()) { cur = 'tv'; layout(); }
+    var k = $('fx').value || x.cfg.fx, nm = k === MIX ? (fxName(MIX) || '毎回ちがう演出') : '「' + k + (fxName(k) ? ' ' + fxName(k) : '') + '」';
+    var go = function () { var y = mine(); return y.phase === 'open' && y.nextAt != null && !y.stopped ? A.clock({ toNextDraw: STORE, leadSec: 3 }) : A.drawNow(STORE); };
+    run((x.cfg.fx === k ? Promise.resolve() : A.saveConfig(STORE, { fx: k })).then(go), nm + 'で数字が出ます');
+  });
+  $('fx').addEventListener('change', function () { var k = $('fx').value; if (!A || !k) return; keepFx(k); $('fx').blur(); closeMore(); run(A.saveConfig(STORE, { fx: k }), k === MIX ? '次の発表から、' + (fxName(MIX) || '毎回ちがう演出') : '次の発表から「' + k + (fxName(k) ? ' ' + fxName(k) : '') + '」だけ'); });
   $('resetBtn').addEventListener('click', function () { window.location.reload(); }); // このページの模擬クラウドは開くたびに新しく作る ＝ 読み込み直すと最初から
   $('moreBtn').addEventListener('click', function () { $('more').classList.toggle('open'); });
   $('moreClose').addEventListener('click', closeMore);
@@ -171,7 +183,7 @@
     var nBots = q.bots != null ? Math.round(Number(q.bots)) || 0 : 8;
     return A.clock({ setHM: startHM })
       // 時計を動かしたあとに全店の設定を保存し直す（保存すると「次の回」が今の時刻で数え直される。時計を戻しただけだと、ほかの店の次の数字が元の時刻のまま残る）
-      .then(function () { return A.state.stores.reduce(function (p, x) { return p.then(function () { return A.saveConfig(x.store.id, x.store.id === STORE ? { on: true } : {}); }); }, Promise.resolve()); })
+      .then(function () { return A.state.stores.reduce(function (p, x) { return p.then(function () { return A.saveConfig(x.store.id, x.store.id === STORE ? (keptFx() ? { on: true, fx: keptFx() } : { on: true }) : {}); }); }, Promise.resolve()); })
       .then(function () { return nBots > 0 ? A.addBots(STORE, nBots) : null; })
       .then(function () { return q.speed ? A.clock({ speed: Number(q.speed) }) : null; })
       .then(function () { return window.BingoClient.connect({ role: 'tv', store: STORE, room: ROOM }); })
