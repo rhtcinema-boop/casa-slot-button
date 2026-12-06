@@ -29,6 +29,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 #resetBtn { margin-left: auto; }
 .fxrow { display: flex; gap: 8px; align-items: center; }
 #fx { height: 40px; min-width: 196px; padding: 0 30px 0 12px; border-radius: 12px; border: 2px solid var(--navy); background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%231b2a4a' stroke-width='2'/%3E%3C/svg%3E") no-repeat right 10px center / 12px 8px; color: var(--ink); font: inherit; font-weight: 900; font-size: 14px; -webkit-appearance: none; appearance: none; cursor: pointer; }
+#fxPlay { height: 40px; padding: 0 14px; border-radius: 12px; border: 2px solid var(--navy); background: var(--gold, #ffcc33); color: var(--ink); font-weight: 900; font-size: 14px; white-space: nowrap; box-shadow: 0 3px 0 var(--navy); } #fxPlay:disabled { opacity: .5; } #fxPlay:active { transform: translateY(1px); }
 #labLink { height: 40px; display: inline-flex; align-items: center; padding: 0 12px; border-radius: 12px; border: 2px solid var(--navy); background: #fff; color: var(--ink); font-weight: 900; font-size: 14px; white-space: nowrap; text-decoration: none; }
 #bar button:disabled { opacity: .45; pointer-events: none; }
 .moreBtn, .moreClose { display: none; }
@@ -63,7 +64,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
   #st .opt, #st .lg, #nextBtn .lg { display: none; } #st .sm { display: inline; }
   #st { flex: 0 1 auto; margin-left: auto; justify-content: flex-start; flex-wrap: nowrap; overflow: hidden; gap: 0 7px; font-size: 11px; }
   #st b { font-size: 13px !important; } #st .clk b { font-size: 15px !important; margin-left: 0; }
-  .fxrow { gap: 8px; } #fx { flex: 1 1 auto; min-width: 0; height: 46px; } #labLink { height: 46px; padding: 0 16px; }
+  .fxrow { gap: 8px; } #fx { flex: 1 1 auto; min-width: 0; height: 46px; } #labLink { height: 46px; padding: 0 16px; } #fxPlay { height: 46px; padding: 0 18px; }
   /* テレビのタブ: 下の空きに「ほかの操作」をそのまま並べる（開く・閉じるは要らない） */
   body.tvtab #more { display: flex; box-shadow: none; border-top: 2px solid var(--line); border-radius: 0; z-index: 4; padding-top: 12px; gap: 10px; }
   body.tvtab .moreBtn, body.tvtab .moreClose { display: none; }
