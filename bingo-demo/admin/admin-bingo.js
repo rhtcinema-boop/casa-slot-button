@@ -81,7 +81,7 @@
   }
 
   /* ---------- 設定（店ごと） ---------- */
-  var KEYS = ['on', 'start', 'end', 'everyMin', 'bingoFrom', 'bingoTo', 'bingoSpread', 'fx', 'prize', 'announceSec']; // bingoSpread ＝ ビンゴの時刻を散らす（裏の設定。お客さん・テレビ・スタッフには出さない）
+  var KEYS = ['on', 'start', 'end', 'everyMin', 'bingoFrom', 'bingoTo', 'bingoSpread', 'fx', 'fxSet', 'prize', 'prizeChip', 'announceSec']; // bingoSpread ＝ ビンゴの時刻を散らす（裏の設定。お客さん・テレビ・スタッフには出さない）
   function draftOf(id) {
     if (!S.drafts[id] || !S.dirty[id]) { var x = storeOf(id), d = {}; if (!x) return null; KEYS.forEach(function (k) { d[k] = x.cfg[k]; }); S.drafts[id] = d; }
     return S.drafts[id];
@@ -101,6 +101,7 @@
     var an = Number(d.announceSec); if (!(an >= 5 && an <= 40) || Math.round(an) !== an) return { key: 'announceSec', text: '発表の長さは 5〜40 秒で入れてください' };
     if (an > ev * 60 - 10) return { key: 'announceSec', text: '発表は、次の数字の 10 秒前までに終わる長さにしてください' };
     if (Core.parseHM(d.bingoFrom) < Core.parseHM(d.start) || Core.parseHM(d.bingoFrom) > Core.parseHM(d.end)) return { key: 'bingoFrom', text: 'ビンゴを出す時間帯は、開始〜終了の間にしてください' };
+    var pc = Number(d.prizeChip || 0); if (!(pc >= 0 && pc <= 99999999) || Math.round(pc) !== pc) return { key: 'prizeChip', text: 'リングチップの数は 0 以上の整数で入れてください' };
     try { Core.checkConfig(d); } catch (e) { return { key: '', text: e.message }; }
     return null;
   }
@@ -109,6 +110,8 @@
     var ts = Core.drawTimes(Core.bizDate(now()), d); if (!ts.length) return '<b>この設定では数字が 1 つも出ません</b>（終了を遅くするか、間隔を短くしてください）';
     return '数字は <b>' + hm(ts[0]) + '</b> から <b>' + Number(d.everyMin) + ' 分ごと</b>、<wbr>最後は <b>' + hm(ts[ts.length - 1]) + '</b>（全部で <b>' + ts.length + ' 個</b>）';
   }
+  function setOf(d) { var all = ((st().fxList && st().fxList.length ? st().fxList : Core.FX) || []).filter(function (k) { return k !== MIX; }), v = String(d.fxSet == null ? '' : d.fxSet), r = all.filter(function (k) { return v.indexOf(k) >= 0; }); return r.length ? r : all; }
+  function prizeText(d) { var t = Core.prizeLabel ? Core.prizeLabel({ prize: String(d.prize || '').trim(), prizeChip: Math.floor(Number(d.prizeChip) || 0) }) : d.prize; return t ? 'テレビとスマホの表示: <b>' + esc(t) + '</b>' : 'テレビとスマホには出しません'; }
   function spreadText(d) { return d.bingoSpread !== false ? '時間帯の中の<wbr>どの回で出るかを、<wbr>毎日ばらばらにします' : '時間帯に入って<wbr>最初に出せる回で<wbr>出します'; }
   function viewConfig() {
     var s = st(); if (!s.stores.length) return '<div class="empty">読み込み中…</div>';
@@ -129,10 +132,12 @@
         '<p class="hint">この時間帯に入ってから、<wbr>1 人だけビンゴが出ます<wbr><span class="nw">（1 店 1 日 1 人）。</span><wbr>お客さんには見せません。</p>' +
         '<div class="brow"><div class="blbl"><b>ビンゴの時刻を散らす</b><small id="bspreadHint">' + spreadText(d) + '</small></div><button type="button" class="btn onoff' + (d.bingoSpread !== false ? ' on' : '') + '" data-act="spread" aria-pressed="' + (d.bingoSpread !== false) + '">' + (d.bingoSpread !== false ? 'オン' : 'オフ') + '</button></div></div>' +
       '<div class="panel"><h3>発表の演出</h3><div class="seg bmode"><button type="button" data-act="fxmode" data-m="mix" class="' + (d.fx === MIX ? 'on' : '') + '"' + (mixOk() ? '' : ' disabled') + '>' + MIX_NAME + (mixOk() ? '' : '（準備中）') + '</button><button type="button" data-act="fxmode" data-m="one" class="' + (d.fx === MIX ? '' : 'on') + '">1 つに固定</button></div>' +
-        (d.fx === MIX ? '<p class="hint">' + fxs.length + ' 種類（' + fxs.map(function (k) { return '<span class="nw">' + esc(fxName(k)) + '</span>'; }).join('・') + '）を<wbr>組み合わせて、<wbr>毎回ちがう演出で出します。</p>'
+        (d.fx === MIX ? '<div class="seg bfx bfxset">' + fxs.map(function (k) { var on = setOf(d).indexOf(k) >= 0; return '<button type="button" data-act="fxset" data-fx="' + esc(k) + '" aria-pressed="' + on + '" class="' + (on ? 'on' : '') + '">' + esc(k + ' ' + fxName(k)) + '</button>'; }).join('') + '</div>' +
+            '<p class="hint">選んだ <b>' + setOf(d).length + ' 種類</b>を、<wbr>毎回ちがう演出で出します。<wbr>押すと外せます。</p>'
           : '<div class="seg bfx">' + fxs.map(function (k) { return '<button type="button" data-act="fx" data-fx="' + esc(k) + '" class="' + (d.fx === k ? 'on' : '') + '">' + esc(k + ' ' + fxName(k)) + '</button>'; }).join('') + '</div>') +
         '<div class="bgrid g3 bsec">' + num('announceSec', '発表の長さ', '秒', 5, 40) + '</div></div>' +
-      '<div class="panel"><h3>賞品の名前</h3><label class="f"><span>入れると、テレビとスマホに出ます（空でもよい）</span><input type="text" maxlength="30" data-k="prize" value="' + esc(d.prize) + '" placeholder="例: リングチップ"></label></div>' +
+      '<div class="panel"><h3>賞品</h3><div class="bgrid g2"><label class="f"><span>名前（空でもよい）</span><input type="text" maxlength="30" data-k="prize" value="' + esc(d.prize) + '" placeholder="リングチップ"></label>' + num('prizeChip', 'リングチップの数', '', 0, 99999999) + '</div>' +
+        '<p class="hint">1 店 1 日 1 人なので、<wbr>この数が<wbr>1 日に出る上限です。<wbr><span class="nw">0 のときは</span><wbr>数を出しません。</p><p class="hint" id="bprize">' + prizeText(d) + '</p></div>' +
       '<div class="savebar"><div class="msg" id="bmsg">' + msgHtml(bad) + '</div><button type="button" class="btn" data-act="save"' + (S.busy || bad || !S.dirty[S.store] ? ' disabled' : '') + '>保存</button></div></div>';
   }
   function msgHtml(bad) {
@@ -142,7 +147,7 @@
   }
   function touchConfig(focusKeep) { // 入力の途中: 欄は作り直さず、案内と保存ボタンだけ直す
     var d = draftOf(S.store), bad = checkDraft(d), m = $('bmsg'), p = $('bplan'), b = document.querySelector('[data-act=save]');
-    if (m) m.innerHTML = msgHtml(bad); if (p) p.innerHTML = planText(d);
+    if (m) m.innerHTML = msgHtml(bad); if (p) p.innerHTML = planText(d); if ($('bprize')) $('bprize').innerHTML = prizeText(d);
     if (b) b.disabled = !!(S.busy || bad || !S.dirty[S.store]);
     document.querySelectorAll('.bingoadm [data-k]').forEach(function (el) { el.classList.toggle('bad', !!(bad && bad.key === el.dataset.k)); });
     document.querySelectorAll('.bstores button').forEach(function (el) { var has = !!el.querySelector('.bdot'); if (!!S.dirty[el.dataset.id] !== has) { if (has) el.querySelector('.bdot').remove(); else el.insertAdjacentHTML('beforeend', '<i class="bdot" title="保存していない変更"></i>'); } });
@@ -202,6 +207,7 @@
     else if (act === 'onoff') { var d = draftOf(S.store); d.on = !d.on; S.dirty[S.store] = true; S.msg = null; paint(); }
     else if (act === 'spread') { var d3 = draftOf(S.store); d3.bingoSpread = d3.bingoSpread === false; S.dirty[S.store] = true; S.msg = null; paint(); }
     else if (act === 'fxmode') { var d4 = draftOf(S.store), want = b.dataset.m === 'mix' ? MIX : (S.lastFx && S.lastFx !== MIX ? S.lastFx : (st().fxList || Core.FX).filter(function (k) { return k !== MIX; })[0]); if (d4.fx !== MIX) S.lastFx = d4.fx; if ((b.dataset.m === 'mix') !== (d4.fx === MIX)) { d4.fx = want; S.dirty[S.store] = true; S.msg = null; } paint(); }
+    else if (act === 'fxset') { var d5 = draftOf(S.store), cur = setOf(d5), k5 = b.dataset.fx, nx = cur.indexOf(k5) >= 0 ? cur.filter(function (k) { return k !== k5; }) : cur.concat([k5]); if (nx.length) { d5.fxSet = nx.sort().join(''); S.dirty[S.store] = true; S.msg = null; } else S.msg = { ok: false, text: '演出は 1 つ以上 選んでください' }; paint(); }
     else if (act === 'fx') { var d2 = draftOf(S.store); if (d2.fx !== b.dataset.fx) { d2.fx = b.dataset.fx; S.dirty[S.store] = true; S.msg = null; } paint(); }
     else if (act === 'save') save();
     else if (act === 'ststore') { S.stStore = b.dataset.id; paint(); }
@@ -210,7 +216,7 @@
   function onField(e, done) {
     var el = e.target; if (!el.dataset || !el.dataset.k || S.tab !== 'config') return;
     var d = draftOf(S.store), k = el.dataset.k, v = el.value;
-    if (k === 'everyMin' || k === 'announceSec') v = v === '' ? '' : Number(v);
+    if (k === 'everyMin' || k === 'announceSec' || k === 'prizeChip') v = v === '' ? '' : Number(v);
     else if (k === 'prize') v = v; else if (done) { v = normHM(v); el.value = v; }
     if (d[k] !== v) { d[k] = v; S.dirty[S.store] = true; S.msg = null; }
     touchConfig();
@@ -219,7 +225,7 @@
   $('main').addEventListener('change', function (e) { onField(e, true); });
   function save() {
     var id = S.store, d = draftOf(id), bad = checkDraft(d); if (bad || S.busy) return;
-    var send = {}; KEYS.forEach(function (k) { send[k] = d[k]; }); send.everyMin = Number(d.everyMin); send.announceSec = Number(d.announceSec); send.on = !!d.on; send.bingoSpread = d.bingoSpread !== false;
+    var send = {}; KEYS.forEach(function (k) { send[k] = d[k]; }); send.everyMin = Number(d.everyMin); send.prizeChip = Math.floor(Number(d.prizeChip) || 0); send.fxSet = setOf(d).join(''); send.announceSec = Number(d.announceSec); send.on = !!d.on; send.bingoSpread = d.bingoSpread !== false;
     S.busy = true; paint();
     S.C.saveConfig(id, send).then(function () { S.busy = false; S.dirty[id] = false; S.msg = { ok: true, text: '保存しました' }; if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); paint(); toast(storeOf(id).store.name + 'の設定を保存しました'); },
       function (e) { S.busy = false; S.msg = { ok: false, text: e.message || '保存できませんでした' }; paint(); });
