@@ -353,6 +353,9 @@ BOAT.Race = (function () {
       const onAll = S.map((_, i) => i).filter((i) => S[i].on);
       return { t, S, ord, ordV, lead: S[ord[0]] || S[0], second: S[ord[1]] || S[ord[0]] || S[0], third: S[ord[2]] || S[ord[1]] || S[0], last: S[ord[ord.length - 1]] || S[0], cen: mean(ord.slice(0, 4).length ? ord.slice(0, 4) : [0]), all: mean(onAll.length ? onAll : [0]) };
     }
+    /* オッズの札を出しはじめる時刻（それまでは同じ場所に「スタート正常」などの字が出ている）。2 周の時は 22 秒（最終周）。
+       1 周（2026-12-07）は 17 秒（「スタートは正常です」を言い終わったあと）。フライングの発表（16.5〜22 秒）があるレースは 22 秒 */
+    oddsFrom() { const inc = this.run && this.run.incident; return ((M && M.LAPS) || 2) < 2 && !(inc && inc.type === 'scratch') ? 17 : 22; }
     /* ---------- カットの時刻表を先に作る（04 ⑦ 7-5 の「始まる条件」を 0.1 秒きざみで調べる。途中から見ても同じカットになる） ---------- */
     timeline() {
       const G = this.G, cuts = (this.plan && this.plan.cuts) || [-27, -22.5], list = [];
@@ -382,6 +385,9 @@ BOAT.Race = (function () {
         { id: 'm2-B', when: (s) => s.lead.z < 0 && s.lead.x <= -55 },
         { id: 'finish', when: (s) => s.t >= G - 9 && (s.second.x <= C.MARK2.x || s.second.z > 0 || s.t >= G - 6.5) },
       ]; // ゴールの見下ろしのあと（リプレイ・1 着・2 着・組番の帯）は、この表でなく場面（srcOf）で決める。前はここに勝者の大写し 'winner'（G+5 から）があった
+      /* 2026-12-07 1 周に変更（オーナー「競艇1周にしちゃお 2周もいらんわ」）: 1 マーク → バック（オッズの札つき）→ 向かってくる先頭 3 艇 → 最終ターン → ゴール。
+         2 周の時の 1 周目のカット（back-A・m2-A・home-wide・lead-front・home-in・m1-B）を抜き、back-B は「最後の艇が 1 マークを回りきってから」で始める */
+      if (((M && M.LAPS) || 2) < 2) { const a = steps.findIndex((x) => x.id === 'back-A'), b = steps.findIndex((x) => x.id === 'back-B'); steps[b].when = steps[a].when; steps.splice(a, b - a); }
       if (PRE_T < 90) steps.splice(1, 2, { id: 'wait-high', when: (s) => s.t >= cuts[0] }, { id: 'wait-low', when: (s) => s.t >= -16.8 }); // 短いレース前（テスト用）
       let k = 0, t0 = -PRE_T; list.push({ t: -PRE_T, id: steps[0].id, ev: {} });
       const tEnd = this.post ? this.post.goalEnd : G + POST.goal; // 本番の絵（ゴールの見下ろしの終わり）まで
@@ -463,7 +469,7 @@ BOAT.Race = (function () {
       const L3 = this.lead3(s), B3 = L3.pts;
       const grp = (soft) => { if (!(soft > 0) || L3.idx.length < 3) return B3; const V = s.ordV || s.ord, a = s.S[V[2]], pts = B3.slice(); for (let k = 3; k < V.length; k++) { const b = s.S[V[k]], w = (1 - sm((a.vis - b.vis - 6) / 18)) * soft; if (w >= 0.999) pts.push(b); else if (w > 0.001) pts.push({ x: lerp(a.x, b.x, w), z: lerp(a.z, b.z, w), yaw: b.yaw }); } return pts; }; // soft（0〜1）: 後ろの近い艇をどれだけ入れるか。寄り ↔ 引きの変わり目は 0〜1 をなめらかに動かす（向ける先が跳ねない）
       const wn = (fx, y0, y1) => [-fx, fx, y0 == null ? -0.5 : y0, y1 == null ? 0.56 : y1]; // 窓: 集まりが画面の幅の fx を占める。上下は字の札と字幕の間
-      const pipOn = LIVE && tt >= G - 4.3 && sh.id === 'finish', oddsOn = LIVE && (sh.id === 'back-B' || sh.id === 'side-123') && tt >= 22, hudOn = LIVE && tt >= 2.1 && tt < this.post.goalEnd; // 順位・TIME・オッズの札・小窓は本番の絵だけ（リプレイには出さない）
+      const pipOn = LIVE && tt >= G - 4.3 && sh.id === 'finish', oddsOn = LIVE && (sh.id === 'back-B' || sh.id === 'side-123') && tt >= this.oddsFrom(), hudOn = LIVE && tt >= 2.1 && tt < this.post.goalEnd; // 順位・TIME・オッズの札・小窓は本番の絵だけ（リプレイには出さない）
       const zn = { x: 0.9, top: 0.74, bot: 0.64, cl: hudOn ? Z_RANK : null, cr: pipOn ? Z_PIP : oddsOn ? Z_ODDS : hudOn ? Z_TIME : null };
       let pos, look, fov, F = null, must = null;
       switch (sh.id) {
@@ -690,7 +696,7 @@ BOAT.Race = (function () {
         const tf = (fin ? Math.round(t * 10) : Math.floor(t * 10)) / 10, mm = Math.floor(tf / 60), ss = tf - mm * 60;
         c.textAlign = 'right'; c.font = '900 26px ' + NOTO; c.fillStyle = fin ? '#ffd54f' : '#ffffff'; c.fillText(mm + ':' + (ss < 10 ? '0' : '') + ss.toFixed(1), bx + bw - 10, y + 21.5, bw - 58);
         y += 44;
-        if (!this.pip) { panel(28); const last = lap >= LAPS && !fin; c.textAlign = 'left'; c.font = 'bold 13px ' + NOTO; c.fillStyle = '#9fb3d9'; c.fillText(fin ? 'ゴール' : last ? '最終周' : '周回', bx + 14, y + 14.5);
+        if (!this.pip && LAPS > 1) { panel(28); const last = lap >= LAPS && !fin; // 1 周のレースは周回の札を出さない（2026-12-07） c.textAlign = 'left'; c.font = 'bold 13px ' + NOTO; c.fillStyle = '#9fb3d9'; c.fillText(fin ? 'ゴール' : last ? '最終周' : '周回', bx + 14, y + 14.5);
           c.textAlign = 'right'; c.font = '900 20px ' + NOTO; c.fillStyle = last || fin ? '#ffe14a' : '#ffffff'; c.fillText(lap + '周目', bx + bw - 12, y + 15); } }
       // ---- 左上: 1〜3 位（v2 のテレビの順位の札と同じ紺の札・金の線） ----
       { const top = ordV.slice(0, 3), key = top.join(','), R = this.rk || (this.rk = { key: '', cand: '', since: 0 }), fins = ordV.some((i) => run.finish[i]);
@@ -795,7 +801,7 @@ BOAT.Race = (function () {
         this.entry.forEach((bi, cix) => { const h = Hh[bi], y = y0 + cix * gap; c.fillStyle = h.color; c.beginPath(); c.moveTo(x, y); c.lineTo(x + w * 0.72, y); c.lineTo(x + w, y + hh / 2); c.lineTo(x + w * 0.72, y + hh); c.lineTo(x, y + hh); c.closePath(); c.fill(); c.strokeStyle = 'rgba(0,0,0,.55)'; c.lineWidth = 1; c.stroke(); c.fillStyle = h.ink; c.font = '900 ' + Math.round(hh * 0.8) + 'px ' + FONT; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(h.no, x + w * 0.4, y + hh / 2 + 1); });
       }
       // スタートの判定（x74.5〜94.3%・中心 y9.1%。白い字・箱なし。tt +2.1〜+22.0）。フライングの表示は本物の映像で確かめられていない（04 ⑦ 7-7）ので、01 1-10 の流れ（判定中 → 発表）に合わせた仮
-      if (LIVE && tt >= 2.1 && tt < 22.0) {
+      if (LIVE && tt >= 2.1 && tt < this.oddsFrom()) { // オッズの札と同じ場所なので、札が出る時刻まで
         const f = run.incident && run.incident.type === 'scratch' ? run.incident.horse : -1, px = Math.round(Y(5.6)); // 判定中 → +16.5 秒に発表（実況と同じ）
         if (f < 0) outline('スタート正常', X(98.6), Y(23), px, 'right', '#fff'); // 右上の TIME の札の下（2026-11-19。前は y18%）
         else if (tt < 16.5) outline('スタート判定中', X(98.6), Y(23), px, 'right', '#fff');
@@ -807,7 +813,7 @@ BOAT.Race = (function () {
       // 周回と時計・順位（本物に無いが残す）: 2026-11-19 競馬の画面にそろえた（右上の TIME の札に周回、下に順位の丸、左上に 1〜3 位）
       if (RACE && this.state) this.drawRaceHud(c);
       // オッズの札（x70.9〜95.3%・y4.9〜。えんじ色、右の端ななめ。最終周の 1 マークを出て数秒〜最後の 2 マークに入るまで）。ゲームは 2 連単なので、いまの 1・2 番手の組とその逆の 2 行
-      if (LIVE && (sh === 'back-B' || sh === 'side-123') && this.state && this.info.odds && this.state.ord.length >= 2 && tt >= 22) {
+      if (LIVE && (sh === 'back-B' || sh === 'side-123') && this.state && this.info.odds && this.state.ord.length >= 2 && tt >= this.oddsFrom()) {
         const oV = this.ordShown && this.ordShown.length >= 2 ? this.ordShown : this.state.ordV || this.state.ord, a = oV[0], b = oV[1], ex = this.info.odds.exacta || {}, rows = [[a, b], [b, a]], rh = Y(6.2), s = Y(4.4);
         const oy = 7; // TIME の札の下へ（2026-11-19。前は y13% から）
         band(X(70.9), X(95.3), Y(13 + oy), Y(18.5 + oy), '#8a1f3a', '#5c1226'); c.fillStyle = '#fff'; c.font = '800 ' + Math.round(Y(3.6)) + 'px ' + FONT; c.textAlign = 'left'; c.textBaseline = 'middle'; c.fillText('2連単 オッズ', X(72), Y(15.9 + oy));
@@ -924,14 +930,24 @@ BOAT.Race = (function () {
       }
       say(F >= 0 || !isFinite(out1) ? 16.5 : Math.max(16.5, out1 + 7.4), F >= 0 ? 'お知らせいたします。' + BN(F) + '、フライング。返還欠場です' : 'スタートは正常です', F >= 0 ? 6.2 : 2, F < 0); // フライングの発表は時刻どおり（チャイム 1.9 秒 ＋ 声）。正常のときはバックストレッチの行のあとに
       // ---- 1 周 2 マーク〜2 周目 ----
-      let lead = -1;
-      if (isFinite(in2)) {
+      let lead = -1; const LAPS = (M && M.LAPS) || 2;
+      if (LAPS < 2 && isFinite(in2)) {
+        /* 2026-12-07 1 周のレース: バックで倍率を 1 つ読み（2 番手争いが並んでいれば 2 つ）、2 マークは「最終ターンマーク」。文は 2 周の時の最終周と同じ（声の部品も同じ） */
+        const bt = Math.max(19, (isFinite(out1) ? out1 : 10) + 9.6), bo = ordAt(bt), d23 = Math.abs(posM(bt, bo[1]) - posM(bt, bo[2]));
+        const ex = (this.info.odds && this.info.odds.exacta) || {}, kk = (x, y) => ex[x + '-' + y];
+        if (kk(bo[0], bo[1]) != null && bt + 3.2 < in2 - 1.4) say(bt, '2連単、' + no(bo[0]) + '-' + no(bo[1]) + ' なら ' + kk(bo[0], bo[1]).toFixed(1) + '倍' + (d23 < 8 && kk(bo[0], bo[2]) != null && bt + 5.6 < in2 - 1.4 ? '、' + no(bo[0]) + '-' + no(bo[2]) + ' なら ' + kk(bo[0], bo[2]).toFixed(1) + '倍' : ''), 0, 1);
+        const a4 = ordAt(in2 + 0.2); say(in2 - 1.4, '最終ターンマーク。先頭 ' + BN(a4[0]));
+        const lc4 = leadChange(in2 - 1, Math.min(out2 + 4, G - 4)), e4 = ordAt(out2 + 0.4); if (lc4) say(lc4.t, '差し返して ' + BN(lc4.who) + '！先頭に'); else if (e4[1] !== bo[1]) say(out2 + 0.3, '差し返して ' + B(e4[1]) + '、2番手に！'); else say(out2 + 0.3, '2番手争い、先に回って ' + B(e4[1]));
+        const ft = out2 + 3, fo = ordAt(ft), close = Math.abs(posM(ft, fo[1]) - posM(ft, fo[2])) < 6;
+        if (close && ft < G - 4.6) say(ft, B(fo[2]) + '、届くか', 0, 1);
+      }
+      if (LAPS >= 2 && isFinite(in2)) {
         const o = ordAt(in2 + 0.2); lead = o[0]; say(in2 - 1.4, '1周2マーク、先頭 ' + B(o[0]) + 'が回る');
         const lc = leadChange(in2 - 1, out2 + 6); if (lc) { say(lc.t, '差した ' + BN(lc.who) + '！先頭が入れ替わった'); lead = lc.who; }
         const th = lc ? Math.max(out2 + 2, lc.t + 3.4) : out2 + 2, h = ordAt(th), gap = Math.max(0, Math.round((posM(th, h[0]) - posM(th, h[1])) / 2.9)); // 2026-11-28: 回った直後の「2番手・3番手」はこの行にまとめた（その分 2.2 秒早く）
         say(th, '先頭 ' + BN(h[0]) + (gap >= 2 ? '、リードは ' + gap + ' 艇身' : '') + '。2番手 ' + BN(h[1]) + '、3番手 ' + B(h[2]), 0, 1);
       }
-      if (isFinite(in3)) {
+      if (LAPS >= 2 && isFinite(in3)) {
         const tl = in3 - 5.6, o = ordAt(tl); say(tl, '最終周回に入ります', 0, 1); // 順位は直前の行で言った
         const a3 = ordAt(in3 + 0.2); say(in3 - 1.4, '2周1マーク、先頭 ' + BN(a3[0]));
         const lc3 = leadChange(in3 - 1, out3 + 4), e3 = ordAt(out3 + 0.4); if (lc3) say(lc3.t, '内から捉えた ' + BN(lc3.who) + '！先頭が入れ替わった'); else say(out3 + 0.4, e3[1] !== o[1] ? B(e3[1]) + 'が2番手に上がった！' : '2番手 ' + B(e3[1]) + '、その内をついて ' + B(e3[2]));
