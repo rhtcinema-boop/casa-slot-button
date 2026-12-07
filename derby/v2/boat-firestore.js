@@ -417,18 +417,29 @@
       await doc(COLB.live, 'all').set(Object.assign({}, live, { updatedAt: t }));
       T.liveSig = sig; return true;
     }
+    /* 遅れて見つかった「決まったまま」のレース（2026-12-07。競馬の 11/25 の 14:00 と同じ扱いにそろえる。オーナー決定）:
+       映像の時刻（runAt。遅れて決めて後ろへずらしたレースはずらした時刻）から 2 時間以内に見つかった分は今までどおり発表、2 時間を過ぎて見つかった分は発表せず取り消す。
+       取り消しは管理画面の「取り消し」と同じ処理（下の admin の boatRefund ＝ その日の決めた額を戻す → 取り消しの印 → finishVoid で BPT を戻す）をそのまま呼ぶ。
+       発表の途中（BPT を入れ始めた＝ crediting）のレースは取り消せないので、今までどおり発表の続きをやる。探す問い合わせは足していない（一覧と pendingRaces にもう入っている） */
+    const LATE_VOID_MS = 120 * 60000; let adminRaw = null;
+    async function voidLate(r) {
+      adminRaw = adminRaw || admin((fn) => fn);
+      try { await adminRaw.boatRefund(r.id); } catch (e) { if (e && e.code === 'crediting') return (await revealOne(r.id)) ? 'boat reveal ' + r.id : null; throw e; }
+      note(r.id, { status: 'void', refunded: true }); return 'boat void-late ' + r.id;
+    }
     async function tick(sc, derbyRaces) {
       const did = [], cfg = await getCfg();
       let races = await getRaces(); const t = now();
       const all = races.slice(), seen = new Set(all.map((r) => r.id)); (await pendingRaces()).forEach((r) => { if (!seen.has(r.id)) all.push(r); });
       let firstErr = null, ders = null;
       for (const r of all.sort((a, b) => a.at - b.at)) {
-        const step = r.status === 'upcoming' && t >= r.closeAt + 1500 ? (t >= r.closeAt + STALE_MS ? 'stale' : 'decide') : r.status === 'decided' && t >= r.revealAt ? 'reveal' : r.status === 'void' && r.backDone === false ? 'void' : null;
+        const step = r.status === 'upcoming' && t >= r.closeAt + 1500 ? (t >= r.closeAt + STALE_MS ? 'stale' : 'decide') : r.status === 'decided' && t >= r.revealAt ? (t - Math.max(Number(r.at) || 0, Number(r.runAt) || 0) > LATE_VOID_MS ? 'void-late' : 'reveal') : r.status === 'void' && r.backDone === false ? 'void' : null;
         if (!step) continue;
         try {
           if (step === 'decide') { if (!ders) ders = (derbyRaces || []).map((x) => x.at).concat(Core.scheduleAround(t, (sc.timetable && sc.timetable.rules) || []).map((x) => x.at)); if (await decideOne(r, cfg, sc, lateLimit(r, all, cfg, sc, ders))) did.push('boat decide ' + r.id); }
           else if (step === 'stale') { if (await voidStale(r)) did.push('boat void-stale ' + r.id); }
           else if (step === 'reveal') { if (await revealOne(r.id)) did.push('boat reveal ' + r.id); }
+          else if (step === 'void-late') { const x = await voidLate(r); if (x) did.push(x); } // 2026-12-07
           else if (await finishVoid(r.id)) did.push('boat void-back ' + r.id); // 取り消しの BPT の戻しが途中（管理画面が閉じた）: 続きをやる
           await clearStuck(r.id);
         } catch (e) { await markStuck(r.id, step, e); if (!firstErr) firstErr = e; } // ほかのレースは続ける。最後に投げる（鍵の lastErr にも残る）
