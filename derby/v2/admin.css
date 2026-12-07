@@ -1246,3 +1246,18 @@ header h1.logo-h1 .boat-name { display: none; font-weight: 900; letter-spacing: 
   .seg.q5 button:nth-child(4) { min-width: 40px; } /* 「標準」も押しやすい幅に */
   .seg.q5 button.on::before { content: '✓'; margin-right: 1px; } /* テレビの行と同じ詰めた印 */
 }
+
+/* 2026-12-07 重なりの直し（時刻表）: 右の「この日の予定」は「投票」の時刻が「18:5／7〜」と 2 行に割れた → 時刻は途中で折らない。足りない幅は左右の余白を 6 → 4px にして出し、予定の名前は入る分だけ出す（長い名前は今までどおり「…」。押さえると全部出る） */
+@media (min-width: 1001px) {
+  .tt-layout .side .pv-list table { width: 100%; }
+  .tt-layout .side .pv-list th, .tt-layout .side .pv-list td { padding-left: 4px; padding-right: 4px; }
+  .tt-layout .side .pv-list td:nth-child(2) small.hint { white-space: nowrap; }
+  .tt-layout .side .pv-list td.pvname { max-width: 0; width: 99%; }
+}
+/* 2026-12-07 重なりの直し（時刻表・1001〜1100px 幅）: 行が入り切らず右の「コピー」「×」が切れ、番号 10 以上が「1／0」と縦に割れた → 番号は折らない。空の知らせの列は幅を取らない。店の札は入らないときだけ次の段へ折り返す */
+@media (min-width: 1001px) and (max-width: 1100px) {
+  .tpl .tt-rows td.no { white-space: nowrap; }
+  .tpl .tt-rows td.msg:empty { min-width: 0; padding-left: 0; padding-right: 0; }
+  .tpl .stchips { flex-wrap: wrap; }
+  .tpl .tt-rows td.st { min-width: 130px; } /* 知らせの字が出た行でも、店の札が 1 個ずつ縦に並ばない幅（札 2 個ぶん） */
+}
