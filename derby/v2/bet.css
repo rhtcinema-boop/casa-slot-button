@@ -1060,3 +1060,16 @@ b[data-bt] { display: inline-block; }
 .bonusbox.stampuse .btn { padding: 6px 10px; font-size: 16px; }
 @media (max-width: 389px) { .bonusbox.stampuse .btn { font-size: 15px; } }
 @media (max-width: 340px) { .bonusbox.stampuse .btn { padding: 6px 8px; font-size: 13px; } }
+
+/* 2026-12-07 重なりの直し（横向きのスマホ）: スタンプ 10 個の演出は縦に積むと高さ 320〜430px に入らず、説明と「とじる」が画面の外だった → 横向きの低い画面だけ、左にカード・右に字とボタンの 2 列にして 1 画面に収める（縦向きは今までどおり） */
+@media (orientation: landscape) and (max-height: 500px) {
+  .stampfx { padding: calc(8px + var(--sat)) 18px calc(8px + var(--sab)); }
+  .stampfx .sfx-in { max-width: 640px; display: grid; grid-template-columns: minmax(0, 240px) minmax(0, 1fr); column-gap: 18px; row-gap: 4px; align-items: center; justify-items: center; }
+  .stampfx .sfx-k { grid-column: 1 / -1; font-size: 18px; }
+  .stampfx .sfx-deck { grid-column: 1; grid-row: 2 / span 4; grid-template-columns: minmax(0, 1fr); } /* カードを左の列の幅に収める（右の字・ボタンにかぶせない） */
+  .stampfx .sfx-h, .stampfx .sfx-s, .stampfx .sfx-n, .stampfx .sfx-ok { grid-column: 2; }
+  .stampfx .sfx-h { margin: 0; gap: 8px; white-space: nowrap; } .stampfx .sfx-h span { font-size: 32px; } .stampfx .sfx-h em { font-size: 40px; } /* 「2票目」「獲得！」は途中で折らない（568 幅の右の列に入る大きさ） */
+  .stampfx .sfx-s { font-size: 18px; } .stampfx .sfx-n { margin: 0; } .stampfx .sfx-ok { margin-top: 4px; }
+}
+/* 2026-12-07 重なりの直し（375 幅より細い縦・詰めた画面 .os-s）: 「本日のレース」の ✓・「次」つきの札は、時刻が札からはみ出して隣と重なった → 札を中身より細くしない（入らなければ次の段へ折り返す） */
+@media (max-width: 389px) { .os-s .today .rc.done, .os-s .today .rc.nx { min-width: max-content; } }
