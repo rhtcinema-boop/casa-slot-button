@@ -220,7 +220,7 @@
     const g = gameNow(), to = g === 'derby' ? 'slot' : 'derby';
     const tv = '<span class="k">' + esc(TX.tv) + '</span><b class="g ' + (g || '') + '">' + (g ? NAMES[g] : '…') + '</b>' + (g ? '<button type="button" class="sw" data-act="tv" data-g="' + to + '">' + esc(to === 'slot' ? TX.toSlot : TX.toDerby) + '</button>' : '');
     if ($('tvRow').innerHTML !== tv) $('tvRow').innerHTML = tv;
-    const nx = nextHtml() + todayHtml(); if ($('nextRow').innerHTML !== nx) $('nextRow').innerHTML = nx; // 3 行目: 本日のレースの時刻（2026-10-27）
+    const nx = nextHtml() + todayHtml(); if ($('nextRow').innerHTML !== nx) { /* 2026-12-08 札の列を横に動かせるようにした（staff.css）ので、描き直しても動かした位置を保つ。最初と「次」の札が変わった時は「次」の札を真ん中へ */ const o = $('nextRow').querySelector('.rcs'), sl = o ? o.scrollLeft : -1; $('nextRow').innerHTML = nx; const r = $('nextRow').querySelector('.rcs'), c = r && r.querySelector('.rc.nx'); if (r && r.scrollWidth > r.clientWidth + 1) { const key = c ? c.textContent : ''; if (c && drawTop.nxKey !== key) { r.scrollLeft += c.getBoundingClientRect().left - r.getBoundingClientRect().left - (r.clientWidth - c.offsetWidth) / 2; drawTop.nxKey = key; } else if (sl >= 0) r.scrollLeft = sl; } } // 3 行目: 本日のレースの時刻（2026-10-27）
     const sr = $('stallRow'), stx = health && health.stall && health.text ? health.text : ''; // 進行役のテレビが止まっている（2026-10-28）
     if (sr && sr.textContent !== stx) phFill(sr, stx);
     if (sr) sr.classList.toggle('hidden', !stx);
