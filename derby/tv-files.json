@@ -284,7 +284,7 @@
   {
    "path": "index.html",
    "size": 32706,
-   "sha256": "6dda6e3d246e7fa8fde46822417090e3d00cd4ae97e548d3fa76fd5fee9ded63"
+   "sha256": "3181a1a1b2f5308f9d22bdab9bded3025d71a0fad020760fba021c18edd13a59"
   },
   {
    "path": "js/audio.js",
@@ -408,13 +408,13 @@
   },
   {
    "path": "v2/client-firestore.js",
-   "size": 266260,
-   "sha256": "aaa18ccd9b61f264ff9c0e027ef53c37172b7385fe53fad2b84865e860409f5d"
+   "size": 272052,
+   "sha256": "21beb3ed8520ac99fe3197bacb633ac8ab1ea3f73448924f13a62c8889a1029a"
   },
   {
    "path": "v2/client.js",
-   "size": 40271,
-   "sha256": "b13a62bded812ea62bf6db9c907fb79148ff9ca11a8314e29ae1142a06dc9225"
+   "size": 40452,
+   "sha256": "de3df7af22bf74ea7f94f9ad290d28e90dbd98228b976c4290b89e6a2c71dfcb"
   },
   {
    "path": "v2/config.js",
@@ -423,8 +423,8 @@
   },
   {
    "path": "v2/core.js",
-   "size": 149638,
-   "sha256": "625c21a8c8edb872fb2963a828fdc48d8ac575d0e3f85e14e1368d32a890ce57"
+   "size": 153259,
+   "sha256": "02ae1cac345f141f61e5375ac2581e279252ec3d1153901019d73329a18c0893"
   },
   {
    "path": "v2/form.js",
