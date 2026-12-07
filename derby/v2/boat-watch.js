@@ -430,7 +430,7 @@
     let clk = '';
     if (st === 'vote') clk = '<small>' + esc(TX.toClose) + '</small>' + left(r.closeAt - t);
     else if (racing && tt != null && tt < 0) clk = '<small>' + esc(TX.toStart) + '</small>' + left(-tt * 1000);
-    else if (racing && tt != null && VIEW === 'map' && !oc) { const G = R.G, sec = clamp(tt, 0, G), LAPS = (window.BoatModel && BoatModel.LAPS) || 2, lead = R.state && R.state.lead, lap = lead ? clamp(Math.floor((lead.pos || 0) * LAPS) + 1, 1, LAPS) : 1; clk = '<small>' + esc(lap >= LAPS ? TX.lapLast : fill(TX.lap, { n: lap })) + '</small>' + Math.floor(sec / 60) + ':' + (sec % 60 < 10 ? '0' : '') + (sec % 60).toFixed(1); }
+    else if (racing && tt != null && VIEW === 'map' && !oc) { const G = R.G, sec = clamp(tt, 0, G), LAPS = (window.BoatModel && BoatModel.LAPS) || 2, lead = R.state && R.state.lead, lap = lead ? clamp(Math.floor((lead.pos || 0) * LAPS) + 1, 1, LAPS) : 1; clk = (LAPS > 1 ? '<small>' + esc(lap >= LAPS ? TX.lapLast : fill(TX.lap, { n: lap })) + '</small>' : '') /* 1 周のレースは周回を出さない（2026-12-07） */ + Math.floor(sec / 60) + ':' + (sec % 60 < 10 ? '0' : '') + (sec % 60).toFixed(1); }
     setHtml('wClk', 'clk', clk);
     // 映像の枠の中の知らせ（映像がまだ無い間）
     const startAt = (F.runAt || r.runAt || 0) + 100000;
