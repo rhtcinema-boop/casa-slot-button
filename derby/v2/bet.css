@@ -1061,6 +1061,17 @@ b[data-bt] { display: inline-block; }
 @media (max-width: 389px) { .bonusbox.stampuse .btn { font-size: 15px; } }
 @media (max-width: 340px) { .bonusbox.stampuse .btn { padding: 6px 8px; font-size: 13px; } }
 
+/* 入れてほしいドリンク（2026-12-07）: 書く画面。見出し・入力欄・送るボタンだけ（説明文は置かない） */
+.bonusbox.askbox > b > small { display: block; white-space: normal; word-break: keep-all; font-size: 12px; font-weight: 700; color: var(--dim); letter-spacing: .02em; line-height: 1.3; } /* 2026-12-08 帯の上に「ソフトドリンク飲み放題」を小さく */
+.askscr { min-height: calc(100dvh - 120px); }
+.askscr .pkhead { display: flex; }
+.askscr .askin { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 12px; }
+.askscr .askin h1 { font-size: 24px; line-height: 1.4; letter-spacing: .02em; word-break: keep-all; overflow-wrap: anywhere; }
+.askscr input.asktext { font-size: 22px; letter-spacing: 0; }
+.askscr input.asktext::placeholder { color: var(--dim); opacity: .7; font-weight: 500; }
+.askscr .askmax { margin: 0; text-align: center; font-size: 13px; }
+@media (max-width: 360px) { .askscr .askin h1 { font-size: 21px; } .askscr input.asktext { font-size: 19px; } }
+
 /* 2026-12-07 重なりの直し（横向きのスマホ）: スタンプ 10 個の演出は縦に積むと高さ 320〜430px に入らず、説明と「とじる」が画面の外だった → 横向きの低い画面だけ、左にカード・右に字とボタンの 2 列にして 1 画面に収める（縦向きは今までどおり） */
 @media (orientation: landscape) and (max-height: 500px) {
   .stampfx { padding: calc(8px + var(--sat)) 18px calc(8px + var(--sab)); }
