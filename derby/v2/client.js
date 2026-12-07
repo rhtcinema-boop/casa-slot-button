@@ -160,7 +160,7 @@
       return implP;
     }
     const call = (name) => async (...a) => (await getImpl())[name](...a);
-    const ADMIN = ['usage' /* 今日の読み取り（2026-11-25） */, 'config', 'saveStores', 'saveTimetable', 'preview', 'saveTuning', 'races', 'stats', 'abuse', 'stampStats', 'logs', 'createRace', 'close', 'reveal', 'refund', 'paid' /* 管理画面から「渡した」（2026-11-26） */, 'reload', 'expire', 'setPassword', 'createTvAccount', 'tvs', 'tvAsk', 'tvAskCode' /* 確認の窓の読み直し（2026-12-05） */, 'setDecider', 'setBackup', 'setBackupsAll', 'tvApprove', 'health', 'boatConfig', 'saveBoat', 'boatRace', 'boatRefund', 'boatStats', 'boatDay', 'bptMember', 'bptGrant' /* BPT を付ける（2026-11-26） */]; // setBackup・setBackupsAll・health: 予備の進行役と止まっている知らせ（2026-10-28）。adminKey・saveAdminKey: 公開用の管理画面の入口（v2/admin-gate.js）の鍵（2026-11-21）
+    const ADMIN = ['usage' /* 今日の読み取り（2026-11-25） */, 'config', 'saveStores', 'saveTimetable', 'preview', 'saveTuning', 'races', 'stats', 'abuse', 'stampStats', 'asks' /* 入れてほしいドリンクの答えの一覧（2026-12-07） */, 'logs', 'createRace', 'close', 'reveal', 'refund', 'paid' /* 管理画面から「渡した」（2026-11-26） */, 'reload', 'expire', 'setPassword', 'createTvAccount', 'tvs', 'tvAsk', 'tvAskCode' /* 確認の窓の読み直し（2026-12-05） */, 'setDecider', 'setBackup', 'setBackupsAll', 'tvApprove', 'health', 'boatConfig', 'saveBoat', 'boatRace', 'boatRefund', 'boatStats', 'boatDay', 'bptMember', 'bptGrant' /* BPT を付ける（2026-11-26） */]; // setBackup・setBackupsAll・health: 予備の進行役と止まっている知らせ（2026-10-28）。adminKey・saveAdminKey: 公開用の管理画面の入口（v2/admin-gate.js）の鍵（2026-11-21）
     const api = {
       store: opt.store || null, role: opt.role || 'tv', backend: 'firestore',
       serverNow: () => (impl ? impl.serverNow() : Date.now()),
@@ -168,7 +168,7 @@
       get link() { return impl ? impl.link : null; }, // テレビ: つながっているか（2026-10-29。{ up, at } | null）
       get usage() { return impl ? impl.usage || null : null; }, // 読み取りの枠（2026-11-25 ②③）: { mode, over, tick(key, ms), watchOk(), on(cb) }。つながる前は null（＝止めない）
       syncClock: call('syncClock'), stores: call('stores'), state: call('state'), race: call('race'),
-      vote: async (o) => { const r = await (await getImpl()).vote(o); if (r && r.vote) myVotes.set(r.vote.raceId, r.vote.vid, r.key); return r; }, myVote: call('myVote'), claimSelf: call('claimSelf'), stamps: call('stamps'), /* スタンプラリー（2026-11-02。オフなら null） */ bpt: call('bpt'), /* BPT（2026-11-18）: { bal, cost } | null */ member: call('member'), /* 会員 ID（2026-11-26 LINE ログイン）: { code, name } | null */
+      vote: async (o) => { const r = await (await getImpl()).vote(o); if (r && r.vote) myVotes.set(r.vote.raceId, r.vote.vid, r.key); return r; }, myVote: call('myVote'), claimSelf: call('claimSelf'), ask: call('ask'), /* 入れてほしいドリンク（2026-12-07）: 答えを送る → 票の組 */ stamps: call('stamps'), /* スタンプラリー（2026-11-02。オフなら null） */ bpt: call('bpt'), /* BPT（2026-11-18）: { bal, cost } | null */ member: call('member'), /* 会員 ID（2026-11-26 LINE ログイン）: { code, name } | null */
       staffLogin: call('staffLogin'), release: call('release'), wins: call('wins'), staffPayout: call('staffPayout'), claim: call('claim'), next: call('next'), logs: call('logs'), tvGame: call('tvGame'), tvQuality: call('tvQuality'),
       testRace: call('testRace'), testRaceStatus: call('testRaceStatus'), // この店だけテストレース（2026-10-19）
       deciderHealth: call('deciderHealth'), // 進行役のテレビが止まっていないか（2026-10-28）→ { lock, stall, text }
