@@ -71,8 +71,8 @@
   $('wFit').addEventListener('click', () => { wide = !wide; relayout(); });
 
   /* ---------- 画面の合わせ方（v2/tv.js の layout から呼ばれる） ---------- */
-  const TOP_H = 40, SIDE_MIN = 170, BOT_H = 50;
-  let mode = '';
+  const TOP_H = 40, SIDE_MIN = 170, BOT_H = 50, BTN_H = 44; // BTN_H: 横向きで上に並ぶボタンの段（上 6 + ボタン 32 + 下 6。2026-12-07）
+  let mode = '', botSeen = 0, botMax = BOT_H;
   function fit(vw, vh) {
     const port = vh > vw;
     let s, x = 0, y = 0, m;
@@ -85,12 +85,20 @@
     }
     const de = document.documentElement, st = de.style;
     if (m !== mode) { ['w-port', 'w-fill', 'w-side', 'w-bot'].forEach((c) => de.classList.toggle(c, c === m)); mode = m; }
-    de.classList.toggle('w-cols', m === 'w-bot' && x >= 104); // 左右の空きに戻る・音のボタンが入る
+    if (m === 'w-bot') { // 2026-12-07 重なりの直し: 下の「あなたの予想」の帯が 50px より高いとき（2 票・順位つき）はその高さぶん、左右の空きにボタンが入らないとき（568×320・667×375）は上のボタンの段ぶん、テレビの画面を小さくして重ねない
+      botSeen = $('wMine').offsetHeight || 0; botMax = Math.min(Math.max(BOT_H, botSeen), Math.round(vh * 0.4)); // 帯のいまの高さ（50px より低くは見ない・画面の 4 割まで）。高さが変わったら下の見張りが合わせ直す
+      if (botMax > BOT_H) { s = Math.min(vw / 1600, (vh - botMax) / 900); x = Math.round((vw - 1600 * s) / 2); }
+      if (x < (botMax > BOT_H ? 112 : 104)) { y = BTN_H; // 112: 帯のぶん小さくしたときは、左の「‹投票ページ」（幅 100px）が入り切る空きがあるときだけ左右に置く
+        s = Math.min(vw / 1600, (vh - botMax - BTN_H) / 900); x = Math.round((vw - 1600 * s) / 2); }
+    }
+    de.classList.toggle('w-cols', m === 'w-bot' && !y && x >= 104); // 左右の空きに戻る・音のボタンが入る
     st.setProperty('--wx', x + 'px'); st.setProperty('--wy', y + 'px'); st.setProperty('--ww', Math.round(1600 * s) + 'px'); st.setProperty('--wh', Math.round(900 * s) + 'px');
     $('wFit').textContent = wide ? TX.fitAll : TX.fitWide; $('wFit').hidden = port;
     return { s, x, y };
   }
   function relayout() { try { window.dispatchEvent(new Event('resize')); } catch (e) { /* noop */ } }
+  /* 2026-12-07 重なりの直し: 「あなたの予想」の帯の高さが変わったら（票が読めた・2 票目・順位が出た）、横向きの w-bot のときだけ大きさを合わせ直す */
+  if (window.ResizeObserver) { try { new ResizeObserver(() => { if (mode === 'w-bot' && ($('wMine').offsetHeight || 0) !== botSeen) relayout(); }).observe($('wMine')); } catch (e) { /* noop */ } }
 
   /* ---------- 自分の票 ---------- */
   const norm = (v) => (v ? { first: v.first, second: v.second, bill: v.bill, nick: v.nick, n: v.n === 2 ? 2 : 1, result: v.result ? { win: !!v.result.win, amount: Number(v.result.amount) || 0, test: !!v.result.test, refunded: !!v.result.refunded } : null } : null);
