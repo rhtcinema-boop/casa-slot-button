@@ -283,8 +283,8 @@
   },
   {
    "path": "index.html",
-   "size": 32494,
-   "sha256": "3225f5d9c4834223267a15284935c29ae536c7e09f9dec59e00fa513c2daefb6"
+   "size": 32706,
+   "sha256": "6dda6e3d246e7fa8fde46822417090e3d00cd4ae97e548d3fa76fd5fee9ded63"
   },
   {
    "path": "js/audio.js",
@@ -403,8 +403,8 @@
   },
   {
    "path": "v2/boat-firestore.js",
-   "size": 63548,
-   "sha256": "02bf8a800f7d1b42b308e05927a141b7e8dea85e6c4cb3756b16ec43fb991f76"
+   "size": 65024,
+   "sha256": "acbabd35113cef5f3da1d397482a4c2365fa4abd211ad9345035a4b0a2b1abc3"
   },
   {
    "path": "v2/client-firestore.js",
@@ -483,8 +483,8 @@
   },
   {
    "path": "v2/watch.js",
-   "size": 26636,
-   "sha256": "5ea2941920a897160168122ba534959072402f8e66f83af5a37470c7d3065fea"
+   "size": 28199,
+   "sha256": "5d280f5d6c924dbf403c30eab077f02a7d066672323cb9146f4ecf736ad8bb5c"
   },
   {
    "path": "v2/tv-sound-guard.js",
