@@ -1261,3 +1261,11 @@ header h1.logo-h1 .boat-name { display: none; font-weight: 900; letter-spacing: 
   .tpl .stchips { flex-wrap: wrap; }
   .tpl .tt-rows td.st { min-width: 130px; } /* 知らせの字が出た行でも、店の札が 1 個ずつ縦に並ばない幅（札 2 個ぶん） */
 }
+
+/* 入れてほしいドリンク（2026-12-07）: 対象の店のチェックを横に並べる */
+.askstores { display: flex; flex-wrap: wrap; gap: 4px 18px; margin-left: auto; }
+/* 日・店は途中で折らない（2026-12-07。390 幅で「上／野」「12/7／(月)」に割れた） */
+.asktbl td:nth-child(-n+2) { white-space: nowrap; }
+.asktbl td:nth-child(3) { min-width: 4.5em; }
+@media (max-width: 480px) { .asktbl td, .asktbl th { padding-left: 6px; padding-right: 6px; } }
+#askList .btn.sm { margin-top: 10px; }
