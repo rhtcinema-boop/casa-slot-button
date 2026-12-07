@@ -46,7 +46,7 @@
     return out;
   }
   const publicParticipants = (p) => { if (!p || typeof p !== 'object' || !p.combos) return p; return Object.assign({}, p, { combos: comboRanks(p.combos) }); };
-  const PUBLIC_TUNING_KEYS = ['ver', 'stamp', 'shiftUp', 'shiftDown', 'voteSec', 'resultSec', 'gateSec', 'postSec', 'photoExtraSec', 'closeLeadSec', 'scenes', 'dayStartHour', 'horizonMin', 'horseLook', 'horseLookPrev', 'horseLookAt']; /* cues（演出の割合）・当たりの幅・上限・払い戻し率は裏＝入れない */
+  const PUBLIC_TUNING_KEYS = ['ver', 'stamp', 'voteSec', 'resultSec', 'gateSec', 'postSec', 'photoExtraSec', 'closeLeadSec', 'scenes', 'dayStartHour', 'horizonMin', 'horseLook', 'horseLookPrev', 'horseLookAt']; /* cues（演出の割合）・当たりの幅・上限・払い戻し率は裏＝入れない */
   const LEGACY_TUNING_KEYS = ['exchangeSec', 'betSec', 'bountyPerTicket', 'shiftWidth']; // 以前の形の項目（読むときに捨てる）
   const SHIFT_UP_MAX = 10000, SHIFT_DOWN_MAX = 1; // 締切のあとの倍率のずらし幅（2026-10-20「上限なしで管理画面から全部決められる」）: 上げ幅は事実上上限なし・下げ幅は 100% まで（倍率は 1.0 倍より下げない）
   const pct = (v, d) => { const n = Number(v); return Number.isFinite(n) ? Math.max(0, Math.min(100, Math.round(n))) : d; };
@@ -88,6 +88,13 @@
     return type === 'fall' ? { type, horse, at } : { type, horse };
   }
   const withoutCues = (result) => { if (!result || result.cues === undefined) return result; const o = Object.assign({}, result); delete o.cues; return o; };
+  /* 2026-11-21 オーナー「見せない」（2026-12-07 公開の用意）: publicResult ＝ 結果から確定演出（cues）と「自然にその順になったか」（natural）を外す／publicTune ＝ レースの調整値から払い戻し率（payoutRate）を外す（倍率の計算はレースを作るときに済んでいる。走りには使わない） */
+  const publicResult = (result) => { if (!result || typeof result !== 'object' || (result.cues === undefined && result.natural === undefined)) return result; const o = Object.assign({}, result); delete o.cues; delete o.natural; return o; };
+  const publicTune = (tune) => { if (!tune || typeof tune !== 'object' || tune.payoutRate === undefined) return tune; const o = Object.assign({}, tune); delete o.payoutRate; return o; };
+  /* 2026-11-21 オーナー「見せない」: 倍率を動かす幅（shiftUp・shiftDown）の数は公開しない（以前は PUBLIC_TUNING_KEYS に入っていた）。
+     スマホの「倍率は締切で変わります」に要るのは「動くかどうか」だけ → 公開の設定には shiftOn（true / false）だけを入れる（publicTuning・settingsFor）。
+     shiftOnOf: shiftOn があればそれ（公開の設定を読んだとき）、無ければ数から（裏の設定・模擬クラウド）。どちらも無い（前の形の公開の設定でもない）ときは「動く」 */
+  const shiftOnOf = (t) => { t = t || {}; if (typeof t.shiftOn === 'boolean') return t.shiftOn; if (t.shiftUp == null && t.shiftDown == null) return true; return (Number(t.shiftUp) || 0) > 0 || (Number(t.shiftDown) || 0) > 0; };
   /* 馬の見た目（全店共通。'cute' | 'real'）: 変えた時刻 horseLookAt から HORSE_LOOK_GRACE_MS 後より後に投票が始まる（openAt）レースから新しい見た目 */
   const HORSE_LOOKS = ['cute', 'real'], HORSE_LOOK_GRACE_MS = 30000;
   function horseLookFor(s, race) {
@@ -457,6 +464,7 @@
       ['cost', 'vote', 'win', 'near'].forEach((k) => { const v = b.stamp[k]; if (v == null) return; if (!Number.isInteger(Number(v)) || Number(v) < (k === 'cost' ? 1 : 0) || Number(v) > 100) throw err(400, 'bad_tuning', 'stamp.' + k + ' は ' + (k === 'cost' ? 1 : 0) + '〜100 の整数です'); });
       t.stamp = stampOf({ stamp: Object.assign({}, t.stamp, b.stamp) });
     }
+    delete t.shiftOn; // 「倍率が動くか」の印は公開の設定だけのもの（裏の設定には数 shiftUp・shiftDown。2026-11-21）
     t.ver = 4;
     return t;
   }
@@ -499,7 +507,7 @@
     h[raceId] = g; Object.keys(h).sort().slice(0, Math.max(0, Object.keys(h).length - STAMP_HIST)).forEach((k) => { delete h[k]; });
     return Object.assign({}, d, { earned: (Number(d.earned) || 0) + g, spent: Number(d.spent) || 0, h }); // use・refund（最後に使った・戻した 2 票目の id）はそのまま（2026-11-03）
   }
-  const publicTuning = (t) => { const o = {}; PUBLIC_TUNING_KEYS.forEach((k) => { if (t[k] !== undefined) o[k] = t[k]; }); return o; };
+  const publicTuning = (t) => { const o = {}; PUBLIC_TUNING_KEYS.forEach((k) => { if (t[k] !== undefined) o[k] = t[k]; }); o.shiftOn = shiftOnOf(t); return o; }; // shiftOn: 倍率が締切で動くか（幅の数は入れない。2026-11-21）
 
   /* ---------- 店舗の設定 ---------- */
   function modeNow(s, t) {
@@ -519,7 +527,7 @@
       scenes: Object.assign({}, T.scenes, s.scenes || {}), sceneSec: Object.assign({ gate: T.gateSec, replay: T.postSec }, s.sceneSec || {}),
       modes: Array.isArray(s.modes) ? s.modes : [], modeDefault: s.modeDefault || 'auto', mode: modeNow(s, t), test: !!s.test, dayStartHour: T.dayStartHour,
       horseLook: T.horseLook || 'cute', horseLookPrev: T.horseLookPrev || 'cute', horseLookAt: Number(T.horseLookAt) || 0, horseLookFrom: (Number(T.horseLookAt) || 0) ? Number(T.horseLookAt) + HORSE_LOOK_GRACE_MS : 0,
-      shiftUp: Number(T.shiftUp) || 0, shiftDown: Number(T.shiftDown) || 0, tvQuality: tvQualityOf(s), tvStrip: tvStripOf(s), tvGame: tvGameOf(s),
+      shiftOn: shiftOnOf(T), tvQuality: tvQualityOf(s), tvStrip: tvStripOf(s), tvGame: tvGameOf(s),
       stamp: stampTv(T.stamp) }; // stamp: スタンプラリーがオンなら { cost, vote, win, near }（テレビの待ち時間に説明の枠を出す。2026-11-04）
   }
 
@@ -548,7 +556,7 @@
     const race = {
       id: entry.id, storeId: entry.storeId || null, storeIds: storeIdsOf(entry.storeIds), at: entry.at, openAt: closeAt - vs * 1000, voteSec: vs, closeAt, runAt: entry.at + gateSec * 1000, revealAt: 0, endAt: 0, /* storeIds: 投票できる店（null ＝ 全店。2026-10-26） */
       gateSec, postSec: T.postSec, resultSec: T.resultSec, status: 'upcoming', createdAt: t,
-      dist: base.dist, weather: base.weather, surface: base.surface, horses: base.horses, tune: base.tune,
+      dist: base.dist, weather: base.weather, surface: base.surface, horses: base.horses, tune: publicTune(base.tune), /* 払い戻し率は書かない（倍率はここまでに base で計算済み。2026-11-21） */
       odds: odds.tansho, exacta: odds.exacta, tenkai: odds.tenkai, participants: { total: 0, byStore: {}, combos: {} }, refunded: false, day: bizDate(entry.at, T.dayStartHour),
     };
     if (entry.big) { race.big = true; race.bigName = entry.bigName != null ? String(entry.bigName) : bigNameOf(opt.bigNames, entry.id); race.horses = race.horses.map((h) => Object.assign({}, h, { special: true })); } // ビッグレース（2026-11-11）: 名前は entry.bigName か opt.bigNames（時刻表の日付ごとの名前）。馬は全部 special
@@ -591,7 +599,7 @@
     const vw = voteWindow(r);
     const out = {
       id: r.id, storeId: r.storeId || null, storeIds: storeIdsOf(r.storeIds), at: r.at, openAt: vw.openAt, voteSec: vw.voteSec, closeAt: r.closeAt, runAt: r.runAt, revealAt: r.revealAt, endAt: r.revealAt && Number.isFinite(rs) && rs >= 0 ? r.revealAt + rs * 1000 : r.endAt, status,
-      dist: r.dist, weather: r.weather, surface: r.surface, horses: r.horses, tune: r.tune, odds: r.odds, exacta: r.exacta || null, tenkai: r.tenkai,
+      dist: r.dist, weather: r.weather, surface: r.surface, horses: r.horses, tune: publicTune(r.tune), odds: r.odds, exacta: r.exacta || null, tenkai: r.tenkai,
       participants: Object.assign({ total: 0, byStore: {}, combos: {} }, r.participants || {}), result: null, winners: null, refunded: !!r.refunded, refundedAt: r.refundedAt || null,
     };
     /* 組み合わせごとの票の数（2026-12-05 セキュリティ・2026-11-21 の「見せない」）: 管理のほかは順番の印だけ（comboRanks。並べ方は同じ＝テレビの人気の上位は同じ）。
@@ -601,7 +609,10 @@
     if (r.test) out.test = true;
     if (r.big) { out.big = true; out.bigName = typeof r.bigName === 'string' ? r.bigName : ''; } // ビッグレース（2026-11-11）。ビッグでないレースには付けない
     const result = r.result || o.result || null, priv = o.role === 'tv' || o.role === 'admin';
-    if (result && (revealed || priv)) { out.result = withoutCues(result); out.photo = !!r.photo; out.photo2 = !!r.photo2; }
+    if (result && (revealed || priv)) {
+      out.result = o.role === 'admin' ? withoutCues(result) : publicResult(result); out.photo = !!r.photo; out.photo2 = !!r.photo2; // 「自然にその順になったか」（natural）は管理だけ（2026-11-21）
+      if (o.role === 'admin' && out.result.natural === undefined && o.secret && o.secret.decision && typeof o.secret.decision.natural === 'boolean') out.result = Object.assign({}, out.result, { natural: o.secret.decision.natural }); // Firestore 版: natural は derbyRaceSecrets の decision にだけある
+    }
     // 2 連単の人気の上位 6（テレビの右の列・投票中の「人気の組み合わせ上位 6」。V4_RACE_NOTES.md 5 章の形 { first, second, odds }。倍率は見せてよい結果があれば確定倍率）
     out.exactaTop = popularCombos(out, 6, out.result && out.result.finalExacta).map((x) => ({ first: x.first, second: x.second, odds: x.odds, combo: x.combo }));
     if (priv) { const cues = r.cues || (r.result && r.result.cues) || (o.result && o.result.cues) || (o.secret && o.secret.decision && o.secret.decision.cues) || null; if (cues) out.cues = cues; }
@@ -1223,6 +1234,6 @@
     tuneOf, engineRace, raceBase, oddsFor, buildRace, visibleTo, canVote, currentRaceFor, openRaceFor, popularCombos, publicRace, stateFor, todayRaces, voteWindow, votingOpen, manualStages,
     BILL_RE, cleanBill, cleanNick, cleanPair, cleanVote, voteId, parseVoteId, baseVid, comboOf, countVotes, BPT_PER_TICKET, TICKETS_MAX, EXTRA_MAX, BPT_MAX, bptBackSpent, bptBackSplit, extraVid, isExtra, bptBalance, bptWeek, BPT_WEEK0, extraCount, extraLeft, bptBackPlan, ticketsOf, secondOk, bonusKey, bonusDevKey, bonusDeviceOk, bonusOk, devicePlan, stampOf, stampResult, stampGain, stampsForRace, stampBalance, stampAward, STAMP_HIST, mergeWinners, parseCode, voteView, payFor, payoutView, sortWins,
     effectiveCap, decideRace, ownerOf, shortDev, maxBillsOf, billsByOwner, manyBillOwners, NOREPEAT_MAX, NOREPEAT_DEFAULT, NOREPEAT_LOOKBACK_MS, NOREPEAT_PAGE_EXTRA, NOREPEAT_PAGES, noRepeatOf, recentRaces, recentWinners, bigStoreOf, abuseReport, winnersView, winnersFrom, unpaidByStore, UNPAID_HOLD_MAX_MS, voidPlan, pidFor, tvAutoPlan, deciderStall, deciderStallText, DECIDER_STALE_MS, DECIDER_MISS_MS,
-    CUE_KEYS, DEFAULT_CUES, cuesOf, cuesFor, withoutCues, comboRanks, publicParticipants, WIN_CAP_DAY, winCapped, winOwners, billKey, isLineUid, lineGateOf, DEFAULT_INCIDENT, SCRATCH_EXTRA_SEC, incidentTuning, incidentFor,
+    CUE_KEYS, DEFAULT_CUES, cuesOf, cuesFor, withoutCues, publicResult, publicTune, shiftOnOf, comboRanks, publicParticipants, WIN_CAP_DAY, winCapped, winOwners, billKey, isLineUid, lineGateOf, DEFAULT_INCIDENT, SCRATCH_EXTRA_SEC, incidentTuning, incidentFor,
     TV_GAMES, tvGameOf, tvSwitchDoc, TV_QUALITIES, tvQualityOf, TV_STRIP_KEYS, TV_STRIP_A, TV_STRIP_B, tvStripOf, tvStripCode, PW_CHARS, genTvPassword };
 });
