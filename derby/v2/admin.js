@@ -28,7 +28,7 @@
   /* 確定演出（店舗には見せない。v4 でも「1 着の馬だけ教える」）: 演出名 → [表示名, どう見えるか]。割合の初期値は v2/core.js の DEFAULT_CUES と同じ */
   const CUES = [['fruit', '木の実の色', 'コース脇の木の実が、その馬の枠の色になる'], ['crowd', '観客の服の色', '観客の服がその馬の枠の色に寄る'], ['sign', '看板の絵柄', '向こう正面の看板にその馬の枠の色が出る'], ['cloud', '雲の形', 'その馬の番号の形をした雲が浮かぶ'], ['gateLate', 'ゲートインで遅れた馬', 'その馬だけゲートに入るのをためらう'], ['eye', '最終コーナーで目が光る', '最終コーナーでその馬の目が光る']];
   const DEF_CUES = { fruit: { show: 30, hit: 100 }, crowd: { show: 40, hit: 70 }, sign: { show: 30, hit: 100 }, cloud: { show: 30, hit: 100 }, gateLate: { show: 25, hit: 70 }, eye: { show: 20, hit: 100 } };
-  const DEF_TUNING = { horseLook: 'cute', payoutRate: 0.85, volatility: 1, payoutCap: 0, payoutCapDay: 0, bigCap: 100000, shiftUp: 0.1, shiftDown: 0.1, bandBelow: 0.2, bandAbove: 0.2, payoutSpread: 0.3, voteSec: 180, resultSec: 300, gateSec: 8, postSec: 28, photoExtraSec: 6, closeLeadSec: 0, scenes: { paddock: true, gate: true, replay: true, winner: true }, cues: DEF_CUES, maxBillsPerDevice: 4, noRepeatWin: false, noRepeatRaces: 10, favorBigStore: false, stamp: { on: false, cost: 10, vote: 1, win: 3, near: 1 } }; // noRepeatWin・noRepeatRaces・favorBigStore: 2026-10-31（v2/core.js の DEFAULT_TUNING と同じ）
+  const DEF_TUNING = { horseLook: 'cute', payoutRate: 0.85, volatility: 1, payoutCap: 0, payoutCapDay: 0, bigCap: 100000, shiftUp: 0.1, shiftDown: 0.1, bandBelow: 0.2, bandAbove: 0.2, payoutSpread: 0.3, voteSec: 180, resultSec: 300, gateSec: 8, postSec: 28, photoExtraSec: 6, closeLeadSec: 0, scenes: { paddock: true, gate: true, replay: true, winner: true }, cues: DEF_CUES, maxBillsPerDevice: 4, noRepeatWin: false, noRepeatRaces: 10, favorBigStore: false, stamp: { on: false, cost: 10, vote: 1, win: 3, near: 1 }, ask: { on: false, stores: [] } }; // noRepeatWin・noRepeatRaces・favorBigStore: 2026-10-31（v2/core.js の DEFAULT_TUNING と同じ）
   const TUNE_PRESETS = [['steady', '堅め', { volatility: 0.7, shiftUp: 0.05, shiftDown: 0.05 }, '人気の組み合わせが来やすい・倍率のずらしは小さめ'], ['normal', 'ふつう', { volatility: 1.0, shiftUp: 0.1, shiftDown: 0.1 }, '今の作り'], ['wild', '荒れやすい', { volatility: 1.5, shiftUp: 0.15, shiftDown: 0.15 }, '人気薄も来る・倍率のずらしは大きめ']];
   const BIG_SHIFT = 50; // ずらし幅がこれ（%）より大きいと「見た倍率と大きく変わります」
 
@@ -1283,6 +1283,22 @@
     ? 'いま: <b>使う</b>。投票で +' + S.vote + '・当たりで +' + S.win + '・1 頭からみで +' + S.near + '（1 レースで最大 ' + (S.vote + Math.max(S.win, S.near)) + ' 個）。<b>' + S.cost + ' 個</b>で そのレースの 2 票目。スタンプが付くのは結果の発表のとき。初参加ボーナスが使える人はそちらが先。スタッフが番号を空けて 2 票目が消えたら ' + S.cost + ' 個戻ります。スマホごと（匿名ログインの端末）にたまり、会計番号やニックネームにはひもづきません'
     : 'いま: <b>使わない</b>。スマホにスタンプのカードは出ず、たまりません（使うに戻すと、前にたまっていた分はそのまま残っています）');
   const stampForm = (T) => { const S = stampOfT(T), g = (k, key) => (numOk(key) ? Math.round(numOf(key)) : S[k]); return { on: ckOf('stampOn'), cost: g('cost', 'stampCost'), vote: g('vote', 'stampVote'), win: g('win', 'stampWin'), near: g('near', 'stampNear') }; };
+  /* 入れてほしいドリンク（2026-12-07）: 調整の ask = { on, stores }（v2/core.js の askOf と同じ）。答えの一覧は api('asks') */
+  const askOfT = (T) => { const a = (T && T.ask && typeof T.ask === 'object') ? T.ask : {}; return { on: a.on === true, stores: (Array.isArray(a.stores) ? a.stores : []).filter((x) => typeof x === 'string') }; };
+  const askForm = (T) => { const A = askOfT(T); return { on: ckOf('askOn'), stores: cfg.stores.map((x) => x.id).filter((id) => { const el = $('n-askStore-' + id); return el ? !!el.checked : A.stores.indexOf(id) >= 0; }) }; };
+  let askRows = null, askBusy = false;
+  function askListHtml() {
+    if (askBusy) return '<p class="hint">読み込み中…</p>';
+    if (!askRows) return '<button type="button" class="btn sm" data-act="askLoad">答えを読み込む</button>';
+    if (!askRows.length) return '<p class="hint">まだ答えはありません</p><button type="button" class="btn sm" data-act="askLoad">最新にする</button>';
+    const by = {}; askRows.forEach((x) => { const k = x.text.trim(); by[k] = (by[k] || 0) + 1; });
+    const top = Object.keys(by).sort((a, b) => by[b] - by[a] || a.localeCompare(b, 'ja'));
+    return '<p class="hint">答えた人 <b>' + fmtN(askRows.length) + '</b> 人</p>' +
+      '<div class="tbl"><table class="asktop"><tr><th>ドリンク</th><th class="n">人数</th></tr>' + top.map((k) => '<tr><td>' + esc(k) + '</td><td class="n">' + fmtN(by[k]) + '</td></tr>').join('') + '</table></div>' +
+      '<details class="fold"><summary>1 人ずつ見る</summary><div class="in"><div class="tbl asktbl"><table><tr><th>日</th><th>店</th><th>名前</th><th>ドリンク</th></tr>' +
+      askRows.map((x) => '<tr><td>' + esc(x.day ? fmtDay(x.day) : '') + '</td><td>' + esc(x.store) + '</td><td>' + esc(x.nick) + '</td><td>' + esc(x.text) + '</td></tr>').join('') + '</table></div></div></details>' +
+      '<button type="button" class="btn sm" data-act="askLoad">最新にする</button>';
+  }
   const ckOf = (key) => { const el = $('n-' + key); return el ? !!el.checked : !!(cfg.tuning && cfg.tuning[key] === true); };
   /* 直近の当たり端末を当てない（2026-10-31）: 数えるレースは 1〜50（v2/core.js の NOREPEAT_MAX）・初期 10 */
   const NOREPEAT_MAX = 50;
@@ -1334,6 +1350,10 @@
       stepRow('当たりで付く数', '当たった票', 'stampWin', stampOfT(T).win, '個', 0, 100, 1) +
       stepRow('1 頭からみで付く数', 'はずれでも、選んだ 2 頭のどちらかが 1 着か 2 着', 'stampNear', stampOfT(T).near, '個', 0, 100, 1) +
       '<p class="hint" id="stampEx">' + stampExample(stampOfT(T)) + '</p>' +
+      /* 入れてほしいドリンク（2026-12-07 オーナー「入れてほしいドリンクを入れてくれたら追加で競馬の投票」。上野だけで始める）: 保存は下の「保存」 */
+      toggleRow('追加メニュー募集の回答で もう1票', '対象の店のお客さんが、スマホで「ソフトドリンク飲み放題に追加してほしい飲み物」を書いて送ると、もう 1 票（1 人 1 回）', 'askOn', askOfT(T).on) +
+      '<div class="row" id="row-askStores"><div class="lbl">対象の店</div><div class="askstores">' + cfg.stores.map((x) => '<label class="check"><input type="checkbox" id="n-askStore-' + esc(x.id) + '"' + (askOfT(T).stores.indexOf(x.id) >= 0 ? ' checked' : '') + '><span>' + esc(x.name) + '</span></label>').join('') + '</div></div>' +
+      '<details class="fold" id="askFold"' + (askRows ? ' open' : '') + '><summary>追加メニュー募集の答え</summary><div class="in" id="askList">' + askListHtml() + '</div></details>' +
       '<details class="fold" id="explainFold"><summary>勝ち馬の決まり方（くわしく）</summary><div class="in explain">' + explainHtml(T) + '</div></details>' +
       '</div>' +
       viewHorseLook(T) +
@@ -1444,6 +1464,7 @@
     Object.keys(t).forEach((k) => { if (typeof t[k] === 'boolean' ? t[k] === (T0[k] === true) : near(t[k], T0[k] != null ? T0[k] : DEF_TUNING[k])) delete t[k]; }); // オン・オフは true / false で比べる（保存していない古いデータは初期値と比べる）
     { const cz = {}; CUES.forEach(([k]) => { const cur = (T0.cues && T0.cues[k]) || DEF_CUES[k], sh = Math.round(numOf('cueShow_' + k)), hi = Math.round(numOf('cueHit_' + k)), d = {}; if (!near(sh, cur.show)) d.show = sh; if (!near(hi, cur.hit)) d.hit = hi; if (Object.keys(d).length) cz[k] = d; }); if (Object.keys(cz).length) t.cues = cz; } /* 演出: 変えた演出・項目だけ */
     { const S0 = stampOfT(T0), S1 = stampForm(T0), d = {}; ['on', 'cost', 'vote', 'win', 'near'].forEach((k) => { if (S1[k] !== S0[k]) d[k] = S1[k]; }); if (Object.keys(d).length) t.stamp = d; } /* スタンプラリー（2026-11-03）: 変えた項目だけ */
+    { const A0 = askOfT(T0), A1 = askForm(T0), d = {}; if (A1.on !== A0.on) d.on = A1.on; if (A1.stores.join() !== cfg.stores.map((x) => x.id).filter((id) => A0.stores.indexOf(id) >= 0).join()) d.stores = A1.stores; if (Object.keys(d).length) t.ask = d; } /* 入れてほしいドリンク（2026-12-07）: 変えた所だけ */
     { const I0 = incOfT(T0), d = {}, r = Math.round(numOf('incRate')), f = Math.round(numOf('incFall')); if (r !== I0.rate) d.rate = r; if (f !== I0.fall) d.fall = f; if (Object.keys(d).length) t.incident = d; } /* 脱落（2026-11-04）: 変えた所だけ */
     if (!Object.keys(t).length) { tunDirty = false; toast('変更はありません'); return keepScroll(render); }
     const big = (t.shiftUp != null && t.shiftUp * 100 > BIG_SHIFT) || (t.shiftDown != null && t.shiftDown * 100 > BIG_SHIFT);
@@ -1979,6 +2000,11 @@
         /* 今日のレース */
         case 'memo': memoOn = !memoOn; return keepScroll(() => { main.innerHTML = viewRaces(); });
         case 'rq': raceDate = +b.dataset.n === 0 ? bizToday() : addDays(raceDate || bizToday(), +b.dataset.n); racesData = null; refundOpen = null; raceAll = false; return render();
+        case 'askLoad': { // 入れてほしいドリンクの答え（2026-12-07）
+          if (askBusy) return; askBusy = true; const box = () => $('askList'); if (box()) box().innerHTML = askListHtml();
+          try { const x = await api('asks'); askRows = (x && x.asks) || []; } catch (e) { askRows = askRows || null; toast('読み込めませんでした'); }
+          askBusy = false; if (box()) box().innerHTML = askListHtml(); return;
+        }
         case 'races-reload': return loadRaces();
         case 'race-refund': refundOpen = refundOpen === b.dataset.id ? null : b.dataset.id; return keepScroll(() => { main.innerHTML = viewRaces(); }); // その場で開く／閉じる（画面は移らない）
         case 'race-all': raceAll = !raceAll; return keepScroll(() => { main.innerHTML = viewRaces(); });
