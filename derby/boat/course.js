@@ -58,5 +58,5 @@ BOAT.Course = (function () {
   // 以前の名前（会場の部品が使う。岸がななめになったので、いちばん近い所の値）
   const SHORE_Z = shoreZ(MARK1.x), FAR_Z = farZ(MARK2.x), END_X = X_MAX, STAND_Z = shoreZ(0) + 4;
   return { MARK_GAP, LS, RC, TURN_LEN, L, NOMINAL_LAP, RI, RO, HALF: (RO - RI) / 2, FINISH_S, LINE_X, MARK1, MARK2, X_MIN, X_MAX, shoreZ, farZ, CENTER_POLE, CLOCK, BUOY, POLES, BOARDS, PIT, SUN,
-    pointAt, turnAt, turnDist, DIST: 2 * L, LAPS: 2, SHORE_Z, FAR_Z, END_X, STAND_Z };
+    pointAt, turnAt, turnDist, DIST: 1 * L, LAPS: 1 /* 2026-12-07 1 周（走りの計算 js/boat-model.js と同じ） */, SHORE_Z, FAR_Z, END_X, STAND_Z };
 })();
