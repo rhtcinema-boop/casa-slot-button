@@ -238,8 +238,8 @@
   },
   {
    "path": "boat/course.js",
-   "size": 6206,
-   "sha256": "68460fbc7404d29c0cbedeb176836a5762642bb14c027bafe87d3dea6e6bf3ed"
+   "size": 6277,
+   "sha256": "e00f8e63b64af0deb190f363280fc34ed4cd72b41c8930368559bd7b0d04612a"
   },
   {
    "path": "boat/fanfare-boat.js",
@@ -258,8 +258,8 @@
   },
   {
    "path": "boat/race-boat.js",
-   "size": 148794,
-   "sha256": "f90d1bcc3323769a22bc5e35a6d7b82d2a389cfeb1d0ab3587a2839b84c5b741"
+   "size": 151629,
+   "sha256": "45c6cfc11e760cda86a4b70b0879b2bca731108c22fb7c7e7a253634dfae721f"
   },
   {
    "path": "boat/sound.js",
@@ -284,7 +284,7 @@
   {
    "path": "index.html",
    "size": 32259,
-   "sha256": "fec86be052e282b9264a9fd4b207dca50402aa2c70a79d7774976d04e1e2b846"
+   "sha256": "dcf8e6082effc4d34919c167891221ea43d882be522c3b6304022132423e8d71"
   },
   {
    "path": "js/audio.js",
@@ -293,8 +293,8 @@
   },
   {
    "path": "js/boat-model.js",
-   "size": 145874,
-   "sha256": "17221e519b6c303b17971c4f8415f1a42f9e697cb5c2b4bc913b32b1bae6f124"
+   "size": 146075,
+   "sha256": "b904faec7becd9f4211d5860eb217b6eefd32d90c64e145cb4f81c601eb11a3e"
   },
   {
    "path": "js/bonus.js",
@@ -398,8 +398,8 @@
   },
   {
    "path": "v2/boat-core.js",
-   "size": 62525,
-   "sha256": "e789c62f3861298f681916dfaa7c72f204f88787a1dc0b742e2f079475d07d1a"
+   "size": 62617,
+   "sha256": "889f9b0bc8034f2b1220ede1b7f30c9f38dd9f25b0f7f987994168572f7b500a"
   },
   {
    "path": "v2/boat-firestore.js",
@@ -453,8 +453,8 @@
   },
   {
    "path": "v2/tv-boat.js",
-   "size": 113444,
-   "sha256": "d8fd80d68dd1e18b7131b7b4b99ef7ae49db93976745888d59237401571c9b26"
+   "size": 113443,
+   "sha256": "7d5c2c86cb77032d2bbf7b4da3b7da2c07f6c6ac4ce873997ab5c0a6fe92b38a"
   },
   {
    "path": "v2/tv.css",
