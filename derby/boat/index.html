@@ -81,7 +81,7 @@
     let desc = {}; try { desc = BoatModel.describe(race, rs, { swaps: run.swaps }); } catch (e) { console.warn('describe', e); }
     cur = { race, odds, run, order: run.finalOrder() };
     R.setRace(race, run, { title: 'casa BOAT', sub: '第' + raceNo + 'レース', hour: QS.has('hour') ? Number(QS.get('hour')) : null, odds, weather: race.weather2 }, desc);
-    $('cardSub').textContent = '第' + raceNo + 'レース　2周 1200m';
+    $('cardSub').textContent = '第' + raceNo + 'レース　1周 600m';
     cur.desc = desc;
     $('wx').innerHTML = wxLine(race);
     $('cardT').innerHTML = '<tr><th>枠</th><th>進入</th><th>選手</th><th>級</th><th>得意</th><th>平均ST</th><th>モーター</th><th>近5走</th><th style="text-align:right">単勝</th></tr>' + race.horses.map((h, i) =>
