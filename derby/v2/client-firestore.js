@@ -550,7 +550,7 @@
       const miss = () => { st.next = local() + RESULT_RETRY_MS[Math.min(st.n, RESULT_RETRY_MS.length - 1)]; st.n++; return null; };
       const keep = (sn) => { // 12 秒を過ぎてから届いた返事も使う（とても遅い電波でも、届いた本物の結果は捨てない）
         if (!sn || !sn.exists) return null;
-        if (!resultCache[id]) { const x = sn.data(); resultCache[id] = { winner: x.winner, second: x.second, combo: x.combo, comboOdds: x.comboOdds, order: x.order, finalExacta: x.finalExacta, finalOdds: x.finalOdds, seed: x.seed, finishTimes: x.finishTimes, winTime: x.winTime, natural: x.natural, cues: x.cues || null, incident: x.incident || null }; } /* cues: 確定演出（derbyResults にだけ。derbyRaces・derbyLive には写さない） */
+        if (!resultCache[id]) { const x = sn.data(); resultCache[id] = { winner: x.winner, second: x.second, combo: x.combo, comboOdds: x.comboOdds, order: x.order, finalExacta: x.finalExacta, finalOdds: x.finalOdds, seed: x.seed, finishTimes: x.finishTimes, winTime: x.winTime, cues: x.cues || null, incident: x.incident || null }; } /* cues: 確定演出（derbyResults にだけ。derbyRaces・derbyLive には写さない）。natural（自然にその順になったか）は 2026-11-21 から derbyResults に書かない（決める係だけの derbyRaceSecrets の decision に） */
         delete resultTry[id]; return resultCache[id];
       };
       const g = doc(COL.results, id).get(); g.then(keep, () => {});
@@ -1045,7 +1045,7 @@
     /* 店ごとの「いまの状態」: その店に見えるレース（30 分前より後・まだ終わっていないもの）を、スマホに見せてよい項目だけで。
        結果（result）と当たった人（winners）は発表後（done）だけ。目標額・決定の中身は入れない。中身が変わったときだけ書く */
     const LIVE_KEYS = ['id', 'storeId', 'storeIds', 'at', 'openAt', 'voteSec', 'closeAt', 'runAt', 'revealAt', 'endAt', 'status', 'dist', 'weather', 'surface', 'horses', 'tune', 'odds', 'exacta', 'tenkai', 'refunded', 'refundedAt', 'day', 'gateSec', 'postSec', 'resultSec', 'test', 'photo', 'photo2', 'big', 'bigName']; /* big・bigName: ビッグレース（2026-11-11） */ /* storeIds: 投票できる店（null ＝ 全店。2026-10-26。スマホが canVote を見るのに要る） */
-    function liteRace(r) { const o = {}; LIVE_KEYS.forEach((k) => { if (r[k] !== undefined) o[k] = r[k]; }); if (o.status === 'closing') o.status = 'closed'; if (!o.big) { delete o.big; delete o.bigName; } if (r.status === 'done') { o.result = r.result || null; o.winners = r.winners || []; o.photo = !!r.photo; o.photo2 = !!r.photo2; } return o; }
+    function liteRace(r) { const o = {}; LIVE_KEYS.forEach((k) => { if (r[k] !== undefined) o[k] = r[k]; }); if (o.status === 'closing') o.status = 'closed'; if (!o.big) { delete o.big; delete o.bigName; } if (o.tune) o.tune = Core.publicTune(o.tune); if (r.status === 'done') { o.result = Core.publicResult(r.result) || null; o.winners = r.winners || []; o.photo = !!r.photo; o.photo2 = !!r.photo2; } return o; } /* 2026-11-21: 払い戻し率（tune.payoutRate）・自然にその順になったかの印（result.natural）は写さない（前の版で作ったレースの記録に残っていても） */
     const liveKeys = {};
     async function publishLive(races) {
       const stores = await getStores(), pub = await getPublic(), t = now(), from = t - 30 * 60000;
@@ -1156,12 +1156,13 @@
       real.forEach((v) => { byStore[v.storeId] = (byStore[v.storeId] || 0) + 1; bills[v.storeId + ':' + v.bill] = true; });
       /* 2026-12-05 セキュリティ（2026-11-21 の「見せない」）: スマホも読めるレース（derbyRaces）の participants.combos は人気の順番の印（Core.publicParticipants。並べ方は同じ）。
          本当の票の数は決める係だけの derbyRaceSecrets の decision.combos に（管理画面の「今日」が読む） */
-      const decision = Object.assign({}, d.decision, { winnerList: d.winners, real: { total: real.length, byStore, bills }, combos: (d.participants && d.participants.combos) || {} });
+      const decision = Object.assign({}, d.decision, { winnerList: d.winners, real: { total: real.length, byStore, bills }, natural: d.result.natural === true, combos: (d.participants && d.participants.combos) || {} }); // natural（自然にその順になったか）は決める係だけの所に（2026-11-21）
+      const resultDoc = Object.assign({ raceId, runAt: d.runAt, runAtTs: Ts(d.runAt), revealAt: d.revealAt }, d.result); delete resultDoc.natural; // スマホも読める derbyResults には書かない。確定演出（cues）は残す（テレビがゲートインの前に読む）
       const pubPart = Core.publicParticipants ? Core.publicParticipants(d.participants) : d.participants;
       const fin = await db.runTransaction(async (tx) => {
         if (!mine(data(await tx.get(ref)))) return false;
         const cnt0 = data(await tx.get(doc(COL.counts, 'live'))) || {};
-        tx.set(doc(COL.results, raceId), Object.assign({ raceId, runAt: d.runAt, runAtTs: Ts(d.runAt), revealAt: d.revealAt }, d.result));
+        tx.set(doc(COL.results, raceId), resultDoc);
         tx.set(doc(COL.secrets, raceId), { decision }, { merge: true });
         tx.update(ref, { status: 'decided', runAt: d.runAt, runAtTs: Ts(d.runAt), revealAt: d.revealAt, endAt: d.endAt, revealAtTs: Ts(d.revealAt), photo: d.photo, photo2: d.photo2, participants: pubPart, decidedAt: now(), wm: false /* 当たりの印はまだ（発表で true。2026-12-05 4 回目） */ });
         const dwInc = {}; if (!r.test && typeof Core.winOwners === 'function') Core.winOwners(d.payouts).forEach((o) => { dwInc[o] = FieldValue.increment(1); }); // 案A（2026-12-05）: このレースで当たった人をその日の数に 1 ずつ
@@ -1175,7 +1176,7 @@
       if (!fin) return null;
       const patch = { status: 'decided', runAt: d.runAt, revealAt: d.revealAt, endAt: d.endAt, photo: d.photo, photo2: d.photo2, participants: pubPart };
       await publishWith(Object.assign({}, r, patch));
-      return Object.assign({}, r, patch, { result: d.result, decision: Object.assign({}, d.decision, { combos: decision.combos }) });
+      return Object.assign({}, r, patch, { result: d.result, decision: Object.assign({}, d.decision, { natural: decision.natural, combos: decision.combos }) });
     }
     async function commitChunks(writes) { // [ (b) => void ] を 400 件ずつ batch で（同じ id への書き込みなので、何度やっても同じ）。進行役のテレビは 15 件ずつ
       const n = cap(400, 15);
@@ -1193,16 +1194,32 @@
         catch (e) { for (const p of ps) { try { await doc(COL.votes, p.vid).update({ payoutId: p.pid }); } catch (e2) { if (!(e2 && e2.code === 'not-found')) throw e2; } } }
       }
     }
+    /* 遅れて決まったレース（2026-12-07。11/25 の 14:00）: 進行役が見る一覧はレースの時刻から 2 時間（WINDOW）まで。決めたあと進行役が止まり、ページを開き直したのが 2 時間より後だと、
+       「決まったまま」（decided）のレースは一覧に無く、発表されずに残った。下の 5 分に 1 回の問い合わせ（wm が false）にはそのレースも入っている（新しい版は決めたときに wm: false）ので、
+       そこから拾う＝読み取りは増えない。オーナー決定: 2 時間以内に見つかった分は発表（今までどおり。一覧にあるので見回りが発表する。ここで一覧の外に見つかったときも発表）、
+       2 時間を過ぎて見つかった分は発表せず取り消す（管理の「取り消し」と同じ voidRace）。1 レースにつきこのページで LATE_TRY 回まで（うまくいかないレースを 5 分ごとに読み続けない） */
+    const LATE_VOID_MS = 120 * 60000, LATE_TRY = 3, lateTry = {};
+    async function lateDecided(r, t) {
+      if ((lateTry[r.id] || 0) >= LATE_TRY) return null;
+      lateTry[r.id] = (lateTry[r.id] || 0) + 1;
+      try {
+        if (t - r.at <= LATE_VOID_MS) return (await revealRace0(r.id)) ? 'reveal-late ' + r.id : null;
+        if (r.refunded) return (await revealRace(r.id, true)) ? 'void-late ' + r.id : null; // 取り消しの印は付いたが、そのあとの「発表済みにする」が途中で止まっていた
+        await voidRace(r.id); logD([now(), 'void-late ' + r.id + ' at=' + r.at]); return 'void-late ' + r.id;
+      } catch (e) { logD([now(), 'late ' + r.id + ' ' + ((e && (e.code || e.message)) || e)]); return null; } // 次の問い合わせ（5 分後）でもう一度
+    }
     const WM_POLL_MS = 5 * 60000; let wmAt = 0;
     async function markRecent(races, t) {
+      const late = [], inList = new Set(races.map((x) => x && x.id));
       let list = races.filter((x) => x && x.status === 'done' && x.wm === false); // 手元の一覧（読み取りは増えない）
       if (t - wmAt >= WM_POLL_MS) { // 5 分に 1 回だけ、一覧の外（2 時間より前・前の進行役の間に発表された）も探す。ふだんは 0 件＝1 読み取り
         wmAt = t;
-        try { const q = await withTimeout(db.collection(COL.races).where('wm', '==', false).limit(50).get(), READ_MS, 'wm'); const have = new Set(list.map((x) => x.id)); q.docs.map((d) => d.data()).forEach((x) => { if (x && x.status === 'done' && !have.has(x.id)) list.push(x); }); } catch (e) { wmAt = t - WM_POLL_MS + 60000; }
+        try { const q = await withTimeout(db.collection(COL.races).where('wm', '==', false).limit(50).get(), READ_MS, 'wm'); const have = new Set(list.map((x) => x.id)); q.docs.map((d) => d.data()).forEach((x) => { if (x && x.status === 'done' && !have.has(x.id)) list.push(x); else if (x && x.id && x.status === 'decided' && x.revealAt <= t && !inList.has(x.id)) late.push(x); /* 一覧の外の「決まったまま」（2026-12-07） */ }); } catch (e) { wmAt = t - WM_POLL_MS + 60000; }
       }
       for (const r of list) {
         try { const q = await db.collection(COL.payouts).where('raceId', '==', r.id).get(); await markWins(r.id, q.docs.map((d) => d.data())); await doc(COL.races, r.id).update({ wm: true }); r.wm = true; } catch (e) { /* 次の見回りで */ }
       }
+      return late;
     }
     async function revealRace(raceId, force) { const out = await revealRace0(raceId, force); if (out) await publishWith(out); return out; }
     async function revealRace0(raceId, force) {
@@ -1217,7 +1234,7 @@
         const r = data(await tx.get(ref)); if (!r || r.status !== 'decided' || !!r.refunded !== !!r0.refunded) return null;
         const revealAt = Math.min(r.revealAt, t);
         const patch = { status: 'done', revealAt, revealedAt: t, endAt: revealAt + (r.resultSec || 300) * 1000, revealAtTs: Ts(revealAt), wm: true /* 当たりの印を書いた（上の markWins） */,
-          result: res ? { winner: res.winner, second: res.second, combo: res.combo, comboOdds: res.comboOdds, order: res.order, finalExacta: res.finalExacta, finalOdds: res.finalOdds, seed: res.seed, finishTimes: res.finishTimes, winTime: res.winTime, natural: res.natural, incident: res.incident || null } : null,
+          result: res ? { winner: res.winner, second: res.second, combo: res.combo, comboOdds: res.comboOdds, order: res.order, finalExacta: res.finalExacta, finalOdds: res.finalOdds, seed: res.seed, finishTimes: res.finishTimes, winTime: res.winTime, incident: res.incident || null } : null, /* natural は写さない（2026-11-21。前の版が書いた derbyResults に残っていても） */
           winners: r.refunded ? [] : Core.winnersView(dc.winnerList || [], names),
           unpaid: r.refunded || r.test ? {} : Core.unpaidByStore(payouts, null) }; // 受け取りがまだの人（2026-11-17。発表のときは当たり全部。あとは watchUnpaid が書き直す）
         tx.update(ref, patch);
@@ -1539,7 +1556,7 @@
       live0();
       for (const r of races.filter((x) => (x.status === 'upcoming' && x.closeAt <= t) || (x.status === 'closing' && (x.closingAt || 0) < t - CLOSING_STALE_MS)).sort((a, b) => a.closeAt - b.closeAt)) { live0(); if (await decideRace(r.id, decider.me)) did.push('decide ' + r.id); }
       for (const r of races.filter((x) => x.status === 'decided' && x.revealAt <= t)) { live0(); if (await revealRace(r.id)) did.push('reveal ' + r.id); }
-      live0(); await markRecent(races, t); // 古い版の決める係が発表したレース: 当たりの印が無ければ書き足す（2026-12-05。このページで 1 レース 1 回）
+      live0(); for (const r of await markRecent(races, t)) { live0(); const x = await lateDecided(r, t); if (x) did.push(x); } // 一覧の外の「決まったまま」: 2 時間以内は発表・過ぎていたら取り消し（2026-12-07）// 古い版の決める係が発表したレース: 当たりの印が無ければ書き足す（2026-12-05。このページで 1 レース 1 回）
       live0(); (await tvAuto(races)).forEach((x) => did.push(x)); // 投票が始まったら店のテレビを DERBY に（v4）
       live0(); (await processTestReqs(sc, races)).forEach((x) => did.push(x)); // この店だけテストレース（2026-10-19）
       live0(); const made = await materialize(sc, races); if (made) did.push('create ' + made);
@@ -2011,6 +2028,9 @@
           }
           // v4: 公開の時刻表（derbySchedule/public）がまだ無ければ作る（v4 に切り替えた最初のログインで。以後は時刻表・調整の保存で書き直す）
           try { if (!(await doc(COL.schedule, 'public').get()).exists) { const s0 = (await doc(COL.config, 'secret').get()).data() || {}; await doc(COL.schedule, 'public').set(Core.publicSchedule((s0.timetable && s0.timetable.rules) || [], s0.tuning || {}, now(), s0.timetable && s0.timetable.bigNames)); } } catch (e) { /* 書けなくてもログインは続ける */ }
+          /* 2026-11-21 オーナー「見せない」: 公開の設定（derbyConfig/public。スマホも読める）に前の版の「倍率を動かす幅の数」（shiftUp・shiftDown）が残っていたら、
+             数の無い形（「動くか」の shiftOn だけ）に書き直す（残っているときだけ＝1 回。中身は調整の保存と同じ Core.publicTuning） */
+          try { const pv = (await doc(COL.config, 'public').get()).data() || {}; if ('shiftUp' in pv || 'shiftDown' in pv) { const s1 = (await doc(COL.config, 'secret').get()).data() || {}; await doc(COL.config, 'public').set(Core.publicTuning(Core.tuningOf(s1.tuning || {}))); pubCache = null; } } catch (e) { /* 書けなくてもログインは続ける */ }
         })();
         return signed;
       };
