@@ -25,7 +25,7 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
   /* ---------- コースの寸法（boat/course.js と同じ式） ---------- */
-  const RC = 16, LS = 300, TURN_LEN = Math.PI * RC, L = 2 * LS + 2 * TURN_LEN, FINISH_S = LS / 2, LAPS = 2, DIST = L * LAPS, HALF = L / 2;
+  const RC = 16, LS = 300, TURN_LEN = Math.PI * RC, L = 2 * LS + 2 * TURN_LEN, FINISH_S = LS / 2, LAPS = 1 /* 2026-12-07 オーナー「競艇1周にしちゃお 2周もいらんわ」（それまで 2 周） */, DIST = L * LAPS, HALF = L / 2;
   const NOMINAL = 600 * LAPS;                                   // 画面に出す公称の距離（1 周 600m × 2）
   const TURN_IN = [0, 1, 2, 3].map((k) => LS - FINISH_S + k * HALF); // 各ターンの入口（マークの真横）までの道のり: 150・500.3・850.5・1200.8m
   const FRAME = ['#f4f4f4', '#1a1a1e', '#d6332b', '#2459c9', '#f2c531', '#2a9a4a'];
@@ -534,8 +534,8 @@
     if (o.type === 'scratch') o.refund = true; // フライングは返還
     return o;
   }
-  // 転覆するターン（通算 0〜3 個目）
-  function flipTurnOf(at) { return clamp(Math.round(at * 4 - 0.5), 0, 3); }
+  // 転覆するターン（通算 0 個目〜最後のターン。1 周なら 0・1。at が後ろ寄りの時は最後のターン）
+  function flipTurnOf(at) { return clamp(Math.round(at * 4 - 0.5), 0, 2 * LAPS - 1); }
 
   /* ---------- レースの中身を全部決める（乱数は最初にまとめて引く） ---------- */
   const D0 = -20, GH = 5, NG = Math.ceil((DIST - D0) / GH) + 2; // 「道のり → 時刻」の表: −20m から 5m おき
