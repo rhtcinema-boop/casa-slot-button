@@ -398,7 +398,7 @@
   function renderCard(r) {
     const f = B.full[r.id]; if (!f) return;
     const c = $('boCard'); if (c.dataset.id === r.id) return; c.dataset.id = r.id;
-    c.innerHTML = '<h2>出走表<small>' + hm(r.at) + ' のレース・2周 1200m</small></h2>' + cardTable(r, f) + '<p class="bo-closed">投票は締め切りました</p>';
+    c.innerHTML = '<h2>出走表<small>' + hm(r.at) + ' のレース・1周 600m</small></h2>' + cardTable(r, f) + '<p class="bo-closed">投票は締め切りました</p>';
   }
   /* 出走表の板の下の字（2026-11-21 I3）: 映像の準備が発走（映像の始まり runAt）に間に合わないテレビ（遅いテレビ・作り直しになるレース）は、固まって見えないように
      「まもなく発走・スタートまで あと m:ss」（毎秒動く）。準備ができたら、ほかの店と同じ時刻の位置から始める（ピット離れ・ブザー・ファンファーレはそのテレビだけ飛ぶ＝途中から鳴らすとほかの店とずれるため） */
