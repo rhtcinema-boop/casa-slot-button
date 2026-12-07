@@ -283,8 +283,8 @@
   },
   {
    "path": "index.html",
-   "size": 32259,
-   "sha256": "dcf8e6082effc4d34919c167891221ea43d882be522c3b6304022132423e8d71"
+   "size": 32494,
+   "sha256": "3225f5d9c4834223267a15284935c29ae536c7e09f9dec59e00fa513c2daefb6"
   },
   {
    "path": "js/audio.js",
@@ -403,13 +403,13 @@
   },
   {
    "path": "v2/boat-firestore.js",
-   "size": 63273,
-   "sha256": "a20c8e301372f41c995aa0a2986088880b463253e2d737d37f9d40008f73ccb7"
+   "size": 63548,
+   "sha256": "02bf8a800f7d1b42b308e05927a141b7e8dea85e6c4cb3756b16ec43fb991f76"
   },
   {
    "path": "v2/client-firestore.js",
-   "size": 262365,
-   "sha256": "ca939402ab6cc9854841bdfac6302b4d59208947f36133404842da8042eb800a"
+   "size": 266260,
+   "sha256": "aaa18ccd9b61f264ff9c0e027ef53c37172b7385fe53fad2b84865e860409f5d"
   },
   {
    "path": "v2/client.js",
@@ -423,8 +423,8 @@
   },
   {
    "path": "v2/core.js",
-   "size": 147188,
-   "sha256": "43021ebe0a1ef01bac13b2102bb059a21986192d1b98706dfed3fdec4b9a832c"
+   "size": 149638,
+   "sha256": "625c21a8c8edb872fb2963a828fdc48d8ac575d0e3f85e14e1368d32a890ce57"
   },
   {
    "path": "v2/form.js",
@@ -453,8 +453,8 @@
   },
   {
    "path": "v2/tv-boat.js",
-   "size": 113443,
-   "sha256": "7d5c2c86cb77032d2bbf7b4da3b7da2c07f6c6ac4ce873997ab5c0a6fe92b38a"
+   "size": 113394,
+   "sha256": "1d2055e2aeb7daeb61af75a269817486b91fce8ab239ccc0f394fd42406dbad0"
   },
   {
    "path": "v2/tv.css",
