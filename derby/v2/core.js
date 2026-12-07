@@ -32,7 +32,7 @@
   const CUE_KEYS = ['fruit', 'crowd', 'sign', 'cloud', 'gateLate', 'eye'];
   const DEFAULT_CUES = { fruit: { show: 30, hit: 100 }, crowd: { show: 40, hit: 70 }, sign: { show: 30, hit: 100 }, cloud: { show: 30, hit: 100 }, gateLate: { show: 25, hit: 70 }, eye: { show: 20, hit: 100 } };
   /* 調整の初期値（ver: 4 ＝ v4 の形。ver のない以前の保存データは、投票の秒数の意味が違う＝2 段の 2 段目だったので初期値 180 秒に読み替える） */
-  const DEFAULT_TUNING = { ver: 4, payoutRate: 0.85, volatility: 1.0, payoutCap: 0, payoutCapDay: 0, bigCap: 100000, shiftUp: 0.1, shiftDown: 0.1, bandBelow: 0.2, bandAbove: 0.2, payoutSpread: 0.3, voteSec: 180, resultSec: 300, gateSec: 8, postSec: 28, photoExtraSec: 6, closeLeadSec: 0, scenes: { paddock: true, gate: true, replay: true, winner: true }, oddsSims: 1500, horizonMin: 15, dayStartHour: 5, horseLook: 'cute', horseLookPrev: 'cute', horseLookAt: 0, cues: DEFAULT_CUES, incident: { rate: 0, fall: 50 }, maxBillsPerDevice: 4, noRepeatWin: false, noRepeatRaces: 10, favorBigStore: false, stamp: { on: false, cost: 10, vote: 1, win: 3, near: 1 } }; /* noRepeatWin・noRepeatRaces（直近の当たり端末を当てない）・favorBigStore（参加人数が多い店から当たりを出す）。2026-10-31: どちらも初期は使わない（オーナーが管理画面で入れる）・裏の設定＝public に入れない。下の「直近の当たり端末」「参加の多い店」 */ /* payoutSpread（配当のぶれ。2026-10-29）: レースごとに目標を ×（1 − ぶれ）〜 ×（1 + ぶれ ÷ 4）でばらつかせる（0 ＝ 目標ちょうどのまわり・0〜0.8。裏の設定）。v2/outcome.js の spreadFactor */ /* maxBillsPerDevice（2026-10-27）: 1 台のスマホが 1 レースでこの数以上の会計番号を使うと、その票は決め方に数えない（0 ＝ 使わない。裏の設定＝public に入れない） */
+  const DEFAULT_TUNING = { ver: 4, payoutRate: 0.85, volatility: 1.0, payoutCap: 0, payoutCapDay: 0, bigCap: 100000, shiftUp: 0.1, shiftDown: 0.1, bandBelow: 0.2, bandAbove: 0.2, payoutSpread: 0.3, voteSec: 180, resultSec: 300, gateSec: 8, postSec: 28, photoExtraSec: 6, closeLeadSec: 0, scenes: { paddock: true, gate: true, replay: true, winner: true }, oddsSims: 1500, horizonMin: 15, dayStartHour: 5, horseLook: 'cute', horseLookPrev: 'cute', horseLookAt: 0, cues: DEFAULT_CUES, incident: { rate: 0, fall: 50 }, maxBillsPerDevice: 4, noRepeatWin: false, noRepeatRaces: 10, favorBigStore: false, stamp: { on: false, cost: 10, vote: 1, win: 3, near: 1 }, ask: { on: false, stores: [] } }; /* ask（2026-12-07 オーナー「入れてほしいドリンクを書いたら もう 1 票」）: 下の「入れてほしいドリンク」 */ /* noRepeatWin・noRepeatRaces（直近の当たり端末を当てない）・favorBigStore（参加人数が多い店から当たりを出す）。2026-10-31: どちらも初期は使わない（オーナーが管理画面で入れる）・裏の設定＝public に入れない。下の「直近の当たり端末」「参加の多い店」 */ /* payoutSpread（配当のぶれ。2026-10-29）: レースごとに目標を ×（1 − ぶれ）〜 ×（1 + ぶれ ÷ 4）でばらつかせる（0 ＝ 目標ちょうどのまわり・0〜0.8。裏の設定）。v2/outcome.js の spreadFactor */ /* maxBillsPerDevice（2026-10-27）: 1 台のスマホが 1 レースでこの数以上の会計番号を使うと、その票は決め方に数えない（0 ＝ 使わない。裏の設定＝public に入れない） */
   /* bigCap（2026-11-11 オーナー「ビッグレースだけ別の上限」）: ビッグレース 1 レースの払い出しの上限（pt。0 ＝ なし）。裏の設定だけ（PUBLIC_TUNING_KEYS に入れない） */
   /* ---------- スマホが読める所に置かない数（2026-11-21 オーナー「見せない」。2026-12-05 セキュリティで公開） ----------
      comboRanks: 組み合わせごとの票の数 → 人気の順番の印（いちばん票の多い組み合わせがいちばん大きい数・同じ票の数は同じ印・票の無い組み合わせは入れない）。
@@ -46,7 +46,7 @@
     return out;
   }
   const publicParticipants = (p) => { if (!p || typeof p !== 'object' || !p.combos) return p; return Object.assign({}, p, { combos: comboRanks(p.combos) }); };
-  const PUBLIC_TUNING_KEYS = ['ver', 'stamp', 'voteSec', 'resultSec', 'gateSec', 'postSec', 'photoExtraSec', 'closeLeadSec', 'scenes', 'dayStartHour', 'horizonMin', 'horseLook', 'horseLookPrev', 'horseLookAt']; /* cues（演出の割合）・当たりの幅・上限・払い戻し率は裏＝入れない */
+  const PUBLIC_TUNING_KEYS = ['ver', 'stamp', 'ask', 'voteSec', 'resultSec', 'gateSec', 'postSec', 'photoExtraSec', 'closeLeadSec', 'scenes', 'dayStartHour', 'horizonMin', 'horseLook', 'horseLookPrev', 'horseLookAt']; /* cues（演出の割合）・当たりの幅・上限・払い戻し率は裏＝入れない */
   const LEGACY_TUNING_KEYS = ['exchangeSec', 'betSec', 'bountyPerTicket', 'shiftWidth']; // 以前の形の項目（読むときに捨てる）
   const SHIFT_UP_MAX = 10000, SHIFT_DOWN_MAX = 1; // 締切のあとの倍率のずらし幅（2026-10-20「上限なしで管理画面から全部決められる」）: 上げ幅は事実上上限なし・下げ幅は 100% まで（倍率は 1.0 倍より下げない）
   const pct = (v, d) => { const n = Number(v); return Number.isFinite(n) ? Math.max(0, Math.min(100, Math.round(n))) : d; };
@@ -418,6 +418,7 @@
     t.cues = cuesOf(src.cues);
     t.incident = incidentTuning(src.incident); // 脱落（落馬・競走除外。2026-11-04）: 裏の設定＝public に入れない
     t.stamp = stampOf(src); // スタンプラリー（2026-11-02）: 無い・まちがい ＝ 使わない
+    t.ask = askOf(src); // 入れてほしいドリンク（2026-12-07）: 無い・まちがい ＝ 使わない
     { const hs = horsesOf(src.horses); if (hs) t.horses = hs; else delete t.horses; } // 馬の一覧（2026-10-30）: 無い・まちがい ＝ 初期の一覧（項目なし）
     return t;
   }
@@ -464,6 +465,12 @@
       ['cost', 'vote', 'win', 'near'].forEach((k) => { const v = b.stamp[k]; if (v == null) return; if (!Number.isInteger(Number(v)) || Number(v) < (k === 'cost' ? 1 : 0) || Number(v) > 100) throw err(400, 'bad_tuning', 'stamp.' + k + ' は ' + (k === 'cost' ? 1 : 0) + '〜100 の整数です'); });
       t.stamp = stampOf({ stamp: Object.assign({}, t.stamp, b.stamp) });
     }
+    if (b.ask != null) { // 入れてほしいドリンク（2026-12-07）: { on, stores } の変えたい所だけ
+      if (typeof b.ask !== 'object' || Array.isArray(b.ask)) throw err(400, 'bad_tuning', 'ask は { on, stores } です');
+      if (b.ask.on != null && typeof b.ask.on !== 'boolean') throw err(400, 'bad_tuning', 'ask.on は true か false です');
+      if (b.ask.stores != null && (!Array.isArray(b.ask.stores) || b.ask.stores.some((x) => typeof x !== 'string'))) throw err(400, 'bad_tuning', 'ask.stores は店の id の並びです');
+      t.ask = askOf({ ask: Object.assign({}, t.ask, b.ask) });
+    }
     delete t.shiftOn; // 「倍率が動くか」の印は公開の設定だけのもの（裏の設定には数 shiftUp・shiftDown。2026-11-21）
     t.ver = 4;
     return t;
@@ -479,6 +486,28 @@
     const s = (t && t.stamp && typeof t.stamp === 'object') ? t.stamp : {}, D = DEFAULT_TUNING.stamp;
     const n = (v, d, lo) => { const x = Number(v); return v != null && v !== '' && Number.isInteger(x) && x >= lo && x <= 100 ? x : d; };
     return { on: s.on === true, cost: n(s.cost, D.cost, 1), vote: n(s.vote, D.vote, 0), win: n(s.win, D.win, 0), near: n(s.near, D.near, 0) };
+  }
+  /* ---------- 入れてほしいドリンク（2026-12-07 オーナー「入れてほしいドリンクを入れてくれたら追加で競馬の投票ができるように」） ----------
+     決めた店（上野）のお客さんが、スマホで「セルフ飲み放題に入れてほしいドリンク」を書いて送ると、もう 1 票（初参加ボーナス・スタンプと同じ ~2 の票に ask: true）。
+     1 人 1 回だけ（端末＝uid ごと。LINE でログインしていれば人ごと）。お金は関係ない（書くだけ）。答えは管理画面に一覧。
+     設定: 調整の ask = { on, stores: [店の id] }（公開の設定に入る＝スマホが読む）。
+     記録: derbyAsk/<端末 ID> = { text（1〜20 文字）, storeId, nick, bill, at, day, use（使った 2 票目の id。まだなら無い） }。答えは 1 回書いたら直せない。
+     2 票目は「票」と「use」を同じ書き込みで作る（決まりが両方を確かめる）。スタッフが番号を空けた・レースを取り消したときは use を消す（もう 1 回使える）。 */
+  const ASK_MAX = 20;
+  function askOf(t) {
+    const a = (t && t.ask && typeof t.ask === 'object') ? t.ask : {}, seen = {};
+    const stores = (Array.isArray(a.stores) ? a.stores : []).filter((x) => typeof x === 'string' && /^[A-Za-z0-9_-]{1,40}$/.test(x) && !seen[x] && (seen[x] = 1)).slice(0, 20);
+    return { on: a.on === true, stores };
+  }
+  const askOn = (t, storeId) => { const A = askOf(t); return A.on && A.stores.indexOf(String(storeId)) >= 0; };
+  // 答えの文字: 見えない字・改行を消して 1〜20 文字（ニックネームと同じ消し方。言葉の規制は入れない）
+  function cleanAsk(v) { const s = String(v == null ? '' : v).replace(NICK_HIDDEN, '').replace(/\s+/g, ' ').trim(); if (!s || Array.from(s).length > ASK_MAX) throw err(400, 'bad_ask', '1〜' + ASK_MAX + ' 文字で書いてください'); return s; }
+  /* いまの様子（スマホの票の組に付ける）: d ＝ 自分の記録（無ければ null）。
+     返り値 null（この店は対象でない・もう使った・テスト）か { done: もう答えた（券を持っている）, can: いま 2 票目を入れられる } */
+  function askState(tuning, d, v1, race, v2, bonus, t) {
+    if (!v1 || !race || !askOn(tuning, v1.storeId) || v1.test || race.test) return null;
+    if (d && d.use) return null;
+    return { done: !!(d && d.text), can: !v2 && !bonus && secondOk(v1) && votingOpen(race, t) };
   }
   // レースの 1・2 着（馬番）。result: レースの result（combo「3-5」か order）
   function stampResult(result) {
@@ -815,7 +844,7 @@
      result は発表のあと（done）だけ: { combo（レースの 1 着-2 着）, first, second, odds（確定倍率）, win, amount（当選額。テストでも計算した額）, test（テストなので受け取りなし）, payout } */
   function voteView(v, race, payout) {
     if (!v) return null;
-    const out = { vid: v.vid, raceId: v.raceId, storeId: v.storeId, bill: v.bill, nick: v.nick, first: v.first, second: v.second, combo: comboOf(v), votedAt: v.votedAt || null, updatedAt: v.updatedAt || null, test: !!v.test, n: v.n === 2 ? 2 : 1, stamp: v.stamp === true, result: null }; // stamp: スタンプで入れた 2 票目（2026-11-02）
+    const out = { vid: v.vid, raceId: v.raceId, storeId: v.storeId, bill: v.bill, nick: v.nick, first: v.first, second: v.second, combo: comboOf(v), votedAt: v.votedAt || null, updatedAt: v.updatedAt || null, test: !!v.test, n: v.n === 2 ? 2 : 1, stamp: v.stamp === true, ask: v.ask === true, result: null }; // stamp: スタンプで入れた 2 票目（2026-11-02）・ask: 入れてほしいドリンクの 2 票目（2026-12-07）
     if (isExtra(v)) { out.bpt = true; out.k = Number(v.k) || (parseVoteId(v.vid) || {}).k || 0; if (v.bptBack === true) { out.bptBack = true; out.bptBackGot = v.bptBackGot != null ? Math.max(0, Math.min(BPT_PER_TICKET, Number(v.bptBackGot) || 0)) : BPT_PER_TICKET; } /* bptBackGot: その券で実際に戻った額（2026-11-21。上限 3,000 で減る） */ /* 返還（BPT を戻した券。取り消したレース・上限のための返還 2026-11-20） */ } else if (v.n !== 2) out.xn = extraCount(v); // 追加の券（2026-11-18）: bpt・k（何枚目）。1 票目は xn（追加の券の枚数）
     if (race && race.status === 'done' && race.result) {
       const R = race.result, combo = R.combo || (R.order ? R.order[0] + '-' + R.order[1] : null), win = combo === out.combo && !race.refunded && v.bptBack !== true; // bptBack: 返還した追加の券は当たりにしない
@@ -1226,7 +1255,7 @@
     return 'p' + Outcome.hash(salt, raceId, vid, k).toString(36) + Outcome.hash(k, vid, raceId, salt).toString(36);
   }
 
-  return { stampReport, STAMP_LAUNCH, TEST_RACE, testRaceId, testStartIn, testStages, testRaceBusy, testRaceSpan, testTvWait, STAKE, MONEY_PER_TICKET, roundAmount, sumBill, statRow, raceTargetSum, JST, DAY, RUN_LEAD_MS, LATE_CAP_MS, DEFAULT_TUNING, PUBLIC_TUNING_KEYS, LEGACY_TUNING_KEYS, SHIFT_UP_MAX, SHIFT_DOWN_MAX, VOTE_SEC_MIN, VOTE_SEC_MAX,
+  return { askOf, askOn, cleanAsk, askState, ASK_MAX, stampReport, STAMP_LAUNCH, TEST_RACE, testRaceId, testStartIn, testStages, testRaceBusy, testRaceSpan, testTvWait, STAKE, MONEY_PER_TICKET, roundAmount, sumBill, statRow, raceTargetSum, JST, DAY, RUN_LEAD_MS, LATE_CAP_MS, DEFAULT_TUNING, PUBLIC_TUNING_KEYS, LEGACY_TUNING_KEYS, SHIFT_UP_MAX, SHIFT_DOWN_MAX, VOTE_SEC_MIN, VOTE_SEC_MAX,
     err, dateStr, dayStart, weekday, hhmm, fmtTime, fmtBizTime, compact, bizDate, bizDay, expireAtFor,
     isHoliday, holidayName, dayKind, RULE_KINDS, RULE_PRIORITY,
     ruleTimes, ruleSlots, ruleMatches, expandDate, scheduleAround, normalizeRules, cleanBigNames, saveBigNames, bigNameOf, bigPatch, nextBigRace, BIG_NAME_MAX, BIG_LOOK_DAYS, storeIdsOf, cleanStoreIds, notMyStore, publicRules, publicSchedule, revoteRaces, minGapSec, tuningOf, mergeTuning, publicTuning, modeNow, settingsFor, HORSE_LOOKS, HORSE_LOOK_GRACE_MS, horseLookFor,
