@@ -41,6 +41,9 @@
     stampFxK: 'スタンプ {c} 個 達成！', stampFxH: '2票目|獲得！', stampFxS: '次の投票から使えます', stampFxN: '新しいスタンプカードを発行しました', stampFxOk: 'とじる' /* 2026-12-01 言葉: 英字の「OK」→ 日本語（ボートのあそびかたの「とじる」と同じ） */, stampFxHave: '2票目の券 {t} 枚',
     stampRule: '投票 +{v}|当たり +{w}|1着か2着に1頭 +{n}', stampUseHead: '2票目の券で もう1票', stampUseSub: '' /* 2026-11-28 オーナー「説明多い」: 消した */,
     stampUseBtn: '券を使って2票目を選ぶ', stampTag: 'スタンプ', stampGot: 'スタンプ +{n}', stampVote: '投票', stampWin: '当たり', stampNear: '1・2着に1頭', noStamp: 'スタンプの2票目は使えません',
+    /* 入れてほしいドリンク（2026-12-07 オーナー「入れてほしいドリンクを入れてくれたら追加で競馬の投票」。決めた店だけ・1 人 1 回。v2/core.js の「入れてほしいドリンク」） */
+    askBoxSub: 'ソフトドリンク飲み放題 追加メニュー募集', askBoxHead: '回答でもう1票', askBoxBtn: '書く', askUseHead: '回答ずみ もう1票', askUseBtn: 'もう1票選ぶ', askTag: '追加メニュー希望', /* 2026-12-08 オーナー「ソフトドリンク飲み放題の追加メニューの募集な訳だからその文言だとわからない」→ 何の募集かを書く */ askMore: 'もう1票',
+    askHead: 'ソフトドリンク飲み放題に|追加してほしい飲み物は？', askPh: '例：ジンジャーエール', askSend: '送って もう1票', askMax: '{n}文字まで', askEmpty: '飲み物の名前を入力してください', noAsk: 'この2票目は使えません',
     vote1: '1票目', vote2: '2票目', pick2Head: '2票目を選ぶ', pick2Sub: '金の点が1票目・同じ組み合わせでも選べます', vote2Btn: '2票目を投票する',
     redo1: '1票目を選び直す', redo2: '2票目を選び直す', noBonus: '初参加ボーナスの2票目は使えません',
     times: '{a} × {n}票', hitMark: '当たり', missMark: 'はずれ', slideAll: 'スライドして{n}票分受け取り',
@@ -84,6 +87,7 @@
   const DC = window.DerbyCloud || null, MV = DC && DC.myVotes, F = window.DerbyForm || null;
   const C = DC && STORE ? DC.create({ store: STORE, role: 'phone' }) : null;
   const now = () => (C ? C.serverNow() : Date.now());
+  const ASK_MAX = 20; /* 入れてほしいドリンクの字数（v2/core.js の ASK_MAX と同じ） */
   const MAX_NICK = 8, VKEY = 'casa.derby.vote.', NKEY = 'casa.derby.nick';
   const savedNick = () => { try { return cleanNick(localStorage.getItem(NKEY) || ''); } catch (e) { return ''; } };
   // 初めての人への説明を出すか（2026-11-08）: 名前の覚えも票の覚えも無く、まだ閉じていないスマホ。?intro=1 で必ず出す（確かめ用）
@@ -346,7 +350,7 @@
     const v1Line = v1 ? '<p class="v1line">' + esc(TX.vote1) + ' ' + arrowNum(v1.first, v1.second) + '</p>' : '';
     /* 2026-11-18 オーナー「1 画面で全部」: 「戻る」はタブの横（上の 1 行）・表は残りの高さいっぱい（入らない小さい画面は表の中だけ動く）・下の帯はいちばん下 */
     const backB = d.redo || d.n === 2 || d.x ? '<button type="button" class="btn ghost pkback" data-act="cancelRedo" aria-label="' + esc(TX.back) + '">‹ ' + esc(TX.backS) + '</button>' : '<button type="button" class="btn ghost pkback" data-act="toEntry" aria-label="' + esc(TX.back) + '">‹ ' + esc(TX.backS) + '</button>';
-    return '<div class="scr pickscr">' + checkNote() + testTag(r) + bigTag(r) + (d.n === 2 || d.x ? '<div class="b2head"><div class="bonustag">' + esc(d.x ? TX.bptTag : d.stamp ? TX.stampTag : TX.bonusTag) + '</div><h1>' + esc(d.x ? TX.bptPickHead : TX.pick2Head) + '</h1>' + v1Line + '</div><p class="sub b2sub">' + esc(d.x ? TX.bptPickSub : TX.pick2SubT) + '</p>' : '<h1>' + esc(TX.pickHead) + '</h1>') + /* 見出しはふだん出す（詰める画面では読み上げだけ。bet.css の .os-s） */
+    return '<div class="scr pickscr">' + checkNote() + testTag(r) + bigTag(r) + (d.n === 2 || d.x ? '<div class="b2head"><div class="bonustag">' + esc(d.x ? TX.bptTag : d.ask ? TX.askTag : d.stamp ? TX.stampTag : TX.bonusTag) + '</div><h1>' + esc(d.x ? TX.bptPickHead : TX.pick2Head) + '</h1>' + v1Line + '</div><p class="sub b2sub">' + esc(d.x ? TX.bptPickSub : TX.pick2SubT) + '</p>' : '<h1>' + esc(TX.pickHead) + '</h1>') + /* 見出しはふだん出す（詰める画面では読み上げだけ。bet.css の .os-s） */
       '<div class="pkhead">' + backB + tabs + '</div><div class="pkbody fx" data-scrollarea' + (pv === 'pop' ? ' data-long' : '') + '>' + horseView + popView + '</div>' + dock + '</div>';
   };
 
@@ -359,7 +363,7 @@
     const bal = my && my.raceId === d.raceId && my.bpt ? my.bpt.bal : bptSt ? bptSt.bal : 0;
     const k = d.x ? Math.max(1, Math.min(left, d.xn || 1)) : Math.min(left, d.bptN || 0), cnt = (d.x ? 0 : 1) + k; if (d.x) d.xn = k; else d.bptN = k;
     const bptRow = left > 0 ? '<div class="bptrow"><span class="bl"><b>' + esc(fill(TX.bptHead, { n: left - k })) + '</b><small>' + esc(fill(TX.bptLeft, { b: amt(bal - k * 100) })) + '</small></span><span class="stp"><button type="button" class="btn ghost" data-act="bptDec"' + (k <= (d.x ? 1 : 0) ? ' disabled' : '') + ' aria-label="1票へらす">−</button><b>' + k + '</b><button type="button" class="btn ghost" data-act="bptInc"' + (k >= left ? ' disabled' : '') + ' aria-label="1票ふやす">＋</button></span></div>' : '';
-    return '<div class="scr confirm">' + checkNote() + testTag(r) + bigTag(r) + (d.n === 2 ? '<div class="bonustag">' + esc(d.stamp ? TX.stampTag : TX.bonusTag) + '・' + esc(TX.vote2) + '</div>' : d.x ? '<div class="bonustag">' + esc(TX.bptTag) + '</div>' : '') + '<h1>' + esc(TX.confHead) + '</h1>' + pickCard(r, d.first, d.second, 'big') + /* 組み合わせの文は出さない（2026-10-21 文字帳 w0052） */
+    return '<div class="scr confirm">' + checkNote() + testTag(r) + bigTag(r) + (d.n === 2 ? '<div class="bonustag">' + esc(d.ask ? TX.askTag : d.stamp ? TX.stampTag : TX.bonusTag) + '・' + esc(TX.vote2) + '</div>' : d.x ? '<div class="bonustag">' + esc(TX.bptTag) + '</div>' : '') + '<h1>' + esc(TX.confHead) + '</h1>' + pickCard(r, d.first, d.second, 'big') + /* 組み合わせの文は出さない（2026-10-21 文字帳 w0052） */
       '<div class="ifwin"><span>' + esc(TX.ifWin) + '</span><b>' + bigAmt(o ? payFor(o) * Math.max(1, cnt) : 0, 'n') + '</b>' + (cnt > 1 ? '<small class="xn">' + esc(fill(TX.bptSum, { n: cnt })) + '</small>' : '') + '</div>' + bptRow +
       (shiftOn() && TX.shiftNote ? '<p class="sub shift">' + esc(TX.shiftNote) + '</p>' : '') +
       whoLine(bill2(d.bill), d.nick) +
@@ -392,7 +396,7 @@
   /* 「あなたの予想」の札（⑥レース中。⑤は券が届くまで）。n: 0＝1票/1＝1票目/2＝2票目。combo: 組み合わせの文 */
   function mineCard(r, v, n, combo, who) {
     const o = exOdds(r, v.first, v.second);
-    return '<div class="mine' + (n === 2 ? ' b2' : '') + '"><p class="mk">' + esc(n === 2 ? TX.vote2 : TX.yourPick) + (n === 1 ? '<span class="vn">' + esc(TX.vote1) + '</span>' : n === 2 ? '<span class="vn bt">' + esc(v.stamp ? TX.stampTag : TX.bonusTag) + '</span>' : '') + '</p>' + pickCard(r, v.first, v.second, 'mid') +
+    return '<div class="mine' + (n === 2 ? ' b2' : '') + '"><p class="mk">' + esc(n === 2 ? TX.vote2 : TX.yourPick) + (n === 1 ? '<span class="vn">' + esc(TX.vote1) + '</span>' : n === 2 ? '<span class="vn bt">' + esc(v.ask ? TX.askTag : v.stamp ? TX.stampTag : TX.bonusTag) + '</span>' : '') + '</p>' + pickCard(r, v.first, v.second, 'mid') +
       (combo ? '<div class="combo">' + esc(comboText(r, v.first, v.second, o)) + '</div>' : '') +
       (o ? '<div class="ifwin sm"><span>' + esc(TX.ifWin) + '</span><b>' + bigAmt(payFor(o), 'n') + '</b></div>' : '') + (who ? whoLine(v.bill, v.nick) : '') + '</div>';
   }
@@ -464,11 +468,21 @@
   const cartL = (d) => (d && d.cart) || [];
   const cartOn = (d, r) => !!d && !!r && !d.redo && d.n !== 2 && !d.x && !(my && my.vote && my.raceId === d.raceId) && (cartL(d).length > 0 || bptLeftFor(d, r) > 0);
   const bonusBox = () => '<div class="bonusbox"><b>' + esc(TX.bonusHead) + '</b>' + (TX.bonusSub ? '<span>' + esc(TX.bonusSub) + '</span>' : '') + '<button class="btn" data-act="bonus">' + esc(TX.bonusBtn) + '</button></div>';
+  /* 入れてほしいドリンク（2026-12-07）: まだ答えていない → 「書く」で入力の画面へ／答えたあと（券を持っている）→ 「もう1票選ぶ」 */
+  const askBox = (done) => '<div class="bonusbox askbox"><b><small>' + esc(TX.askBoxSub) + '</small>' + esc(done ? TX.askUseHead : TX.askBoxHead) + '</b><button class="btn" data-act="' + (done ? 'askUse' : 'askOpen') + '">' + esc(done ? TX.askUseBtn : TX.askBoxBtn) + '</button></div>';
+  R.ask = () => {
+    const d = draft, r = st && st.current; if (!d || !d.ask || !my || !my.vote) return R.voted();
+    return '<div class="scr askscr">' + testTag(r) + '<div class="pkhead"><button type="button" class="btn ghost pkback" data-act="cancelRedo" aria-label="' + esc(TX.back) + '">‹ ' + esc(TX.backS) + '</button></div>' +
+      '<div class="askin"><div class="bonustag">' + esc(TX.askMore) + '</div><h1>' + TX.askHead.split('|').map(esc).join('<br>') + '</h1>' +
+      '<input class="big asktext" id="askText" type="text" inputmode="text" enterkeyhint="send" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="' + ASK_MAX + '" placeholder="' + esc(TX.askPh) + '" aria-label="' + esc(TX.askHead.replace('|', '')) + '" value="' + esc(d.askText || '') + '">' +
+      '<p class="sub askmax">' + esc(fill(TX.askMax, { n: ASK_MAX })) + '</p><p class="err" id="askErr" role="alert">' + esc(d.askErr || '') + '</p></div>' +
+      '<button class="btn" data-act="askSend"' + (d.askBusy ? ' disabled' : '') + '>' + esc(TX.askSend) + '</button></div>';
+  };
   let ownerChanged = false; // 匿名ログインの uid が変わった（client-firestore.js の onUser）
   R.voted = () => {
     const v = my && my.vote, v2 = my && my.vote2, r = (st && st.current && my && st.current.id === my.raceId ? st.current : my && my.race) || null;
     if (!v || !r) return R.boot();
-    const lost = !!my.lost, can = !lost && !v2 && !!my.bonus && stageOf(r) === 'vote', sCan = !lost && !v2 && !can && !!(my.stamp && my.stamp.can) && stageOf(r) === 'vote'; // can: 初参加ボーナス（1 票目のすぐ下に「もう1票」）。sCan: スタンプで 2 票目（11-02）。lost: ログインが変わった（選び直しは出さない）
+    const lost = !!my.lost, can = !lost && !v2 && !!my.bonus && stageOf(r) === 'vote', aCan = !lost && !v2 && !can && !!(my.ask && my.ask.can) && stageOf(r) === 'vote', sCan = !lost && !v2 && !can && !aCan && !!(my.stamp && my.stamp.can) && stageOf(r) === 'vote'; // can: 初参加ボーナス（1 票目のすぐ下に「もう1票」）。sCan: スタンプで 2 票目（11-02）。lost: ログインが変わった（選び直しは出さない）
     /* 2026-11-18 オーナー「1 画面で全部」: 券（大きさはそのまま）・もう1票・締切の時計・本日のレース・スタンプ・ボタンの順。
        入らない小さい画面では「本日のレース・スタンプ」（2 票のときは券も）の欄の中だけ動く（.fx）。「選び直す」と「レースを見る」は横に並べていちばん下 */
     const clock = '<div class="clock"><div class="k">' + esc(TX.closeIn) + '</div><div class="v">' + cd(r.closeAt) + '</div></div>';
@@ -478,8 +492,8 @@
     if (v2) return '<div class="scr voted two">' + testTag(r) + bigTag(r) + '<div class="vhead"><h1 class="done-h"><i aria-hidden="true">✓</i>' + esc(TX.voted) + '</h1>' + clock + '</div>' +
       '<div class="fx" data-scrollarea data-long>' + tk(r, v, 1, onMain(v)) + xr + tk(r, v2, 2, onV2()) + xb + bb('voted') + todayRow() + stampCard() + '</div>' + btns + '</div>';
     return '<div class="scr voted">' + testTag(r) + bigTag(r) + '<h1 class="done-h"><i aria-hidden="true">✓</i>' + esc(TX.voted) + '</h1>' +
-      tk(r, v, 0, onMain(v)) + (can ? bonusBox() : sCan ? stampUseBox(my.stamp.cost) : xb) + clock +
-      '<div class="fx" data-scrollarea>' + xr + (can || sCan ? xb : '') + bb('voted') + todayRow() + stampCard() + '</div>' + /* 本日のレース（10-27）: 時計の下・「選び直す」の上 */ btns + '</div>';
+      tk(r, v, 0, onMain(v)) + (can ? bonusBox() : aCan ? askBox(!!my.ask.done) : sCan ? stampUseBox(my.stamp.cost) : xb) + clock +
+      '<div class="fx" data-scrollarea>' + xr + (can || aCan || sCan ? xb : '') + bb('voted') + todayRow() + stampCard() + '</div>' + /* 本日のレース（10-27）: 時計の下・「選び直す」の上 */ btns + '</div>';
   };
 
   /* 「レースを見る」（2026-10-29 オーナー「投票終わった端末のみレースを観測できるように」）: このスマホに票があるレースだけ、投票済み・レース中・結果の画面に出す。
@@ -629,6 +643,11 @@
       if (i) i.addEventListener('input', () => { if (Array.from(i.value).length > MAX_NICK) i.value = cutNick(i.value); draft.nick = i.value; const e = $('err'); if (e && e.textContent) e.textContent = ''; });
       if (i) i.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); i.blur(); act('toPick'); } }); // 変換を確定する Enter では進まない
     }
+    if (screen === 'ask') { // 入れてほしいドリンク（2026-12-07）: 書いた字は下書きに覚える（描き直しても消えない）
+      const i = $('askText');
+      if (i) i.addEventListener('input', () => { if (Array.from(i.value).length > ASK_MAX) i.value = Array.from(i.value).slice(0, ASK_MAX).join(''); if (draft) { draft.askText = i.value; draft.askErr = ''; } const e = $('askErr'); if (e && e.textContent) e.textContent = ''; });
+      if (i) i.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); act('askSend'); } }); // 変換を確定する Enter では送らない
+    }
     if (/^(entry|wait)$/.test(screen) && introDue() && !$('injs')) setTimeout(() => { if ($('injs')) return; document.head.appendChild(Object.assign(document.createElement('link'), { rel: 'stylesheet', href: 'intro.css' + TKQ })); document.head.appendChild(Object.assign(document.createElement('script'), { id: 'injs', src: 'intro.js' + TKQ, onload: () => window.BetIntro && BetIntro.show() })); }, 250); // 初めての人への説明（2026-11-08。intro.js）: 会計番号の画面か待ち画面が出たあとに読む（受付前に開いた初めての人にも出す）（最初の表示を遅らせない）
     if (/^(confirm|voted|race|result)$/.test(screen) && !$('tkjs')) document.head.appendChild(Object.assign(document.createElement('script'), { id: 'tkjs', src: 'ticket.js' + TKQ, onload: draw }));
     if (screen === 'result') { const s = $('slider'); if (s) bindSlider(s); }
@@ -777,7 +796,7 @@
     if (f) {
       if (!my || my.vid !== f.vid) { my = { raceId: f.raceId, vid: f.vid, key: f.key, vote: null, vote2: null, bonus: false, stamp: null, race: f.race || null, kind: f.kind }; loadMine(); resubscribe(); }
       else { my.kind = f.kind; if (f.race) my.race = Object.assign({}, my.race || {}, f.race, { result: (my.race && my.race.result) || f.race.result || null }); }
-      if (f.kind === 'cur' && draft && (draft.redo || draft.n === 2 || draft.x) && draft.raceId === f.raceId && ['pick', 'confirm'].indexOf(screen) >= 0) return drawTop(); // 選び直し・2 票目をえらんでいる途中
+      if (f.kind === 'cur' && draft && (draft.redo || draft.n === 2 || draft.x) && draft.raceId === f.raceId && ['pick', 'confirm', 'ask'].indexOf(screen) >= 0) return drawTop(); // 選び直し・2 票目をえらんでいる途中（ask: 入れてほしいドリンクを書いている途中）
       const want = f.kind === 'cur' ? 'voted' : f.kind === 'live' ? 'race' : (my.vote && my.vote.result) || (my.race && my.race.status === 'done') ? 'result' : 'race';
       if (screen === want && sigOf() === lastSig) return drawTop();
       go(want); lastSig = sigOf(); return;
@@ -796,7 +815,7 @@
     go('wait'); lastSig = sigOf();
   }
   let lastSig = '';
-  function sigOf() { const v = my && my.vote, v2 = my && my.vote2, r = my && my.race, p = v && v.result && v.result.payout, p2 = v2 && v2.result && v2.result.payout; return [my && my.vid, my && my.lost ? 'lost' : '', v && v.combo, v && v.updatedAt, v2 && v2.combo, v2 && v2.updatedAt, my && my.bonus, my && my.stamp ? my.stamp.can + ':' + my.stamp.bal : '', xs().map((x) => x.combo + (x.result ? (x.result.win ? 'w' : 'l') + (x.result.payout ? x.result.payout.status : '') : '')).join(), my && my.bpt ? my.bpt.left + ':' + my.bpt.bal : '', stampSt ? stampSt.bal : '', r && r.status, v && v.result && v.result.combo, p && p.status, p2 && p2.status, (st && st.current && st.current.id) || '', (st && st.watch && st.watch.id) || '' /* 他店だけのレースが始まった・終わった（2026-10-26） */, unpaidList.length,
+  function sigOf() { const v = my && my.vote, v2 = my && my.vote2, r = my && my.race, p = v && v.result && v.result.payout, p2 = v2 && v2.result && v2.result.payout; return [my && my.vid, my && my.lost ? 'lost' : '', v && v.combo, v && v.updatedAt, v2 && v2.combo, v2 && v2.updatedAt, my && my.bonus, my && my.stamp ? my.stamp.can + ':' + my.stamp.bal : '', my && my.ask ? my.ask.done + ':' + my.ask.can : '', xs().map((x) => x.combo + (x.result ? (x.result.win ? 'w' : 'l') + (x.result.payout ? x.result.payout.status : '') : '')).join(), my && my.bpt ? my.bpt.left + ':' + my.bpt.bal : '', stampSt ? stampSt.bal : '', r && r.status, v && v.result && v.result.combo, p && p.status, p2 && p2.status, (st && st.current && st.current.id) || '', (st && st.watch && st.watch.id) || '' /* 他店だけのレースが始まった・終わった（2026-10-26） */, unpaidList.length,
     st && Array.isArray(st.today) ? st.today.map((x) => x.at).join() + '|' + st.today.filter((x) => x.at <= now()).length : '' /* 本日のレースの時刻が変わった・済みが増えた（2026-10-27。時刻表を直したときも待ち画面を描き直す） */].join('|'); }
 
   /* 自分の票を読む（myVote → { vote, vote2, bonus, race }）。無い（番号を空けられた・ほかのスマホ）なら覚えを消す */
@@ -807,7 +826,7 @@
     const m = my;
     loading = C.myVote(m.vid, m.key).then((d) => {
       if (my !== m) return;
-      my.vote = d.vote; my.vote2 = d.vote2 || null; my.bonus = !!d.bonus; my.stamp = d.stamp || null; my.extra = d.extra || []; my.bpt = d.bpt || null; if (d.race) my.race = d.race; online = up(); route();
+      my.vote = d.vote; my.vote2 = d.vote2 || null; my.bonus = !!d.bonus; my.stamp = d.stamp || null; my.ask = d.ask || null; my.extra = d.extra || []; my.bpt = d.bpt || null; if (d.race) my.race = d.race; online = up(); route();
     }).catch((e) => {
       if (my !== m) return;
       if (e && (e.status === 404 || e.code === 'no_vote')) { if (ownerChanged && m.vote) { m.lost = true; return route(); } return gone(m); } // ログインが変わって自分の票として読めない: 覚えていた票を出したまま（番号を空けられたのとは別）
@@ -891,6 +910,36 @@
       draft = { raceId: my.raceId, bill: v.bill, nick: v.nick, first: null, second: null, redo: false, n: 2, stamp: true, err: null };
       return go('pick');
     }
+    if (a === 'askOpen') { // 入れてほしいドリンク（2026-12-07）: 書く画面へ
+      const v = my && my.vote; if (!v || my.vote2 || !(my.ask && my.ask.can) || my.ask.done) return;
+      draft = { raceId: my.raceId, bill: v.bill, nick: v.nick, first: null, second: null, redo: false, n: 2, ask: true, askText: '', err: null };
+      return go('ask');
+    }
+    if (a === 'askUse') { // もう答えた人: 2 票目をえらぶ
+      const v = my && my.vote; if (!v || my.vote2 || !(my.ask && my.ask.can && my.ask.done)) return;
+      draft = { raceId: my.raceId, bill: v.bill, nick: v.nick, first: null, second: null, redo: false, n: 2, ask: true, err: null };
+      return go('pick');
+    }
+    if (a === 'askSend') { // 答えを送る → そのまま 2 票目をえらぶ
+      const d = draft, i = $('askText'); if (!d || !d.ask || d.askBusy || !my || !my.vote) return;
+      const text = String((i && i.value) || d.askText || '').replace(/\s+/g, ' ').trim(); d.askText = text;
+      if (!text) { d.askErr = TX.askEmpty; return draw(); }
+      if (Array.from(text).length > ASK_MAX) { d.askErr = fill(TX.askMax, { n: ASK_MAX }); return draw(); }
+      d.askBusy = true; d.askErr = ''; if (i) i.blur(); draw();
+      Promise.resolve().then(() => C.ask({ vid: my.vid, key: my.key, text })).then((x) => {
+        if (draft !== d) return; d.askBusy = false;
+        if (x && x.vote && my && x.vote.vid === my.vid) { my.vote = x.vote; my.vote2 = x.vote2 || null; my.bonus = !!x.bonus; my.stamp = x.stamp || null; my.ask = x.ask || null; my.extra = x.extra || []; my.bpt = x.bpt || null; }
+        lastSig = '';
+        if (my && my.ask && my.ask.done && my.ask.can && !my.vote2) return go('pick'); // 答えが入った → 2 票目をえらぶ
+        draft = null; toast(my && my.ask && my.ask.done ? TX.closed : TX.noAsk, true, 5000); route(); // 締切になった（券は次のレースで使える）・受け付けていない
+      }).catch((e) => {
+        if (draft !== d) return; d.askBusy = false; const code = e && e.code;
+        if (code === 'bad_ask') { d.askErr = TX.askEmpty; return draw(); }
+        if (code === 'no_ask' || code === 'no_vote') { draft = null; if (my) my.ask = null; lastSig = ''; toast(TX.noAsk, true, 5000); loadMine(true); return route(); }
+        d.askErr = TX.netErr; draw();
+      });
+      return;
+    }
     if (a === 'bonus') { // 初参加ボーナス: 2 票目をえらぶ（同じ組み合わせでもよい）
       const v = my && my.vote; if (!v || my.vote2 || !my.bonus) return;
       draft = { raceId: my.raceId, bill: v.bill, nick: v.nick, first: null, second: null, redo: false, n: 2, err: null };
@@ -939,7 +988,7 @@
   const retryable = (e) => !e || !e.status || [502, 503, 504].indexOf(e.status) >= 0;
   const closeAtOf = (d) => { const c = st && st.current; if (c && c.id === d.raceId) return c.closeAt; if (my && my.race && my.race.id === d.raceId) return my.race.closeAt; return Infinity; };
   const onConfirm = (d) => draft === d && screen === 'confirm';
-  const argsOf = (d) => ({ raceId: d.raceId, bill: d.bill, nick: d.nick, first: d.first, second: d.second, n: d.n === 2 ? 2 : undefined, stamp: d.n === 2 && d.stamp ? true : undefined });
+  const argsOf = (d) => ({ raceId: d.raceId, bill: d.bill, nick: d.nick, first: d.first, second: d.second, n: d.n === 2 ? 2 : undefined, stamp: d.n === 2 && d.stamp ? true : undefined, ask: d.n === 2 && d.ask ? true : undefined });
   const sameArgs = (x, y) => !!x && !!y && x.raceId === y.raceId && x.bill === y.bill && x.nick === y.nick && x.first === y.first && x.second === y.second && x.n === y.n;
   let sendSeq = 0, inflight = null, wake = null, resendAt = 0;
   const kick = () => { const w = wake; wake = null; if (w) w(); }; // 待っているところを起こす（画面に戻った・電波が戻った）
@@ -963,7 +1012,7 @@
     try {
       const x = await Promise.race([C.myVote(vid, key), nap(6000).then(() => null)]); if (!x) return null;
       const v = A.n === 2 ? x.vote2 : x.vote;
-      if (v && v.first === A.first && v.second === A.second && v.nick === A.nick) return { vote: x.vote, vote2: x.vote2 || null, bonus: !!x.bonus, stamp: x.stamp || null, extra: x.extra || [], bpt: x.bpt || null, key: key === 'uid' ? 'uid' : key, race: x.race || null };
+      if (v && v.first === A.first && v.second === A.second && v.nick === A.nick) return { vote: x.vote, vote2: x.vote2 || null, bonus: !!x.bonus, stamp: x.stamp || null, ask: x.ask || null, extra: x.extra || [], bpt: x.bpt || null, key: key === 'uid' ? 'uid' : key, race: x.race || null };
     } catch (e) { /* 読めない（無い・通信）→ 送り直す */ }
     return null;
   }
@@ -1037,7 +1086,7 @@
     const rechoosing = draft === d && I && (screen === 'pick' || (screen === 'confirm' && !sameArgs(argsOf(d), I.args)));
     busy = false; notice = ''; if (d && d.nick) saveNick(d.nick); if (!rechoosing && draft === d) draft = null;
     const raceId = r.vote.raceId; if (MV && !MV.get(raceId)) MV.set(raceId, r.vote.vid, r.key);
-    my = { raceId, vid: r.vote.vid, key: r.key, vote: r.vote, vote2: r.vote2 || null, bonus: !!r.bonus, stamp: r.stamp || null, extra: r.extra || [], bpt: r.bpt || null, race: r.race || (st && st.current) || null, kind: 'cur' }; resubscribe();
+    my = { raceId, vid: r.vote.vid, key: r.key, vote: r.vote, vote2: r.vote2 || null, bonus: !!r.bonus, stamp: r.stamp || null, ask: r.ask || null, extra: r.extra || [], bpt: r.bpt || null, race: r.race || (st && st.current) || null, kind: 'cur' }; resubscribe();
     online = up(); lastSig = '';
     if (rechoosing) { d.multi = false; d.cart = []; d.redo = true; d.done = false; d.sendLabel = d.sendMsg = ''; d.sendDis = false; return drawTop(); }
     mv('print'); // 動き: 券が刷られて出る
@@ -1051,6 +1100,7 @@
   async function voteFailed(d, e) { // 送り直しても変わらない答え（今までと同じ動き）
     const code = e && e.code;
     if (code === 'no_stamp') { toast(TX.noStamp, true, 5000); draft = null; if (my) my.stamp = null; lastSig = ''; loadStamps(); loadMine(true); return route(); } // スタンプが足りない・使えないレース（2026-11-02）
+    if (code === 'no_ask') { toast(TX.noAsk, true, 5000); draft = null; if (my) my.ask = null; lastSig = ''; loadMine(true); return route(); } // 入れてほしいドリンクの 2 票目は使えなかった（2026-12-07）
     if (code === 'no_bonus') { toast(TX.noBonus, true, 5000); draft = null; if (my) my.bonus = false; lastSig = ''; return route(); } // 2 票目は使えなかった（ほかで使われた・端末の 2 レース目）
     if (code === 'bill_taken') { d.err = 'bill_taken'; d.redo = false; d.n = undefined; return go('entry'); }
     if (code === 'closed' || code === 'no_open_race' || code === 'not_open') { toast(code === 'not_open' ? TX.notOpen : code === 'no_open_race' ? TX.noOpen : d.sent ? TX.closedSend : TX.closed, true, 5000); draft = null; await refreshState(); return route(); } // 送ったのに締切だった → 「受付できませんでした（締め切りました）」
@@ -1092,7 +1142,7 @@
       state(s) { gotState(s); },
       vote(d) {
         if (!my || !d) return;
-        if (d.vote && d.vote.vid === my.vid) { my.vote = d.vote; my.vote2 = d.vote2 || null; my.bonus = !!d.bonus; my.stamp = d.stamp || null; my.extra = d.extra || []; my.bpt = d.bpt || null; if (d.vote.result && my.race && my.race.status !== 'done') loadMine(true); else route(); if (d.vote.result) setTimeout(scanUnpaid, 500); return; }
+        if (d.vote && d.vote.vid === my.vid) { my.vote = d.vote; my.vote2 = d.vote2 || null; my.bonus = !!d.bonus; my.stamp = d.stamp || null; my.ask = d.ask || null; my.extra = d.extra || []; my.bpt = d.bpt || null; if (d.vote.result && my.race && my.race.status !== 'done') loadMine(true); else route(); if (d.vote.result) setTimeout(scanUnpaid, 500); return; }
         if (!d.vote && d.released && (!d.vid || d.vid === my.vid)) gone(my);
       },
     }, my ? { vid: my.vid, key: my.key } : undefined);
