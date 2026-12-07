@@ -234,6 +234,8 @@ button { font-family: inherit; }
 .nextrow .today .rc.nx b { color: #f5cb62; }
 @media (max-width: 350px) { .nextrow .today .rc b { font-size: 13px; } .nextrow .today .rc { gap: 4px; padding: 10px 4px; } .nextrow .nl3.today .rcs { gap: 6px; } }
 .nextrow .nl3.today { row-gap: 16px; }
+/* 2026-12-07 重なりの直し: 縦向きで札が 8 個並ぶと 1 個が細くなり、時刻が「:24」「0:3」と欠けた → 札は時刻が入る幅より細くしない。入り切らない分は札の列を横に動かして見る（高さ・並びは変えない） */
+@media (orientation: portrait) { .nextrow .nl3.today .rcs { grid-auto-columns: minmax(max-content, 1fr); overflow-x: auto; overflow-y: hidden; scrollbar-width: none; -webkit-overflow-scrolling: touch; } .nextrow .nl3.today .rcs::-webkit-scrollbar { display: none; } }
 .nextrow .today .none { font-weight: 500; } /* 説明の文は一段細く（2026-12-01） */ /* 再審査: ラベルと札の列の間 +8px */
 /* 進行役のテレビが止まっている知らせ（2026-10-28）: 上の段のいちばん上に赤い帯 */
 .stallrow { flex: none; box-sizing: border-box; margin: 0 0 4px; padding: 8px 12px; border-radius: 12px; background: rgba(255, 70, 50, .18); border: 1px solid #ff6b57; color: #ffd2ca; font-weight: 700; font-size: 14px; line-height: 1.6; text-align: center; }
