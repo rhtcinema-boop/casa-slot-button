@@ -290,7 +290,7 @@
         if (lim != null && d.runAt - r.runAt > 60000 && d.revealAt > lim) return (await voidStale(r, 'late')) ? true : false; // 次のレースまでに映像が終わらない: 取り消して全額戻す
         /* 2026-12-05 セキュリティ（2026-11-21 の「見せない」）: スマホも読める boatRaces に、組み合わせごとの票の数を書かない（人気の順番の印＝Core.publicParticipants。並べ方は同じ）。
            本当の数は進行役だけの boatSecrets の combos に。古い core.js（publicParticipants が無い）なら今までどおり */
-        const part = Boat.countVotes(votes), pubPart = typeof Core.publicParticipants === 'function' ? Core.publicParticipants(part) : part;
+        const part = Boat.countVotes(votes), pubPart = typeof Core.publicParticipants === 'function' ? Core.publicParticipants(part) : part, hid = Object.assign({}, d.hidden); delete hid.natural; // natural（自然にその順になったか）はスマホも読める boatResults に書かない（2026-11-21。走りの再現は種と着順だけ）
         const patch = { status: 'decided', runAt: d.runAt, revealAt: d.revealAt, endAt: d.endAt, participants: pubPart };
         let res = null;
         await db.runTransaction(async (tx) => {
@@ -298,8 +298,8 @@
           const cur = data(await tx.get(doc(COLB.races, r.id))); if (!cur || cur.status !== 'upcoming') { res = 'gone'; return; }
           const st = data(await tx.get(sref)); if (usedOf(st) !== used) { res = 'again'; return; }
           tx.update(doc(COLB.races, r.id), patch);
-          tx.set(doc(COLB.secrets, r.id), { combos: part.combos || {}, result: d.result, decision: d.decision, paid: d.paid, refunds: d.refunds, refunded: d.refunded, winners: d.winners.map((w) => Object.assign({ owner: w.owner, nick: w.nick, storeId: w.storeId, storeName: names[w.storeId] || w.storeId, amount: w.amount, n: w.n, gain: w.gain }, w.capped ? { capped: true } : {})) }, { merge: true }); // amount: 当たりの額・gain: 実際に増える分（3,000 まで）
-          tx.set(doc(COLB.results, r.id), Object.assign({}, d.hidden, { runAtTs: Ts(d.hidden.runAt) }));
+          tx.set(doc(COLB.secrets, r.id), { natural: d.hidden.natural === true, combos: part.combos || {}, result: d.result, decision: d.decision, paid: d.paid, refunds: d.refunds, refunded: d.refunded, winners: d.winners.map((w) => Object.assign({ owner: w.owner, nick: w.nick, storeId: w.storeId, storeName: names[w.storeId] || w.storeId, amount: w.amount, n: w.n, gain: w.gain }, w.capped ? { capped: true } : {})) }, { merge: true }); // amount: 当たりの額・gain: 実際に増える分（3,000 まで）
+          tx.set(doc(COLB.results, r.id), Object.assign(hid, { runAtTs: Ts(d.hidden.runAt) })); // natural は書かない（上）
           const dwInc = {}; if (!r.test) new Set((d.winners || []).filter((w) => w && w.owner && Number(w.amount) > 0).map((w) => w.owner)).forEach((o) => { dwInc[o] = (Number(st && st.dw && st.dw[o]) || 0) + 1; }); // 案A: このレースで当たった人をその日の数に 1 ずつ（取引の中で読んだ数に足す）
           if (!r.test) tx.set(sref, Object.assign({ committed: used + (Number(d.paid) || 0) }, Object.keys(dwInc).length ? { dw: dwInc } : {}), { merge: true });
           res = 'ok';
