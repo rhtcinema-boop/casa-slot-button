@@ -17,7 +17,7 @@
   'use strict';
 
   const SDK = 'https://www.gstatic.com/firebasejs/10.12.2/'; // casa SLOT と同じ版（compat）
-  const COL = { live: 'derbyLive', counts: 'derbyCounts', stores: 'derbyStores', pins: 'derbyPins', staff: 'derbyStaff', staffTry: 'derbyStaffTry' /* PIN の試しの札（2026-12-05） */, config: 'derbyConfig', races: 'derbyRaces', results: 'derbyResults', secrets: 'derbyRaceSecrets', votes: 'derbyVotes', bpt: 'derbyBpt', payouts: 'derbyPayouts', logs: 'derbyLogs', stats: 'derbyStats', lock: 'derbyLock', clock: 'derbyClock', tvSwitch: 'derbySwitch', schedule: 'derbySchedule', tvs: 'derbyTvs', deciders: 'derbyDeciders', testReq: 'derbyTestReq', devices: 'derbyDevices', bonus: 'derbyBonus', bonusDev: 'derbyBonusDev', stamps: 'derbyStamps', members: 'derbyMembers', memberCodes: 'derbyMemberCodes', grants: 'derbyBptGrants' }; /* tvs・deciders: 進行役のテレビ／testReq: この店だけテストレース（2026-10-19）／devices・bonus: 端末のリストと初参加ボーナスの印（2026-10-24）／bonusDev: 同じ端末のボーナスは 1 日 1 回（2026-10-27） */
+  const COL = { live: 'derbyLive', counts: 'derbyCounts', stores: 'derbyStores', pins: 'derbyPins', staff: 'derbyStaff', staffTry: 'derbyStaffTry' /* PIN の試しの札（2026-12-05） */, config: 'derbyConfig', races: 'derbyRaces', results: 'derbyResults', secrets: 'derbyRaceSecrets', votes: 'derbyVotes', bpt: 'derbyBpt', payouts: 'derbyPayouts', logs: 'derbyLogs', stats: 'derbyStats', lock: 'derbyLock', clock: 'derbyClock', tvSwitch: 'derbySwitch', schedule: 'derbySchedule', tvs: 'derbyTvs', deciders: 'derbyDeciders', testReq: 'derbyTestReq', devices: 'derbyDevices', bonus: 'derbyBonus', bonusDev: 'derbyBonusDev', stamps: 'derbyStamps', ask: 'derbyAsk' /* 入れてほしいドリンク（2026-12-07） */, members: 'derbyMembers', memberCodes: 'derbyMemberCodes', grants: 'derbyBptGrants' }; /* tvs・deciders: 進行役のテレビ／testReq: この店だけテストレース（2026-10-19）／devices・bonus: 端末のリストと初参加ボーナスの印（2026-10-24）／bonusDev: 同じ端末のボーナスは 1 日 1 回（2026-10-27） */
   const LEASE_MS = 95000, RENEW_MS = 35000, /* 2026-11-25 読み取りの枠: 鍵の延長は 60 秒に 1 回（前は 20 秒。期限 60 秒→95 秒）。予備の引き継ぎは約 35 秒遅くなるだけ */ BEAT_MS = 2000, CLOSING_STALE_MS = 20000;
   /* 会員 ID の書き方をそろえる（2026-11-26）: 「4821」「c4821」「Ｃ－４８２１」→ 'C-4821'。数字 4〜6 桁でなければ null */
   const memberCode = (v) => { const s = String(v == null ? '' : v).replace(/[０-９]/g, (d) => String.fromCharCode(d.charCodeAt(0) - 0xfee0)).replace(/[Ｃｃ]/g, 'C').replace(/[－ー−‐-]/g, '').replace(/\s+/g, '').toUpperCase(); const m = /^C?([1-9]\d{3,5})$/.exec(s); return m ? 'C-' + m[1] : null; };
@@ -450,7 +450,7 @@
         const now2 = u ? u.uid : null;
         if (!now2) { readyP = null; return; }
         if (lastUid && now2 !== lastUid) {
-          const from = lastUid; lastUid = now2; devCache = undefined; Object.keys(bonusMemo).forEach((k) => { delete bonusMemo[k]; }); Object.keys(devDay).forEach((k) => { delete devDay[k]; }); Object.keys(live.votes).forEach((k) => { delete live.votes[k]; });
+          const from = lastUid; lastUid = now2; devCache = undefined; askCache = undefined; Object.keys(bonusMemo).forEach((k) => { delete bonusMemo[k]; }); Object.keys(devDay).forEach((k) => { delete devDay[k]; }); Object.keys(live.votes).forEach((k) => { delete live.votes[k]; });
           userCbs.slice().forEach((cb) => { try { cb({ from, to: now2 }); } catch (e) { /* noop */ } });
         } else lastUid = now2;
       });
@@ -666,6 +666,41 @@
       const d = await myStampDoc(); if (!d) return null; const bal = Core.stampBalance(d);
       return { cost: S.cost, bal, can: !v2 && !bonus && Core.secondOk(v1) && !v1.test && !r.test && Core.votingOpen(r, now()) && bal >= S.cost };
     }
+    /* 入れてほしいドリンク（2026-12-07。v2/core.js の「入れてほしいドリンク」）: 自分の記録 derbyAsk/<uid>（自分のだけ読める）。
+       対象の店でないときは何も読まない。読むのは 1 回（手元に覚える）。スタッフが番号を空けて 2 票目が消えたときだけ読み直す（30 秒に 1 回まで） */
+    let askCache, askAt = 0; // undefined ＝ まだ読んでいない・null ＝ 記録なし
+    async function myAsk(force) {
+      if (!force && askCache !== undefined) return askCache;
+      try { askCache = data(await doc(COL.ask, uid()).get()) || null; askAt = local(); } catch (e) { return 'err'; }
+      return askCache;
+    }
+    // いまの様子: null（対象でない・もう使った・読めない）か { done（もう答えた）, can（いま 2 票目を入れられる） }
+    async function askCan(v1, r, v2, bonus) {
+      if (!v1 || !r) return null;
+      let T; try { T = await getPublic(local() - pubAt > 10000); } catch (e) { return null; }
+      if (!Core.askOn(T, v1.storeId) || v1.test || r.test) return null;
+      let d = await myAsk(); if (d === 'err') return null;
+      if (d && d.use && !v2 && d.use === v1.vid + '~2' && local() - askAt > 30000) { d = await myAsk(true); if (d === 'err') return null; } // 使った 2 票目が消えている（番号を空けられた）→ 読み直す
+      return Core.askState(T, d, v1, r, v2, bonus, now());
+    }
+    // 答えを送る: { vid（自分の 1 票目）, text } → 票の組（ask.done が true になる）。1 人 1 回（もう答えていれば、前の答えのまま）
+    async function ask(o) {
+      await ready(); o = o || {};
+      const text = Core.cleanAsk(o.text), base = Core.baseVid(String(o.vid || ''));
+      let v1 = live.votes[base] || null;
+      if (!v1) { try { v1 = data(await doc(COL.votes, base).get()); } catch (e) { v1 = null; } }
+      if (!v1 || v1.owner !== uid()) throw E(404, 'no_vote', '票が見つかりません（番号を空けられたか、別のスマホの票です）');
+      let T; try { T = await getPublic(true); } catch (e) { throw mapErr(e); }
+      if (!Core.askOn(T, v1.storeId) || v1.test) throw E(409, 'no_ask', 'いまは受け付けていません');
+      let d = await myAsk(true); if (d === 'err') throw E(503, 'offline', '通信できませんでした。もう一度お試しください');
+      if (!d) {
+        const t = now(); d = { text, storeId: v1.storeId, nick: v1.nick, bill: v1.bill, owner: uid(), at: t, day: Core.bizDate(t, T.dayStartHour) };
+        try { await doc(COL.ask, uid()).set(d); }
+        catch (e) { if (!(e && e.code === 'permission-denied')) throw mapErr(e); const cur = await myAsk(true); if (!cur || cur === 'err') throw E(409, 'no_ask', 'いまは受け付けていません'); d = cur; }
+        askCache = d; askAt = local();
+      }
+      return myVote(base);
+    }
     /* 発表のときに、そのレースの本物の票の持ち主へスタンプを付ける（進行役）。同じレースは h の印で 2 回付けない。返り値: 付けた端末の数 */
     async function awardStamps(race, tuning) {
       const S = Core.stampOf(tuning); if (!S.on || !race || race.test || race.refunded) return 0;
@@ -713,7 +748,7 @@
     async function pairOf(v1, v2, rHint, xs) { // rHint: 手元にあるそのレース（投票の直後。読み直さない）。xs: 追加の券（見張っていればその写し）
       const b1 = await voteBundle(v1, rHint), b2 = v2 ? await voteBundle(v2, rHint) : null, bonus = await bonusCan(v1, b1.r, v2);
       const ex = await extrasFor(v1, xs), xv = []; for (const x of ex) { const bx = await voteBundle(x, rHint); xv.push(Core.voteView(x, bx.r, bx.p)); }
-      return { vote: Core.voteView(v1, b1.r, b1.p), vote2: v2 ? Core.voteView(v2, b2.r, b2.p) : null, bonus, stamp: await stampCan(v1, b1.r, v2, bonus), extra: xv, bpt: await bptCan(v1, b1.r, v2), r: b1.r };
+      return { vote: Core.voteView(v1, b1.r, b1.p), vote2: v2 ? Core.voteView(v2, b2.r, b2.p) : null, bonus, stamp: await stampCan(v1, b1.r, v2, bonus), ask: await askCan(v1, b1.r, v2, bonus), extra: xv, bpt: await bptCan(v1, b1.r, v2), r: b1.r };
     }
     async function vote(o) {
       await ready(); o = o || {};
@@ -751,15 +786,24 @@
           throw mapErr(e);
         }
         const pr = await pairOf(v1, v2x && v2x.owner === uid() ? v2x : null, r);
-        return { vote: pr.vote, vote2: pr.vote2, bonus: pr.bonus, stamp: pr.stamp, extra: pr.extra, bpt: pr.bpt, key: 'uid', race: raceOut() };
+        return { vote: pr.vote, vote2: pr.vote2, bonus: pr.bonus, stamp: pr.stamp, ask: pr.ask, extra: pr.extra, bpt: pr.bpt, key: 'uid', race: raceOut() };
       }
       if (Number(o.n) === 2) { // 初参加ボーナスの 2 票目（初めて・選び直し）
         const vid1 = Core.voteId(r.id, sid, c.bill), vid2 = vid1 + '~2', ref2 = doc(COL.votes, vid2);
         let v1 = null; try { v1 = live.votes[vid1] || data(await doc(COL.votes, vid1).get()); } catch (e) { if (!(e && e.code === 'permission-denied')) throw mapErr(e); }
         if (!v1 || v1.owner !== uid()) throw E(409, 'bill_taken', 'この会計番号はもう投票に使われています。スタッフに伝えてください', { bill: c.bill });
-        let v2 = await readVote(vid2), useStamp = false;
+        let v2 = await readVote(vid2), useStamp = false, useAsk = false;
         try {
           if (v2) { const patch = { nick: c.nick, first: c.first, second: c.second, updatedAt: t }; await ref2.update(patch); v2 = Object.assign(v2, patch); }
+          else if (o.ask && !(await bonusCan(v1, r, null))) { // 入れてほしいドリンク（2026-12-07）: 答えた人の 2 票目（1 人 1 回）。票と「使った印」を同じ書き込みで（決まりが両方を確かめる）
+            useAsk = true;
+            const ac = await askCan(v1, r, null, false);
+            if (!ac || !ac.done || !ac.can) throw E(409, 'no_ask', 'この 2 票目は使えません');
+            v2 = { vid: vid2, raceId: r.id, storeId: sid, bill: v1.bill, nick: c.nick, first: c.first, second: c.second, owner: uid(), votedAt: t, updatedAt: t, test: false, n: 2, ask: true };
+            const b = db.batch(); b.set(ref2, v2); b.update(doc(COL.ask, uid()), { use: vid2 });
+            await b.commit();
+            askCache = Object.assign({}, askCache || {}, { use: vid2 }); askAt = local(); bonusMemo[vid1] = false;
+          }
           else if (o.stamp && !(await bonusCan(v1, r, null))) { // スタンプラリー（2026-11-02）: cost 個で 2 票目。票とスタンプの使った数を同じ書き込みで（ルールが両方を確かめる）
             useStamp = true;
             const sc2 = await stampCan(v1, r, null, false);
@@ -780,13 +824,13 @@
             bonusMemo[vid1] = false;
           }
         } catch (e) {
-          if (e && (e.code === 'no_bonus' || e.code === 'no_stamp')) throw e;
-          if (e && e.code === 'permission-denied') { bonusMemo[vid1] = false; const r2 = data(await doc(COL.races, r.id).get().catch(() => null)); if (r2 && r2.status === 'upcoming' && now() < r2.closeAt) throw useStamp ? E(409, 'no_stamp', 'スタンプが足りないか、このレースでは使えません') : E(409, 'no_bonus', '初参加ボーナスの 2 票目は使えません'); throw E(409, 'closed', '締め切りました', { openId: openId() }); }
+          if (e && (e.code === 'no_bonus' || e.code === 'no_stamp' || e.code === 'no_ask')) throw e;
+          if (e && e.code === 'permission-denied') { bonusMemo[vid1] = false; if (useAsk) askCache = undefined; const r2 = data(await doc(COL.races, r.id).get().catch(() => null)); if (r2 && r2.status === 'upcoming' && now() < r2.closeAt) throw useAsk ? E(409, 'no_ask', 'この 2 票目は使えません') : useStamp ? E(409, 'no_stamp', 'スタンプが足りないか、このレースでは使えません') : E(409, 'no_bonus', '初参加ボーナスの 2 票目は使えません'); throw E(409, 'closed', '締め切りました', { openId: openId() }); }
           throw mapErr(e);
         }
         if (live.votes[vid2]) live.votes[vid2] = v2;
         const pr = await pairOf(v1, v2);
-        return { vote: pr.vote, vote2: pr.vote2, bonus: pr.bonus, stamp: pr.stamp, extra: pr.extra, bpt: pr.bpt, key: 'uid', race: raceOut() };
+        return { vote: pr.vote, vote2: pr.vote2, bonus: pr.bonus, stamp: pr.stamp, ask: pr.ask, extra: pr.extra, bpt: pr.bpt, key: 'uid', race: raceOut() };
       }
       const vid = Core.voteId(r.id, sid, c.bill), ref = doc(COL.votes, vid);
       const patch = { nick: c.nick, first: c.first, second: c.second, updatedAt: t };
@@ -831,7 +875,7 @@
       if (live.votes[vid]) live.votes[vid] = v; // 見張り中の写しだけ直す（見張っていない票は写しを持たない＝決める係の書いた当たりの印を見落とさない）
       if (!mine && !v.test && !devSame) await touchDevice(r, sid, t); // 端末のリスト（本物のレースの 1 票目だけ。同じ書き込みで書けなかったときだけ）
       const pr = await pairOf(v, mine ? await readVote(vid + '~2') : null, r, mine ? undefined : []); // 新しい 1 票目に 2 票目・追加の券は無い（番号を空けると全部消える）
-      return { vote: pr.vote, vote2: pr.vote2, bonus: pr.bonus, stamp: pr.stamp, extra: pr.extra, bpt: pr.bpt, key: 'uid', race: raceOut() };
+      return { vote: pr.vote, vote2: pr.vote2, bonus: pr.bonus, stamp: pr.stamp, ask: pr.ask, extra: pr.extra, bpt: pr.bpt, key: 'uid', race: raceOut() };
     }
     async function voteBundle(v, rHint) {
       const r = rHint && rHint.id === v.raceId && rHint.status === 'upcoming' ? rHint : await raceFor(v.raceId);
@@ -849,7 +893,7 @@
       const v2 = live.watch2[base] ? live.votes[base + '~2'] || null : await readVote(base + '~2'); // 見張っていれば写しが正しい（読まない）
       const xs = live.watch2[base] && live.xs[base] ? live.xs[base]() : undefined; // 見張っていれば追加の券の写しが正しい（読まない）
       const pr = await pairOf(v, v2 && v2.owner === uid() ? v2 : null, undefined, xs);
-      return { vote: pr.vote, vote2: pr.vote2, bonus: pr.bonus, stamp: pr.stamp, extra: pr.extra, bpt: pr.bpt, race: Core.publicRace(pr.r, { role: 'phone', store: v.storeId }) };
+      return { vote: pr.vote, vote2: pr.vote2, bonus: pr.bonus, stamp: pr.stamp, ask: pr.ask, extra: pr.extra, bpt: pr.bpt, race: Core.publicRace(pr.r, { role: 'phone', store: v.storeId }) };
     }
     // 受け取りの確かめ（取引の中。スタッフ・お客さんのスライド共通）
     function claimCheck(s, rr, names) {
@@ -979,6 +1023,7 @@
         if (SR && SR.on) b.update(doc(COL.stamps, v2.owner), { spent: FieldValue.increment(-SR.cost), refund: vid + '~2' }); // スタンプラリー: スタンプで入れた 2 票目が消える → 使った数を戻す（2026-11-02。オフにしたあとは戻さない）
         b.set(doc(COL.logs, 'rel_' + vid.replace(/[^A-Za-z0-9_-]/g, '_') + '_' + t), { at: t, date: Core.bizDate(t, (await getPublic()).dayStartHour), cal: Core.dateStr(t), type: 'release', storeId: store, bill, nick: v.nick, combo: Core.comboOf(v), vid, raceId: r.id });
         await b.commit();
+        if (v2 && v2.ask === true && v2.owner) { try { await doc(COL.ask, v2.owner).update({ use: FieldValue.delete() }); } catch (e) { /* 戻せなくても番号を空けるのは止めない */ } } // 入れてほしいドリンクの 2 票目が消えた → もう 1 回使える（2026-12-07）
         return { ok: true, released: true, vid, raceId: r.id, bill };
       } catch (e) { throw mapErr(e); }
     }
@@ -1320,6 +1365,9 @@
         return { pl, wd };
       });
       if (!got.wd) await revealRace(raceId, true); else { const fresh = data(await ref.get()); if (fresh) await publishWith(fresh); }
+      try { // 入れてほしいドリンク（2026-12-07）: 取り消したレースで使った 2 票目 → もう 1 回使える（戻せなくても取り消しは止めない）
+        if (Core.askOf(await getPublic()).on) { const aq = await db.collection(COL.votes).where('raceId', '==', raceId).where('ask', '==', true).get(); for (const d of aq.docs) { const v = d.data(); if (v && v.owner) { const ar = doc(COL.ask, v.owner), ad = data(await ar.get()); if (ad && ad.use === v.vid) await ar.update({ use: FieldValue.delete() }); } } }
+      } catch (e) { /* 戻せなかった */ }
       return { voided: got.pl.voided };
     }
 
@@ -1949,7 +1997,7 @@
             if (!got1 || !got2) return; // 2 つとも最初の値が届いてから
             if (!v1L) { const k = 'released'; if (k !== lastKey) { lastKey = k; if (handlers.vote) handlers.vote({ vote: null, released: true, vid: vid1 }); } return; }
             for (let k = 1; k <= Core.extraCount(v1L); k++) if (!xGot[k]) return; // 追加の券も最初の値が届いてから
-            const pr = await pairOf(v1L, v2L, undefined, xsNow()), view = { vote: pr.vote, vote2: pr.vote2, bonus: pr.bonus, stamp: pr.stamp, extra: pr.extra, bpt: pr.bpt }, k = JSON.stringify(view);
+            const pr = await pairOf(v1L, v2L, undefined, xsNow()), view = { vote: pr.vote, vote2: pr.vote2, bonus: pr.bonus, stamp: pr.stamp, ask: pr.ask, extra: pr.extra, bpt: pr.bpt }, k = JSON.stringify(view);
             if (k !== lastKey) { lastKey = k; if (handlers.vote) handlers.vote(view); }
           };
           const watchPayout = (v) => {
@@ -2249,6 +2297,12 @@
         }),
         /* スタンプラリーの効果（2026-11-05。管理の「スタンプ」タブ。模擬クラウドの GET /api/admin/stamp-stats と同じ形 ＝ Core.stampReport）。
            読むのはマスターが今までも読めるものだけ: 比べる期間のレース（day）→ 本物のレースの票（raceId ごと。10 本ずつ同時に）・derbyStamps（全部。id ＝ 端末） */
+        /* 入れてほしいドリンクの答えの一覧（2026-12-07。管理の「集計」）: derbyAsk を全部（1 人 1 件）。新しい順 */
+        asks: wrap(async () => {
+          const names = storeNameOf(await getStores()), q = await db.collection(COL.ask).get();
+          const list = q.docs.map((d) => { const x = d.data() || {}; return { id: d.id, text: String(x.text || ''), storeId: x.storeId || '', store: names(x.storeId) || x.storeId || '', nick: String(x.nick || ''), bill: x.bill != null ? String(x.bill) : '', at: Number(x.at) || 0, day: x.day || '', used: !!x.use }; });
+          list.sort((a, b) => b.at - a.at); return { asks: list };
+        }),
         stampStats: wrap(async (o) => {
           o = o || {}; const sc = await secretConfig(), T = sc.tuning, to = o.to || Core.bizDate(now(), T.dayStartHour);
           const launch = o.launch || T.stampSince || Core.STAMP_LAUNCH, before = Math.max(1, Math.min(31, Number(o.before) || 7));
@@ -2356,7 +2410,7 @@
       store, role, serverNow: now, syncClock, get offset() { return offset; }, get synced() { return synced; }, backend: 'firestore',
       get link() { return linkState ? Object.assign({}, linkState) : null; }, // テレビ: つながっているか（2026-10-29。{ up, at } | null）
       stores: async () => { await ready(); return (await getStores()).map((s) => ({ id: s.id, name: s.name })); },
-      state, race, vote, myVote, claimSelf, stamps, // stamps: スタンプラリー（2026-11-02。オフなら null）
+      state, race, vote, myVote, claimSelf, ask, stamps, // ask: 入れてほしいドリンク（2026-12-07）／stamps: スタンプラリー（2026-11-02。オフなら null）
       bpt, // BPT（2026-11-18）: { bal, earned, spent, cost } | null
       member, // 会員 ID（2026-11-26 LINE ログイン）: { code, name } | null
       staffLogin, release, wins, staffPayout, claim, next, logs, tvGame, tvQuality, testRace, testRaceStatus,
