@@ -122,6 +122,8 @@ main { display: grid; grid-template-columns: 1fr; gap: 8px; padding: 8px; }
   .mine[data-n="2"] .wv { gap: 3px; padding: 6px 10px; } .mine[data-n="2"] .wv .wk { min-width: 42px; height: 42px; font-size: 26px; } .mine[data-n="2"] .wv .od b, .mine[data-n="2"] .wv .pt b { font-size: 27px; } .mine[data-n="2"] .wv .pos { font-size: 16px; }
   .mine[data-n="3"] .wv { gap: 2px; padding: 4px 8px; flex-direction: row; flex-wrap: wrap; } .mine[data-n="3"] .wv .wk { min-width: 30px; height: 30px; font-size: 18px; } .mine[data-n="3"] .wv .od b, .mine[data-n="3"] .wv .pt b { font-size: 20px; } .mine[data-n="3"] .wv .pos { font-size: 14px; flex-basis: 100%; }
 }
+/* 2026-12-07 重なりの直し: 低い縦の画面（320×568・375×667）で「あなたの予想」が画面の下に切れて見えなかった → 下の欄を中身より低くつぶさない。入り切らない分はページを上下に動かして見る */
+@media (orientation: portrait) and (max-height: 700px) { main, main > .colB, .mine, .mine .wv { flex: 1 0 auto; } }
 @media (prefers-reduced-motion: reduce) { .wv.hot, .hb.hot { animation: none; } .cele .cf { display: none; } }
 </style>
 <link rel="icon" href="../art/logo-3d/B/icon-3d-B.svg" type="image/svg+xml">
