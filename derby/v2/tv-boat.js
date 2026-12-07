@@ -436,14 +436,14 @@
        事故の艇の知らせと同じ段に 1 行ずつ短く出す（言い方はスマホの結果の画面と同じ）。戻した BPT の合計（r.backBpt）は、上限の返還があればその行に、無ければ事故の艇の行に付ける */
     const noPay = res.noPay === true, capBack = res.bptBack === true;
     const notes = (inc ? '<div class="bo-inc">' + waku(bs[outB] || { no: outB + 1, color: '#888', ink: '#fff' }, 'sm') + '<b>' + (fl ? 'フライング' : '転覆') + '</b><span>' + (inc.refund ? 'この艇を含む票は返還（BPT の票は BPT を戻します）' + (r.backBpt && !capBack ? '・返還 ' + amt(r.backBpt) + ' BPT' : '') : '返還なし') + '</span></div>' : '') +
-      (capBack ? '<div class="bo-inc cap"><b>返還</b><span>上限のため BPT の票は返還（BPT を戻します）' + (r.backBpt ? '・返還 ' + amt(r.backBpt) + ' BPT' : '') + '</span></div>' : '') +
-      (noPay ? '<div class="bo-inc cap"><b>払い戻しなし</b><span>上限のため、このレースは払い戻しなし</span></div>' : '');
+      (capBack ? '<div class="bo-inc cap"><b>返還</b><span>BPT の票は返還（BPT を戻します）' + (r.backBpt ? '・返還 ' + amt(r.backBpt) + ' BPT' : '') + '</span></div>' : '') +
+      (noPay ? '<div class="bo-inc cap"><b>払い戻しなし</b><span>このレースは払い戻しなし</span></div>' : '');
     // 中身が順に出る動き（印 bo-fx。2026-11-23 場面の動き）は、そのレースの結果を最初に出すときだけ。あとからの描き直し（当たった人の数が届いた など）では動かさない（出し直しで何度もはずまない）
     const e = $('boRes'), fx = !NOFX && B.resFx !== r.id; B.resFx = r.id; e.className = 'bo-res' + (fx ? ' bo-fx' : '');
     setH(e, '<div class="bo-kakutei"><span class="bo-k">確定</span>' + waku(a, 'lg') + '<b class="bo-ar">-</b>' + waku(b, 'lg') + '<div class="bo-nm">1着 ' + esc(a.name) + '<br>2着 ' + esc(b.name) + (kim ? '<br><small>決まり手 ' + esc(kim) + '</small>' : '') + '</div></div>' +
       '<div class="bo-pay"><span>2連単</span><b>' + (res.combo ? res.combo.split('-').map((x) => Number(x) + 1).join('-') : '') + '</b>' + (noPay ? '<b class="y np">払い戻しなし</b>' : '<span>払戻</span><b class="y">' + amt(res.pay) + '</b><small>BPT</small>') + '<span class="od">' + (res.odds ? (Math.round(res.odds * 10) / 10).toFixed(1) + '倍' : '') + '</span></div>' +
       (notes ? '<div class="bo-notes">' + notes + '</div>' : '') +
-      '<div class="bo-wins"><h3>全店で ' + (r.people || 0) + ' 人 的中' + (mine ? '（この店 ' + mine + ' 人）' : '') + '</h3>' + (ws.length ? '<ol>' + ws.map((w) => '<li class="' + (w.storeId === STORE ? 'me' : '') + '"><span class="nk">' + esc(w.nick) + '</span><span class="st">' + esc(w.storeName || w.storeId) + '</span><b>＋' + amt(gainOf(w)) + '<small>BPT</small></b>' + (cappedOf(w) ? '<i class="cp">上限</i>' : '') + '</li>').join('') + '</ol>' : '<p class="bo-none">' + (noPay ? '上限のため払い戻しなし' : '今回は的中なし') + '</p>') + '</div>' +
+      '<div class="bo-wins"><h3>全店で ' + (r.people || 0) + ' 人 的中' + (mine ? '（この店 ' + mine + ' 人）' : '') + '</h3>' + (ws.length ? '<ol>' + ws.map((w) => '<li class="' + (w.storeId === STORE ? 'me' : '') + '"><span class="nk">' + esc(w.nick) + '</span><span class="st">' + esc(w.storeName || w.storeId) + '</span><b>＋' + amt(gainOf(w)) + '<small>BPT</small></b>' + (cappedOf(w) ? '<i class="cp">上限</i>' : '') + '</li>').join('') + '</ol>' : '<p class="bo-none">' + (noPay ? '払い戻しなし' : '今回は的中なし') + '</p>') + '</div>' +
       '<div class="bo-order"><h3>着順</h3>' + (res.order || []).filter((i) => i !== outB).map((i, k) => row((k + 1) + '着', i)).join('') + (inc ? row(fl ? 'Ｆ' : '転', outB, true) : '') + '</div>' +
       '<p class="bo-note">当たった BPT は競馬の票に使えます（1 票 100 BPT）</p>'); // 2026-11-23: 「券」→「票」（前は「競馬の「追加の券」に使えます（1 枚 100 BPT）」）。次のレースの 1 行（boNext）は「このあと」の帯に替えた
   }
