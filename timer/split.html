@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>casa TIMER 2分割</title>
+<style>
+  /* テレビ1台に2大会を左右に並べる（オーナー決定 2026-12-10：4分割は使わない）。?ids=ueno-1,ueno-2
+     それぞれ縦長の分割用の形（monitor.html?layout=half）で出す */
+  html,body{margin:0;height:100%;background:#000;overflow:hidden}
+  .g{display:flex;align-items:center;justify-content:center;gap:0;width:100vw;height:100vh}
+  .c{position:relative;flex:1;height:100%;background:#000}
+  .c iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+</style>
+</head>
+<body>
+<div class="g" id="g"></div>
+<script>
+const q=new URLSearchParams(location.search);
+const ids=(q.get('ids')||'ueno-1,ueno-2').split(',').map(s=>s.trim()).filter(Boolean).slice(0,2);
+const g=document.getElementById('g');
+// 音は左の大会だけ鳴らす（重なると聞き取れないため）
+g.innerHTML=ids.map((id,i)=>`<div class="c"><iframe src="monitor.html?layout=half&id=${encodeURIComponent(id)}${q.get('local')==='1'?'&local=1':''}${i||q.get('mute')==='1'?'&mute=1':''}" title="${id}"></iframe></div>`).join('');
+</script>
+</body>
+</html>
