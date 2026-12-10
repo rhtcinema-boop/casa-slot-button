@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>casa TIMER モニター</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@500;700;900&family=Noto+Sans+JP:wght@500;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#000000;
+    --line:#777777;
+    --blue:#ffffff;
+    --label:#ffdc00;
+    --pink:#f2878f;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{width:100%;height:100%;background:#000;overflow:hidden}
+  body{font-family:Roboto,"Noto Sans JP","Hiragino Sans",Arial,sans-serif;color:var(--blue)}
+  .jp{font-family:"Noto Sans JP","Hiragino Sans",Roboto,sans-serif}
+
+  /* 1920x1080 の舞台を画面に合わせて拡大縮小 */
+  #stage{position:absolute;left:50%;top:50%;width:1920px;height:1080px;
+    transform-origin:center center;background:var(--bg)}
+
+  /* 罫線（線は線だけで引く。枠を重ねない）
+     縦: 8 | 486 | 1432 | 1912（左右の列は同じ幅 478）   横: 8 | 150 | 915 | 1072 */
+  .h,.v{position:absolute;background:var(--line)}
+  .h{height:2px} .v{width:2px}
+
+  .cell{position:absolute;display:flex;align-items:center}
+  .lbl{color:var(--label);font-weight:700}
+  .num{font-variant-numeric:tabular-nums}
+
+  /* ── 上段 ── */
+  #logo{position:absolute;left:177px;top:16px;width:140px;text-align:center}
+  #logo .emb{width:88px;height:90px;margin:0 auto;background:var(--blue);
+    -webkit-mask:url(logo-emblem.png) center/contain no-repeat;mask:url(logo-emblem.png) center/contain no-repeat}
+  #logo .word{width:140px;height:32px;margin:2px auto 0;background:var(--blue);
+    -webkit-mask:url(logo-casa.png) center/contain no-repeat;mask:url(logo-casa.png) center/contain no-repeat}
+  #title,#fee{position:absolute;left:490px;width:940px;text-align:center;font-weight:500;font-size:34px;line-height:44px;white-space:nowrap}
+  #title{top:34px}
+  #fee{top:98px}
+  #status{position:absolute;left:1452px;width:440px;top:30px;text-align:center;font-weight:900;font-size:68px;line-height:1;white-space:nowrap}
+  #latereg{position:absolute;left:1436px;width:472px;top:108px;text-align:center;font-weight:700;font-size:30px;line-height:36px;white-space:nowrap}
+
+  /* ── 左列：プライズ ── */
+  #prizeList{position:absolute;left:8px;top:160px;width:478px}
+  .prize{position:relative;height:110px}
+  .prize .rk{position:absolute;left:28px;top:2px;font-weight:700;font-size:64px;line-height:1}
+  .prize .tx{position:absolute;right:18px;top:0;width:300px;text-align:right;font-weight:700;font-size:40px;line-height:46px}
+  #pool-l{position:absolute;left:30px;top:790px;font-weight:700;font-size:30px;color:#ffffff}
+  #pool-v{position:absolute;left:200px;width:270px;top:840px;text-align:right;font-weight:900;font-size:50px;line-height:1}
+
+  /* ── 中央 ── */
+  #clock{left:488px;top:152px;width:944px;height:376px;justify-content:center;background:#050505}
+  #clock .t{font-weight:700;font-size:232px;line-height:1;letter-spacing:-3px}
+  #blinds{left:488px;top:530px;width:944px;height:134px;padding:0 16px;font-weight:900;font-size:76px;white-space:nowrap;overflow:hidden}
+  #blinds.wait{background:var(--pink)}
+  #blinds .val{margin-left:20px}
+  #blinds.run .val{margin-left:auto}
+  #ante{left:488px;top:666px;width:944px;height:134px;padding:0 16px;font-weight:900;font-size:76px}
+  #ante .val{margin-left:auto}
+  #next{left:488px;top:802px;width:944px;height:113px;padding:0 16px}
+  #next .lbl{font-size:44px;white-space:nowrap;flex:none}
+  #next .val{margin-left:auto;font-weight:500;font-size:70px;white-space:nowrap}
+  #blinds .val,#ante .val{white-space:nowrap}
+
+  /* ── 右列 ── */
+  .side{left:1434px;width:478px;flex-direction:column;align-items:stretch}
+  .side .lbl{text-align:right;padding:12px 16px 0;font-size:34px;line-height:40px}
+  .side .val{flex:1;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:88px;line-height:1;padding-bottom:10px}
+  #brk{top:152px;height:191px}
+  #avg{top:345px;height:183px}
+  #pl{top:530px;height:193px}
+  #ad{top:725px;height:190px}
+
+  /* ── 最下段：コメント ── */
+  #news{position:absolute;left:30px;width:1860px;top:917px;height:155px;line-height:155px;text-align:center;
+    font-weight:500;font-size:62px;white-space:nowrap;overflow:hidden}
+  #news .nt{display:inline-block}
+  @keyframes news{from{transform:translateX(var(--from))}to{transform:translateX(var(--to))}}
+  #news .nt[style*="animation"]{position:absolute;left:0}
+  /* 一時停止中は時間を点滅させない・少し暗く */
+  #stage.paused #clock .t{opacity:.55}
+
+  /* 通信が切れている間だけ、右下に小さく（時計は回り続ける） */
+  #offline{position:absolute;right:16px;bottom:14px;font-size:20px;font-weight:700;color:#888;display:none}
+  #offline.on{display:block}
+  /* ブレイク中 */
+  #stage.break #clock .t{color:var(--label)}
+
+  /* ── 2分割のとき（?layout=half。Fans の分割と同じ形：賞金とロゴなし、時計が左、右に4つ）──
+     舞台は 960x1080。縦: 8 | 646 | 952   横: 8 | 155 | 538 | 664 | 790 | 915 | 1072 */
+  #gHalf{display:none}
+  body.half #gFull{display:none}
+  body.half #gHalf{display:block}
+  body.half #stage{width:960px}
+  body.half #logo,body.half #prizeList,body.half #pool-l,body.half #pool-v{display:none}
+  body.half #title{left:22px;width:670px;top:20px;text-align:left;font-size:30px;line-height:40px}
+  body.half #fee{left:22px;width:670px;top:84px;text-align:left;font-size:44px;line-height:52px}
+  body.half #status{left:690px;width:256px;top:26px;font-size:64px;text-align:right;padding-right:10px}
+  body.half #latereg{left:680px;width:266px;top:104px;font-size:22px;text-align:right;padding-right:10px}
+  body.half #clock{left:10px;top:157px;width:636px;height:381px}
+  body.half #clock .t{font-size:300px;letter-spacing:-4px}
+  body.half #blinds{left:10px;top:540px;width:636px;height:124px;font-size:64px}
+  body.half #blinds .lbl,body.half #ante .lbl{font-size:48px}
+  body.half #ante{left:10px;top:666px;width:636px;height:124px;font-size:72px}
+  body.half #next{left:10px;top:792px;width:636px;height:123px}
+  body.half #next .lbl{font-size:32px}
+  body.half #next .val{font-size:62px}
+  body.half .side{left:648px;width:304px}
+  body.half .side .lbl{font-size:32px;padding:10px 12px 0}
+  body.half .side .val{font-size:80px}
+  body.half #brk{top:157px;height:188px}
+  body.half #avg{top:347px;height:191px}
+  body.half #pl{top:540px;height:185px}
+  body.half #ad{top:727px;height:188px}
+  body.half #news{left:20px;width:920px;top:917px;height:153px;line-height:153px;font-size:56px}
+</style>
+</head>
+<body>
+<div id="stage">
+  <!-- 罫線（1画面） -->
+  <div id="gFull">
+  <div class="h" style="left:8px;top:8px;width:1904px"></div>
+  <div class="h" style="left:8px;top:1070px;width:1904px"></div>
+  <div class="v" style="left:8px;top:8px;height:1064px"></div>
+  <div class="v" style="left:1910px;top:8px;height:1064px"></div>
+  <div class="h" style="left:8px;top:150px;width:1904px"></div>
+  <div class="h" style="left:8px;top:915px;width:1904px"></div>
+  <div class="v" style="left:486px;top:150px;height:767px"></div>
+  <div class="v" style="left:1432px;top:150px;height:767px"></div>
+  <div class="h" style="left:486px;top:528px;width:948px"></div>
+  <div class="h" style="left:486px;top:664px;width:948px"></div>
+  <div class="h" style="left:486px;top:800px;width:948px"></div>
+  <div class="h" style="left:1432px;top:343px;width:480px"></div>
+  <div class="h" style="left:1432px;top:528px;width:480px"></div>
+  <div class="h" style="left:1432px;top:723px;width:480px"></div>
+  </div>
+  <!-- 罫線（2分割） -->
+  <div id="gHalf">
+  <div class="h" style="left:8px;top:8px;width:944px"></div>
+  <div class="h" style="left:8px;top:1070px;width:944px"></div>
+  <div class="v" style="left:8px;top:8px;height:1064px"></div>
+  <div class="v" style="left:950px;top:8px;height:1064px"></div>
+  <div class="h" style="left:8px;top:155px;width:944px"></div>
+  <div class="h" style="left:8px;top:915px;width:944px"></div>
+  <div class="v" style="left:646px;top:155px;height:762px"></div>
+  <div class="h" style="left:8px;top:538px;width:640px"></div>
+  <div class="h" style="left:8px;top:664px;width:640px"></div>
+  <div class="h" style="left:8px;top:790px;width:640px"></div>
+  <div class="h" style="left:646px;top:345px;width:306px"></div>
+  <div class="h" style="left:646px;top:538px;width:306px"></div>
+  <div class="h" style="left:646px;top:725px;width:306px"></div>
+  </div>
+
+  <div id="logo"><div class="emb"></div><div class="word"></div></div>
+  <div id="title" class="jp"></div>
+  <div id="fee" class="jp"></div>
+  <div id="status"></div>
+  <div id="latereg" class="num"></div>
+
+  <div id="prizeList"></div>
+  <div id="pool-l">TOTAL PRIZE POOL</div>
+  <div id="pool-v"></div>
+
+  <div class="cell" id="clock"><div class="t num" id="time">--:--:--</div></div>
+  <div class="cell" id="blinds"><span class="lbl">BLINDS:</span><span class="val num" id="blindsV"></span></div>
+  <div class="cell" id="ante"><span class="lbl">ANTE:</span><span class="val num" id="anteV"></span></div>
+  <div class="cell" id="next"><span class="lbl">NEXT LEVEL:</span><span class="val num" id="nextV"></span></div>
+
+  <div class="cell side" id="brk"><div class="lbl">NEXT BREAK IN</div><div class="val num" id="brkV"></div></div>
+  <div class="cell side" id="avg"><div class="lbl">AVG STACK</div><div class="val num" id="avgV"></div></div>
+  <div class="cell side" id="pl"><div class="lbl">PLAYERS</div><div class="val num" id="plV"></div></div>
+  <div class="cell side" id="ad"><div class="lbl">ADDONS</div><div class="val num" id="adV"></div></div>
+
+  <div id="news" class="jp"></div>
+  <div id="offline">OFFLINE</div>
+</div>
+
+<script>if('serviceWorker' in navigator && location.protocol!=='file:') navigator.serviceWorker.register('sw.js').catch(()=>{});</script>
+<script src="core.js"></script>
+<script src="sync.js"></script>
+<script>
+/* ===== 画面に合わせる ===== */
+const HALF=new URLSearchParams(location.search).get('layout')==='half';
+if(HALF) document.body.classList.add('half');
+const SW=HALF?960:1920;
+function fit(){
+  const s=Math.min(innerWidth/SW,innerHeight/1080);
+  document.getElementById('stage').style.transform=`translate(-50%,-50%) scale(${s})`;
+}
+addEventListener('resize',fit);fit();
+
+/* ===== データ =====
+   ?id=ueno-1 などで、管理画面と同じ大会を表示する（初期値 ueno-1）。
+   ?demo=wait|run|brk は見本（今日の上野 AMATERAS の数字）。 */
+const C=TimerCore, M=C.M;
+const q=new URLSearchParams(location.search);
+const ID=q.get('id')||'ueno-1';
+let T=null;
+const $=id=>document.getElementById(id);
+
+function demoState(kind, structures){
+  const st=C.blank();
+  Object.assign(st,{
+    title:'【Poker Jam対象】🔥AMATERAS 9枠保証🔥早割でアドオン無料(12/10)',
+    fee:'エントリー￥6,000 アドオン￥3,000',
+    prizes:['30,000pt or AMATERAS 3枠','30,000pt or AMATERAS 3枠','30,000pt or AMATERAS 3枠'],
+    news:'🔥AMATERAS 9枠保証🔥', startStack:25000, addonChips:25000, lateLevel:6
+  });
+  C.loadStructure(st, structures.find(s=>s.id===68061));
+  const D={wait:[0,56*M+10e3,0,0,0],run:[3,14*M+37e3,23,27,9],brk:[5,7*M+12e3,21,30,12]}[kind]||[0,56*M+10e3,0,0,0];
+  st.slot=D[0]; st.paused=false; st.slotStartedAt=Date.now()-(C.dur(st,D[0])-D[1]);
+  st.players=D[2]; st.entries=D[3]; st.addons=D[4]; st.stack=D[3]*25000+D[4]*25000;
+  return st;
+}
+
+/* ===== 表示 ===== */
+let staticKey='';
+function renderStatic(){
+  const PL=C.prizeLines(T), PO=C.poolText(T);
+  const key=JSON.stringify([T.title,T.fee,PL,PO,T.news]);
+  if(key===staticKey) return; staticKey=key;
+  $('title').textContent=T.title;
+  $('fee').textContent=T.fee;
+  const rk=['1ST','2ND','3RD','4TH','5TH','6TH'];
+  const esc=s=>String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;');
+  $('prizeList').innerHTML=PL.slice(0,6).map((p,i)=>`<div class="prize"><div class="rk">${rk[i]}</div><div class="tx">${esc(p).replace(/ or /g,' or<wbr> ')}</div></div>`).join('');
+  $('pool-v').textContent=PO||'--';
+  ['title','fee'].forEach(shrink);
+  startNews();
+}
+function shrink(id){ // はみ出す時だけ字を小さくする（1行のまま）
+  const el=$(id); el.style.fontSize='';
+  let f=parseFloat(getComputedStyle(el).fontSize);
+  while(el.scrollWidth>el.clientWidth && f>16){ f-=1; el.style.fontSize=f+'px'; }
+}
+document.fonts&&document.fonts.ready.then(()=>{['title','fee'].forEach(shrink); staticKey=''; T&&renderStatic();});
+
+/* 下段のコメント：改行ごとに順番に入れ替える。長い文は横に流す */
+let newsTimer=null;
+function startNews(){
+  clearTimeout(newsTimer);
+  const lines=String(T.news||'').split('\n').map(s=>s.trim()).filter(Boolean);
+  const box=$('news'); let i=0;
+  const show=()=>{
+    box.innerHTML=''; const sp=document.createElement('span'); sp.className='nt'; sp.textContent=lines[i]||''; box.appendChild(sp);
+    const over=sp.offsetWidth-box.clientWidth;
+    let wait=8000;
+    if(over>0){ const px=sp.offsetWidth+box.clientWidth, sec=px/180; sp.style.setProperty('--from',box.clientWidth+'px'); sp.style.setProperty('--to',-sp.offsetWidth+'px'); sp.style.animation=`news ${sec}s linear`; wait=sec*1000; }
+    i=(i+1)%Math.max(1,lines.length);
+    if(lines.length>1||over>0) newsTimer=setTimeout(show,wait);
+  };
+  show();
+}
+
+
+/* ===== 音と読み上げ（Poker Club の「効果音／音声」と同じ）=====
+   T.sound: 'off' | 'beep'（効果音）| 'voice'（効果音＋読み上げ）
+   鳴らす時：レベルが変わった時・ブレイクに入った時・終わる1分前。?mute=1 で無音（確かめ用） */
+const MUTE=q.get('mute')==='1';
+let AC=null, lastSlot=null, warned=-1;
+function beep(n){
+  if(MUTE) return;
+  try{
+    AC=AC||new (window.AudioContext||window.webkitAudioContext)();
+    for(let k=0;k<n;k++){
+      const o=AC.createOscillator(), g=AC.createGain(), t0=AC.currentTime+k*0.35;
+      o.frequency.value=880; o.type='sine'; o.connect(g); g.connect(AC.destination);
+      g.gain.setValueAtTime(0.0001,t0); g.gain.exponentialRampToValueAtTime(0.5,t0+0.02); g.gain.exponentialRampToValueAtTime(0.0001,t0+0.3);
+      o.start(t0); o.stop(t0+0.32);
+    }
+  }catch(e){}
+}
+function say(text){
+  if(MUTE||!window.speechSynthesis) return;
+  const u=new SpeechSynthesisUtterance(text); u.lang='ja-JP'; u.rate=1;
+  speechSynthesis.cancel(); speechSynthesis.speak(u);
+}
+const yomi=n=>String(n);
+function announce(now){
+  const mode=T.sound||'beep'; const i=T.slot;
+  if(lastSlot!==null && i!==lastSlot && !T.paused && mode!=='off'){
+    beep(3);
+    if(mode==='voice') setTimeout(()=>{
+      const r=T.levels[i];
+      if(C.isBrk(T,i)) say('ブレイクです。'+(r[6]||'')+'分間の休憩です');
+      else say('レベル'+C.levelNo(T,i)+'。ブラインド、'+yomi(r[2])+'、'+yomi(r[3])+(r[5]?'。アンティ、'+yomi(r[5]):''));
+    },1100);
+  }
+  // 1分前
+  const left=C.left(T,now);
+  if(!T.paused && mode!=='off' && left<=60e3 && left>59e3 && warned!==i && !C.waiting(T)){
+    warned=i; beep(1);
+    if(mode==='voice') setTimeout(()=>say(C.isBrk(T,i)?'ブレイク終了まで、あと1分です':'このレベル終了まで、あと1分です'),500);
+  }
+  lastSlot=i;
+}
+
+// 桁が増えて枠からはみ出す時だけ字を小さくする（1行のまま。BLINDS／ANTE／NEXT LEVEL）
+const fitKey={};
+// 決まった幅に収める（2分割の時計と右の列）
+const boxKey={};
+function fitBox(id, text, base, room){
+  const el=$(id); if(el.textContent!==text) el.textContent=text;
+  const k=text+'|'+base; if(boxKey[id]===k) return; boxKey[id]=k;
+  el.style.fontSize=base+'px';
+  const w=()=>{ const r=document.createRange(); r.selectNodeContents(el); return r.getBoundingClientRect().width/((el.getBoundingClientRect().width/el.offsetWidth)||1); };
+  let f=base; while(w()>room && f>30){ f-=4; el.style.fontSize=f+'px'; }
+}
+// 最初の表示（字の読み込み前・大きさ合わせ前）に測った値は狂うので、落ち着いたら測り直す
+function refit(){ for(const k in fitKey) delete fitKey[k]; for(const k in boxKey) delete boxKey[k]; }
+addEventListener('resize',refit); addEventListener('load',()=>setTimeout(refit,300));
+if(document.fonts&&document.fonts.ready) document.fonts.ready.then(refit);
+setTimeout(refit,1500);
+function setFit(id, text, base, box){
+  const el=$(id); if(el.textContent!==text) el.textContent=text;
+  const k=text+'|'+base; if(fitKey[id]===k) return; fitKey[id]=k;
+  el.style.fontSize=base+'px';
+  const cell=$(box), lbl=cell.querySelector('.lbl');
+  // 舞台は縮めて表示しているので、見た目の幅を縮める前の幅に戻して比べる
+  const k2=cell.getBoundingClientRect().width/cell.offsetWidth||1;
+  const wd=x=>x.getBoundingClientRect().width/k2;
+  const room=cell.offsetWidth-32-(lbl?wd(lbl)+24:0);
+  let f=base; while(wd(el)>room && f>30){ f-=2; el.style.fontSize=f+'px'; }
+}
+function tick(){
+  if(!T||!T.levels.length) return;
+  const now=TimerSync.now();
+  C.settle(T, now);
+  const i=T.slot, r=T.levels[i], br=C.isBrk(T,i), waiting=C.waiting(T);
+  $('stage').classList.toggle('break',br&&!waiting);
+  $('stage').classList.toggle('paused',T.paused);
+  $('status').textContent=C.statusTxt(T);
+  const tt=C.hms(C.left(T,now));
+  if(HALF){ fitBox('time', tt.replace(/^00:/,''), 300, 616); } else $('time').textContent=tt;
+  if(waiting){
+    $('blinds').className='cell wait'; $('blindsV').textContent='Waiting To Begin'; $('anteV').textContent='--';
+  }else if(br){
+    $('blinds').className='cell run'; $('blindsV').textContent='On Break Time'; $('anteV').textContent='--';
+  }else{
+    $('blinds').className='cell run'; $('blindsV').textContent=`${C.num(r[2])}/${C.num(r[3])}`; $('anteV').textContent=C.anteTxt(r); if(HALF) $('ante').querySelector('.lbl').textContent=(r[4]==='BB'?'BB ANTE:':'ANTE:');
+  }
+  const nx=C.nextPlay(T,i); setFit('nextV', nx?C.blindTxt(nx):'--', HALF?62:70, 'next');
+  setFit('blindsV', $('blindsV').textContent, HALF?72:76, 'blinds'); setFit('anteV', $('anteV').textContent, HALF?72:76, 'ante');
+  const nb=C.nextBreakIn(T,now); $('brkV').textContent=nb==null?'--:--:--':C.hms(nb);
+  const lr=C.lateRegLeft(T,now); $('latereg').textContent=lr==null?'':lr>0?'LATE REG: '+C.hms(lr):'LATE REG: CLOSED';
+  $('avgV').textContent=T.players?C.num(Math.round(T.stack/T.players)):'0';
+  $('plV').textContent=`${T.players}/${T.entries}`;
+  $('adV').textContent=C.num(T.addons);
+  if(HALF) ['brkV','avgV','plV','adV'].forEach(id=>fitBox(id,$(id).textContent,80,284));
+  if(!q.get('demo')) announce(now);
+}
+
+if(q.get('demo')){
+  fetch('data/structures-ueno.json').then(r=>r.json()).then(d=>{ T=demoState(q.get('demo'),d.structures); renderStatic(); tick(); });
+}else{
+  TimerSync.watch(ID, st=>{ if(!st) return; T=st; renderStatic(); tick(); });
+}
+// どこかで計算が失敗しても時計は止めない。続けて失敗する時だけ開き直す
+let bad=0;
+setInterval(()=>{ try{ tick(); bad=0; }catch(e){ console.warn('tick',e); if(++bad>40) location.reload(); } },250);
+if(TimerSync.onOnline) TimerSync.onOnline(on=>$('offline').classList.toggle('on',!on));
+</script>
+</body>
+</html>
