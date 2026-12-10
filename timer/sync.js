@@ -9,7 +9,7 @@
    通信が切れても止まらない仕組み（2026-12-10 オーナー「オフラインでも設定を保存してタイマーだけは回る」）:
      1) 最後に受け取った大会の状態を端末に控える（casaTimerCache:<id>）。開き直しても、通信が無くても、控えから表示して時計は回り続ける
         （時計は「段が始まった時刻」から毎回計算するので、通信が無くても正しく進む）
-     2) Firestore の端末の控え（persistence）を使う。通信が無い間の操作は端末に溜まり、つながったら送られる
+     2) 通信が無い間の操作は、その画面を開いている間 Firestore がためておき、つながったら送る（端末保存 persistence は画面どうしで取り合うので使わない）
      3) 画面と部品は sw.js が端末に控える（通信が無くても開き直せる）
      4) サーバーとの時刻のずれも控えておき、開き直したときに使う */
 (function(){
@@ -77,8 +77,9 @@
     if (!window.firebase) { await loadJs(SDK + 'firebase-app-compat.js'); await Promise.all([loadJs(SDK + 'firebase-auth-compat.js'), loadJs(SDK + 'firebase-firestore-compat.js')]); }
     const app = firebase.apps.length ? firebase.app() : firebase.initializeApp(CFG);
     auth = app.auth(); db = app.firestore(); FV = firebase.firestore.FieldValue;
-    // 端末の控え（通信が無い間の読み書きを溜める）。同じ端末で別のタブが先に使っていたら無しで続ける
-    try { await db.enablePersistence({ synchronizeTabs: true }); } catch (e) {}
+    // Firestore の端末保存（enablePersistence）は使わない: 管理画面は中にテレビの見本を持ち、同じ住所の競馬の画面もあるため、
+    // 画面どうしで保存を取り合い「通信できない」扱いになった（2026-12-10 公開先で確認）。通信が無い間の表示は下の控え（casaTimerCache）、
+    // 操作は Firestore がその画面を開いている間ためておき、つながったら送る
     await new Promise(r => { const off = auth.onAuthStateChanged(u => { off(); r(u); }); });
     if (!auth.currentUser) await auth.signInAnonymously();
     // サーバーとの時刻のずれ（競馬と同じ: 自分の derbyClock/<uid> に書いて読み戻す）
