@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>casa TIMER テレビ</title>
+<style>
+  /* 店のテレビが開く1枚。?store=ueno
+     出し方は管理画面の「テレビ」ボタンで決める（<店舗>-1 の大会の tv = {mode:'one'|'two', one:'<大会>'}）。
+     1画面＝monitor.html（賞金つき）、2分割＝<店舗>-1 と <店舗>-2 を Fans の分割と同じ形で左右に */
+  html,body{margin:0;height:100%;background:#000;overflow:hidden}
+  .g{display:flex;width:100vw;height:100vh}
+  .c{position:relative;flex:1;height:100%}
+  .c iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+</style>
+</head>
+<body>
+<div class="g" id="g"></div>
+<script>if('serviceWorker' in navigator && location.protocol!=='file:') navigator.serviceWorker.register('sw.js').catch(()=>{});</script>
+<script src="core.js"></script>
+<script src="sync.js"></script>
+<script>
+const q=new URLSearchParams(location.search);
+const STORE=q.get('store')||'ueno', MAIN=STORE+'-1';
+const extra=(q.get('local')==='1'?'&local=1':'')+(q.get('mute')==='1'?'&mute=1':'');
+let shown='';
+function draw(tv){
+  const mode=tv&&tv.mode==='two'?'two':'one';
+  const one=(tv&&tv.one)||MAIN;
+  const key=mode+'|'+one; if(key===shown) return; shown=key;
+  const g=document.getElementById('g');
+  if(mode==='two'){
+    // 音は左だけ（2つ同時だと聞き取れないため）
+    g.innerHTML=[MAIN,STORE+'-2'].map((id,i)=>`<div class="c"><iframe src="monitor.html?layout=half&id=${id}${extra}${i&&!/mute/.test(extra)?'&mute=1':''}"></iframe></div>`).join('');
+  }else{
+    g.innerHTML=`<div class="c"><iframe src="monitor.html?id=${encodeURIComponent(one)}${extra}"></iframe></div>`;
+  }
+}
+TimerSync.watch(MAIN, st=>draw(st&&st.tv));
+</script>
+</body>
+</html>
