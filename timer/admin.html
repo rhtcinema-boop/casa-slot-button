@@ -1,0 +1,644 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>casa TIMER 管理</title>
+<style>
+  :root{
+    --bg:#f2f2f4; --card:#fff; --ink:#111; --sub:#6b6b70; --line:#e2e2e6;
+    --key:#111; --accent:#ffdc00; --red:#d63b3b; --green:#1f9d55;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+  html,body{background:var(--bg);color:var(--ink);font-family:-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif}
+  body{padding:max(14px,env(safe-area-inset-top)) 16px 24px;min-height:100vh}
+  button{font:inherit;color:inherit;border:none;background:none;cursor:pointer;touch-action:manipulation}
+  input,textarea,select{font:inherit;color:inherit}
+  .num{font-variant-numeric:tabular-nums}
+
+  header{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+  header h1{font-size:20px;font-weight:800;letter-spacing:.02em}
+  header select{height:40px;border:1px solid var(--line);border-radius:10px;background:#fff;padding:0 10px;font-size:16px}
+  header .sp{flex:1}
+  .chip{height:40px;padding:0 14px;border-radius:10px;background:#fff;border:1px solid var(--line);display:inline-flex;align-items:center;font-size:15px;font-weight:600;text-decoration:none;color:var(--ink)}
+
+  .grid{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:14px}
+  @media (max-width:900px){.grid{grid-template-columns:1fr}}
+  .card{background:var(--card);border-radius:16px;padding:14px}
+  .card h2{font-size:14px;color:var(--sub);font-weight:700;margin-bottom:10px}
+
+  /* モニターの見本（そのまま縮小表示） */
+  .pv{position:relative;width:100%;aspect-ratio:16/9;border-radius:10px;overflow:hidden;background:#000}
+  .pv iframe{position:absolute;inset:0;width:100%;height:100%;border:0;pointer-events:none}
+
+  /* 進行の操作：Poker Club と同じ並び（リセット・前・一時停止/再開・次・時間調整・その他） */
+  .ctl{display:flex;justify-content:space-between;gap:8px;margin-top:12px}
+  .ctl button{flex:1;height:68px;border-radius:14px;background:#f4f4f6;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:12px;font-weight:700;color:var(--sub)}
+  .ctl button svg{width:26px;height:26px;stroke:var(--ink);fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+  .ctl button.main{flex:1.4;background:var(--key);color:#fff}
+  .ctl button.main svg{stroke:#fff}
+  .ctl button.main.run{background:var(--green)}
+  .ctl button:active{transform:scale(.97)}
+
+  .nowline{display:flex;align-items:baseline;gap:12px;margin-top:12px}
+  .nowline .t{font-size:40px;font-weight:800}
+  .nowline .lv{font-size:18px;font-weight:700}
+  .nowline .bl{font-size:18px;color:var(--sub)}
+
+  .start{display:flex;gap:8px;margin-top:12px;align-items:center}
+  .start input{height:48px;border:1px solid var(--line);border-radius:12px;padding:0 12px;font-size:18px;width:130px}
+  .btn{height:48px;padding:0 16px;border-radius:12px;background:#f4f4f6;font-weight:700;font-size:15px}
+  .btn.dark{background:var(--key);color:#fff}
+
+  /* 状況（Poker Club の Tournament status と同じ4つ） */
+  .stat{display:grid;grid-template-columns:repeat(4,1fr);text-align:center;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+  .stat div{padding:10px 4px}
+  .stat div+div{border-left:1px solid var(--line)}
+  .stat small{display:block;font-size:12px;color:var(--sub);font-weight:700}
+  .stat b{font-size:26px;font-weight:800}
+  .avg{margin-top:8px;font-size:14px;color:var(--sub);text-align:right}
+  .avg b{color:var(--ink);font-size:18px}
+
+  .ops{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+  .op{height:96px;border-radius:16px;font-size:20px;font-weight:800;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+  .op small{font-size:12px;font-weight:600;opacity:.75}
+  .op.entry{background:var(--key);color:#fff}
+  .op.reentry{background:#2b2b30;color:#fff}
+  .op.burst{background:#fff;border:2px solid var(--red);color:var(--red)}
+  .op.addon{background:var(--accent);color:#111}
+  .op:active{transform:scale(.98)}
+  .undo{width:100%;height:52px;margin-top:10px;border-radius:12px;background:#f4f4f6;font-weight:700;font-size:15px;color:var(--ink)}
+  .undo:disabled{opacity:.4}
+
+  /* レベルの一覧 */
+  .lvls{margin-top:14px;max-height:300px;overflow:auto;border:1px solid var(--line);border-radius:12px}
+  .lvls table{width:100%;border-collapse:collapse;font-size:15px}
+  .lvls td{padding:9px 10px;border-bottom:1px solid var(--line)}
+  .lvls tr.brk td{color:var(--sub);background:#fafafa}
+  .lvls tr.cur td{background:#fff6bf;font-weight:800}
+  .lvls td:last-child{text-align:right;color:var(--sub)}
+
+  /* 下から出る入力の窓 */
+  .sheet{position:fixed;inset:0;background:rgba(0,0,0,.35);display:none;align-items:flex-end;justify-content:center;z-index:10}
+  .sheet.on{display:flex}
+  .sheet .in{background:#fff;width:min(760px,100%);max-height:90vh;overflow:auto;border-radius:20px 20px 0 0;padding:18px 18px max(18px,env(safe-area-inset-bottom))}
+  .sheet h3{font-size:18px;font-weight:800;margin-bottom:12px;display:flex;align-items:center}
+  .sheet h3 .sp{flex:1}
+  .row{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+  .row .btn{flex:1;min-width:84px}
+  label.f{display:block;margin-bottom:12px;font-size:13px;font-weight:700;color:var(--sub)}
+  label.f input,label.f textarea,label.f select{display:block;width:100%;margin-top:4px;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:16px;color:var(--ink);font-weight:500;background:#fff}
+  label.f textarea{min-height:84px;resize:vertical}
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .cnt{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+  .cnt label{font-size:13px;font-weight:700;color:var(--sub)}
+  .cnt .box{display:flex;gap:6px;margin-top:4px}
+  .cnt .box input{flex:1;min-width:0;height:46px;border:1px solid var(--line);border-radius:10px;padding:0 10px;font-size:18px;text-align:center}
+  .cnt .box button{width:46px;height:46px;border-radius:10px;background:#f4f4f6;font-size:22px;font-weight:700}
+
+  /* プレイヤーと席 */
+  .side{display:flex;flex-direction:column;max-height:calc(100vh - 90px)}
+  .stat5{grid-template-columns:repeat(5,1fr)}
+  .stat5 b{font-size:22px}
+  .stat5 small{font-size:11px;white-space:nowrap;letter-spacing:-.01em}
+  .addrow{display:flex;gap:8px;margin-top:12px}
+  .addrow input{flex:1;min-width:0;height:52px;border:1px solid var(--line);border-radius:12px;padding:0 12px;font-size:17px}
+  .addrow button{height:52px;padding:0 18px;border-radius:12px;background:var(--key);color:#fff;font-weight:800;font-size:16px}
+  .moving{display:none;margin-top:10px;padding:10px 12px;border-radius:12px;background:#fff6bf;font-weight:700;align-items:center;gap:8px}
+  .moving.on{display:flex}
+  .seats{flex:1;overflow:auto;margin-top:12px;padding-right:2px}
+  .tbl{margin-bottom:12px}
+  .tbl h4{font-size:13px;color:var(--sub);margin-bottom:6px;font-weight:800}
+  .tbl .g{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+  .seat{height:58px;border-radius:10px;border:1px solid var(--line);background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:13px;font-weight:700;line-height:1.2;padding:2px;overflow:hidden}
+  .seat i{font-style:normal;font-size:11px;color:var(--sub);font-weight:600}
+  .seat.on{background:#111;color:#fff;border-color:#111}
+  .seat.on i{color:#bbb}
+  .seat.sel{outline:3px solid var(--accent)}
+  .seat .nm{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .busted{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+  .busted button{height:38px;padding:0 10px;border-radius:10px;background:#f4f4f6;font-size:13px;font-weight:700;color:var(--sub)}
+  .foot{display:flex;gap:8px;margin-top:10px}
+  .foot .undo{margin-top:0;flex:1.6}
+  .foot .btn{flex:1;height:52px}
+  .pops{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+  .pops button{height:64px;border-radius:14px;font-weight:800;font-size:17px;background:#f4f4f6}
+  .pops button small{display:block;font-size:12px;font-weight:600;color:var(--sub)}
+  .pops .bust{background:#fff;border:2px solid var(--red);color:var(--red)}
+  .pops .dark{background:var(--key);color:#fff}
+  .pops .dark small{color:#ccc}
+  .pops .add{background:var(--accent)}
+  .pops .del{color:var(--red)}
+  .logs{font-size:14px;border:1px solid var(--line);border-radius:12px;max-height:50vh;overflow:auto}
+  .logs div{padding:8px 12px;border-bottom:1px solid var(--line);display:flex;gap:10px}
+  .logs div b{min-width:52px;color:var(--sub);font-weight:600}
+  .rules{display:grid;grid-template-columns:110px repeat(4,1fr);gap:6px 8px;align-items:center;margin-bottom:12px;font-size:13px;font-weight:700;color:var(--sub)}
+  .rules input[type=number]{width:100%;height:42px;border:1px solid var(--line);border-radius:10px;padding:0 8px;font-size:16px;color:var(--ink)}
+  .rules label{display:flex;align-items:center;gap:6px;color:var(--ink);font-size:15px}
+  .rules input[type=checkbox]{width:22px;height:22px}
+  h3.sub{font-size:15px;margin:6px 0 10px}
+  .fev{display:flex;align-items:center;gap:12px;padding:12px;border:1px solid var(--line);border-radius:12px;margin-bottom:8px}
+  .fev .nm{flex:1;min-width:0}
+  .fev .nm b{display:block;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .fev .nm small{color:var(--sub);font-size:13px}
+  .fev.cur{border-color:var(--key);background:#fafafa}
+  .toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:#111;color:#fff;padding:12px 18px;border-radius:12px;font-weight:700;opacity:0;transition:opacity .2s;pointer-events:none;z-index:20}
+  .toast.on{opacity:1}
+</style>
+</head>
+<body>
+<header>
+  <h1>casa TIMER</h1>
+  <select id="timerId" aria-label="大会">
+    <option value="ueno-1">上野 1</option><option value="ueno-2">上野 2</option>
+    <option value="shibuya-1">渋谷 1</option><option value="shibuya-2">渋谷 2</option>
+    <option value="sapporo-1">札幌 1</option><option value="sapporo-2">札幌 2</option>
+  </select>
+  <span class="chip" id="offBadge" style="display:none;background:#fff3cd;border-color:#f0c36d">オフライン：操作は端末に溜めて、つながったら送ります</span>
+  <span class="sp"></span>
+  <button class="chip" id="bTv">テレビ：<span id="tvMode">1画面</span></button>
+  <button class="chip" id="bFans">Fans から読み込む</button>
+  <a class="chip" id="openMon" target="_blank">モニターを開く</a>
+</header>
+
+<div class="grid">
+  <!-- 左：モニターと進行 -->
+  <section class="card">
+    <div class="pv"><iframe id="pv" title="モニター"></iframe></div>
+    <div class="nowline"><span class="t num" id="nowT">--:--:--</span><span class="lv" id="nowLv"></span><span class="bl num" id="nowBl"></span></div>
+    <div class="ctl">
+      <button id="bReset"><svg viewBox="0 0 24 24"><path d="M12 3v8"/><path d="M6.3 6.3a8 8 0 1 0 11.4 0"/></svg>リセット</button>
+      <button id="bPrev"><svg viewBox="0 0 24 24"><path d="M6 5v14"/><path d="M19 5l-9 7 9 7z"/></svg>前のレベル</button>
+      <button id="bPlay" class="main"><svg viewBox="0 0 24 24" id="playIco"><path d="M7 4l13 8-13 8z"/></svg><span id="playTx">開始</span></button>
+      <button id="bNext"><svg viewBox="0 0 24 24"><path d="M18 5v14"/><path d="M5 5l9 7-9 7z"/></svg>次のレベル</button>
+      <button id="bTime"><svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2"/><path d="M9 2h6"/></svg>時間調整</button>
+      <button id="bMore"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>大会の設定</button>
+    </div>
+    <div class="start">
+      <span style="font-weight:700">開始時刻</span>
+      <input type="time" id="startAt">
+      <button class="btn dark" id="bWait">この時刻に開始</button>
+      <span style="flex:1"></span>
+      <button class="btn" id="bNow">今すぐ開始</button>
+    </div>
+    <div class="start">
+      <span style="font-weight:700;white-space:nowrap">PRIZE POOL</span>
+      <input id="poolQuick" placeholder="例：300,000pt" style="flex:1;width:auto">
+      <button class="btn dark" id="bPool">テレビに出す</button>
+    </div>
+    <div class="lvls"><table id="lvTable"></table></div>
+  </section>
+
+  <!-- 右：プレイヤーと席（Poker Club の進行管理と同じ操作） -->
+  <section class="card side">
+    <div class="stat stat5 num">
+      <div><small>Players</small><b id="sPl">0/0</b></div>
+      <div><small>Re-entry</small><b id="sRe">0</b></div>
+      <div><small>Rebuy</small><b id="sRb">0</b></div>
+      <div><small>Add-on</small><b id="sAd">0</b></div>
+      <div><small>Avg</small><b id="sAvg">0</b></div>
+    </div>
+    <div class="addrow">
+      <input id="newName" placeholder="名前（空なら Player 番号）" enterkeyhint="done">
+      <button id="bAdd">＋ プレイヤー追加</button>
+    </div>
+    <div class="moving" id="moving"><span id="movingTx"></span><span style="flex:1"></span><button class="btn" id="bMoveCancel">やめる</button></div>
+    <div class="seats" id="seats"></div>
+    <div class="foot">
+      <button class="undo" id="bUndo" disabled>取り消し</button>
+      <button class="btn" id="bLog">操作履歴</button>
+    </div>
+  </section>
+</div>
+
+<!-- プレイヤー一人の操作 -->
+<div class="sheet" id="shPlayer"><div class="in">
+  <h3><span id="pTitle"></span><span class="sp"></span><button class="btn" data-close>閉じる</button></h3>
+  <div class="pops" id="pOps"></div>
+  <div class="addrow" style="margin:0 0 12px"><input id="pName"><button id="bRename" style="background:#f4f4f6;color:var(--ink)">名前を変える</button></div>
+  <div class="logs" id="pLog"></div>
+</div></div>
+
+<!-- 操作履歴 -->
+<div class="sheet" id="shLog"><div class="in">
+  <h3>操作履歴<span class="sp"></span><button class="btn" data-close>閉じる</button></h3>
+  <div class="logs" id="allLog"></div>
+</div></div>
+
+</div>
+
+<!-- 時間調整 -->
+<div class="sheet" id="shTime"><div class="in">
+  <h3>時間調整<span class="sp"></span><button class="btn" data-close>閉じる</button></h3>
+  <div class="row">
+    <button class="btn" data-add="-300">−5分</button><button class="btn" data-add="-60">−1分</button><button class="btn" data-add="-10">−10秒</button>
+    <button class="btn" data-add="10">+10秒</button><button class="btn" data-add="60">+1分</button><button class="btn" data-add="300">+5分</button>
+  </div>
+  <div class="row" style="align-items:center">
+    <span style="font-weight:700">残りを</span>
+    <input type="number" id="setMin" min="0" style="width:90px;height:48px;border:1px solid var(--line);border-radius:12px;padding:0 10px;font-size:18px" placeholder="分">
+    <span>分</span>
+    <input type="number" id="setSec" min="0" max="59" style="width:90px;height:48px;border:1px solid var(--line);border-radius:12px;padding:0 10px;font-size:18px" placeholder="秒">
+    <span>秒にする</span>
+    <button class="btn dark" id="bSetLeft">決定</button>
+  </div>
+</div></div>
+
+<!-- 大会の設定（表示内容・人数の手直し・ストラクチャー） -->
+<div class="sheet" id="shMore"><div class="in">
+  <h3>大会の設定<span class="sp"></span><button class="btn" data-close>閉じる</button><button class="btn dark" id="bSave" style="margin-left:8px">保存</button></h3>
+  <label class="f">トーナメント名<input id="fTitle"></label>
+  <label class="f">参加費の行<input id="fFee" placeholder="エントリー￥6,000 アドオン￥3,000"></label>
+  <label class="f">プライズ（1行に1順位）<textarea id="fPrizes" placeholder="30,000pt or AMATERAS 3枠"></textarea></label>
+  <div class="two">
+    <label class="f">TOTAL PRIZE POOL（入れた文字がそのままテレビに出る）<input id="fPool" placeholder="例：300,000pt"></label>
+    <label class="f">レイト締切（レベル）<input id="fLate" type="number" min="0"></label>
+  </div>
+  <label class="f">下段のコメント（改行で切り替え）<textarea id="fNews"></textarea></label>
+  <div class="two">
+    <label class="f">ストラクチャー<select id="fStruct"></select></label>
+    <label class="f">テレビの音<select id="fSound"><option value="beep">効果音</option><option value="voice">効果音＋読み上げ</option><option value="off">なし</option></select></label>
+  </div>
+  <div class="two">
+    <label class="f">開始スタック<input id="fStack" type="number" min="0"></label>
+  </div>
+  <div class="two">
+    <label class="f">卓の数<input id="fTables" type="number" min="1"></label>
+    <label class="f">1卓の席数<input id="fSeats" type="number" min="2" max="12"></label>
+  </div>
+  <h3 class="sub">リエントリー・リバイ・アドオン</h3>
+  <div class="rules">
+    <span></span><span>回数（0=無制限）</span><span>レベルまで（0=制限なし）</span><span>点数</span><span>料金</span>
+    <label><input type="checkbox" id="rReOn">リエントリー</label><input type="number" id="rReMax"><input type="number" id="rReLv"><input type="number" id="fReStack"><input type="number" id="rReFee">
+    <label><input type="checkbox" id="rRbOn">リバイ</label><input type="number" id="rRbMax"><input type="number" id="rRbLv"><input type="number" id="rRbChips"><input type="number" id="rRbFee">
+    <label><input type="checkbox" id="rAdOn">アドオン</label><input type="number" id="rAdMax"><input type="number" id="rAdLv"><input type="number" id="fAddChips"><input type="number" id="rAdFee">
+  </div>
+  <h3 class="sub">賞金</h3>
+  <div class="two">
+    <label class="f">出し方<select id="yMode"><option value="manual">手入力（上の欄）</option><option value="auto">自動計算（参加費×人数）</option><option value="fixed">総額を固定</option></select></label>
+    <label class="f">単位<select id="yUnit"><option value="pt">pt</option><option value="¥">¥</option><option value="">なし</option></select></label>
+    <label class="f">参加費（1回）<input id="yBuyin" type="number" min="0"></label>
+    <label class="f">手数料（1回）<input id="yFee" type="number" min="0"></label>
+    <label class="f">保留率（%）<input id="yReserve" type="number" min="0" max="100"></label>
+    <label class="f">固定の総額<input id="yFixed" type="number" min="0"></label>
+  </div>
+  <label class="f">順位ごとの配分（%、カンマ区切り）<input id="yRatios" placeholder="50,30,20"></label>
+  <h3 class="sub">人数の手直し（自動で数えた数に足す・引く）</h3>
+  <div class="cnt">
+    <div><label>残り人数</label><div class="box"><button data-d="players:-1">−</button><input id="aPlayers" type="number"><button data-d="players:1">+</button></div></div>
+    <div><label>累計エントリー</label><div class="box"><button data-d="entries:-1">−</button><input id="aEntries" type="number"><button data-d="entries:1">+</button></div></div>
+    <div><label>リバイ</label><div class="box"><button data-d="rebuys:-1">−</button><input id="aRebuys" type="number"><button data-d="rebuys:1">+</button></div></div>
+    <div><label>アドオン</label><div class="box"><button data-d="addons:-1">−</button><input id="aAddons" type="number"><button data-d="addons:1">+</button></div></div>
+    <div><label>総スタック</label><div class="box"><input id="aStack" type="number"></div></div>
+  </div>
+</div></div>
+
+<!-- テレビの出し方 -->
+<div class="sheet" id="shTv"><div class="in">
+  <h3>テレビの出し方<span class="sp"></span><button class="btn" data-close>閉じる</button></h3>
+  <div class="pops">
+    <button class="dark" id="tvOne">1画面<small id="tvOneSub">この大会を大きく</small></button>
+    <button class="add" id="tvTwo">2分割<small id="tvTwoSub">1 と 2 を左右に</small></button>
+  </div>
+  <p style="color:var(--sub);font-size:13px">店のテレビは tv.html を開いておくだけで、ここで押した形に切り替わります。</p>
+</div></div>
+
+<!-- Fans から読み込む -->
+<div class="sheet" id="shFans"><div class="in">
+  <h3>Fans の今日の大会<span class="sp"></span><button class="btn" data-close>閉じる</button></h3>
+  <p id="fansAt" style="color:var(--sub);font-size:13px;margin-bottom:10px"></p>
+  <div id="fansList"></div>
+</div></div>
+
+<!-- スタッフの登録（競馬と同じ店舗と PIN） -->
+<div class="sheet" id="shStaff"><div class="in">
+  <h3>この iPad を登録</h3>
+  <p style="color:var(--sub);font-size:14px;margin-bottom:12px">競馬のスタッフ画面と同じ PIN です。1回登録すれば、次からは要りません。</p>
+  <label class="f">店舗<input id="stStore" readonly></label>
+  <label class="f">PIN<input id="stPin" type="password" inputmode="numeric" maxlength="8" autocomplete="off"></label>
+  <button class="btn dark" id="bStaff" style="width:100%">登録</button>
+</div></div>
+
+<div class="toast" id="toast"></div>
+
+<script>if('serviceWorker' in navigator && location.protocol!=='file:') navigator.serviceWorker.register('sw.js').catch(()=>{});</script>
+<script src="core.js"></script>
+<script src="sync.js"></script>
+<script>
+const C=TimerCore, M=C.M, $=id=>document.getElementById(id);
+const q=new URLSearchParams(location.search);
+let ID=q.get('id')||localStorage.getItem('casaTimerAdminId')||'ueno-1';
+let T=null, STRUCTS=[];
+
+function toast(s){ const t=$('toast'); t.textContent=s; t.classList.add('on'); clearTimeout(t._h); t._h=setTimeout(()=>t.classList.remove('on'),1600); }
+
+/* 変更は必ずここを通す：最新を読み → 変える → 保存（モニターへ届く） */
+async function act(fn, msg){
+  try{
+    const r=await TimerSync.update(ID,(st,now)=>{ C.ensure(st); C.settle(st,now); return fn(st,now); });
+    if(r){ T=C.ensure(r); renderLevels(); render(); if(msg) toast(msg); }
+    return !!r;
+  }catch(e){ toast('保存できませんでした（'+(e.code||e.message)+'）'); return false; }
+}
+
+function setId(id){
+  ID=id; localStorage.setItem('casaTimerAdminId',id);
+  if(![...$('timerId').options].some(o=>o.value===id)) $('timerId').add(new Option(id,id));
+  $('timerId').value=id;
+  const lq=TimerSync.local?'&local=1':'';
+  $('pv').src='monitor.html?id='+encodeURIComponent(id)+lq+'&mute=1';
+  $('openMon').href='monitor.html?id='+encodeURIComponent(id)+lq;
+  T=null; lvKey=''; seatKey='';
+  checkStaff(); watchFans(); watchTv();
+}
+// 初めての大会：上野の標準の表で用意
+let creating='';
+async function createBlank(){
+  if(creating===ID) return; creating=ID;
+  const st=C.ensure(C.blank()); const s=STRUCTS.find(x=>x.id===68061)||STRUCTS[0];
+  if(s) C.loadStructure(st,s);
+  try{ await TimerSync.create(ID,st); }catch(e){ toast('大会を作れませんでした（'+(e.code||e.message)+'）'); creating=''; }
+}
+
+/* ===== 表示 ===== */
+function render(){
+  if(!T||!T.levels) return;
+  const now=TimerSync.now(); C.settle(T,now);
+  const i=T.slot, r=T.levels[i];
+  $('nowT').textContent=C.hms(C.left(T,now));
+  $('nowLv').textContent=C.statusTxt(T)+(T.paused?'（停止中）':'');
+  $('nowBl').textContent=!r?'':C.waiting(T)?'開始待ち':C.isBrk(T,i)?'ブレイク':C.blindTxt(r);
+  const run=!T.paused;
+  $('bPlay').classList.toggle('run',run);
+  $('playTx').textContent=run?'一時停止':(T.slot===0&&C.left(T,now)===C.dur(T,0)?'開始':'再開');
+  $('playIco').innerHTML=run?'<path d="M8 5v14"/><path d="M16 5v14"/>':'<path d="M7 4l13 8-13 8z"/>';
+  if(document.activeElement!==$('poolQuick')) $('poolQuick').value=T.pool||'';
+  $('sPl').textContent=`${T.players}/${T.entries}`;
+  $('sRe').textContent=T.reentries||0;
+  $('sRb').textContent=T.rebuys||0;
+  $('sAd').textContent=T.addons||0;
+  $('sAvg').textContent=T.players?C.num(Math.round(T.stack/T.players)):'0';
+  const last=(T.log||[])[T.log.length-1];
+  $('bUndo').disabled=!last;
+  $('bUndo').textContent=last?'取り消し（'+C.OPS[last.op].label+(last.name?'：'+last.name:'')+'）':'取り消し';
+  renderSeats();
+  document.querySelectorAll('#lvTable tr').forEach(tr=>tr.classList.toggle('cur',+tr.dataset.i===i));
+}
+let lvKey='';
+function renderLevels(){
+  const key=JSON.stringify(T.levels); if(key===lvKey) return; lvKey=key;
+  $('lvTable').innerHTML=T.levels.map((r,i)=>{
+    const b=r[0];
+    const name=i===0&&b?'開始待ち':b?'ブレイク':'Lv '+C.levelNo(T,i);
+    return `<tr data-i="${i}" class="${b?'brk':''}"><td>${name}</td><td class="num">${b?'':C.blindTxt(r)}</td><td class="num">${r[6]}分</td></tr>`;
+  }).join('');
+  $('lvTable').querySelectorAll('tr').forEach(tr=>tr.addEventListener('click',()=>{
+    const i=+tr.dataset.i; if(i===T.slot) return;
+    if(confirm(tr.cells[0].textContent+' に移りますか？（残り時間はその段の最初から）')) act((st,now)=>C.goto(st,i,now),'移りました');
+  }));
+}
+
+/* ===== 進行 ===== */
+$('bPlay').onclick=()=>act((st,now)=>{ if(st.paused) C.resume(st,now); else C.pause(st,now); });
+$('bPrev').onclick=()=>act((st,now)=>C.goto(st,st.slot-1,now),'前のレベルへ');
+$('bNext').onclick=()=>act((st,now)=>C.goto(st,st.slot+1,now),'次のレベルへ');
+$('bReset').onclick=()=>{ if(confirm('リセットしますか？\n進行と人数が初めに戻ります（大会名・プライズは残ります）')) act(st=>C.reset(st),'リセットしました'); };
+$('bNow').onclick=()=>{ if(confirm('今すぐ最初のレベルを始めますか？')) act((st,now)=>C.startNow(st,now),'開始しました'); };
+$('bWait').onclick=()=>{
+  const v=$('startAt').value; if(!v){ toast('開始時刻を入れてください'); return; }
+  const [h,m]=v.split(':').map(Number); const d=new Date(TimerSync.now()); d.setHours(h,m,0,0);
+  if(d.getTime()<=TimerSync.now()) d.setDate(d.getDate()+1);
+  if(d.getTime()-TimerSync.now()>2*3600e3 && !confirm('2時間より先です。このまま待ち時間にしますか？')) return;
+  act((st,now)=>C.setStartAt(st,d.getTime(),now), v+' に開始します');
+};
+
+/* ===== 賞金の総額（手入力。いつもこれが優先） ===== */
+$('bPool').onclick=()=>{ const v=$('poolQuick').value.trim(); act(st=>{ st.pool=v; },v?'PRIZE POOL を「'+v+'」にしました':'PRIZE POOL を消しました'); $('poolQuick').blur(); };
+$('poolQuick').addEventListener('keydown',e=>{ if(e.key==='Enter') $('bPool').click(); });
+
+/* ===== 時間調整 ===== */
+const open=id=>$(id).classList.add('on');
+document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>b.closest('.sheet').classList.remove('on'));
+document.querySelectorAll('.sheet').forEach(s=>s.addEventListener('click',e=>{ if(e.target===s) s.classList.remove('on'); }));
+$('bTime').onclick=()=>open('shTime');
+document.querySelectorAll('[data-add]').forEach(b=>b.onclick=()=>act((st,now)=>C.addTime(st,+b.dataset.add*1000,now), b.textContent));
+$('bSetLeft').onclick=()=>{
+  const ms=((+$('setMin').value||0)*60+(+$('setSec').value||0))*1000;
+  act((st,now)=>C.setLeft(st,ms,now),'残りを '+C.hms(ms)+' にしました');
+  $('shTime').classList.remove('on');
+};
+
+/* ===== プレイヤーと席 ===== */
+const esc=x=>String(x).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let moving=null, seatKey='';
+function renderSeats(){
+  const key=JSON.stringify([T.roster,T.tables,T.seatsPerTable,moving]); if(key===seatKey) return; seatKey=key;
+  const at={}; T.roster.filter(p=>p.alive).forEach(p=>at[p.t+':'+p.s]=p);
+  let h='';
+  for(let t=0;t<T.tables;t++){
+    const n=T.roster.filter(p=>p.alive&&p.t===t).length;
+    h+=`<div class="tbl"><h4>${C.tableName(t)}卓（${n}/${T.seatsPerTable}）</h4><div class="g">`;
+    for(let k=1;k<=T.seatsPerTable;k++){
+      const p=at[t+':'+k];
+      const sel=moving&&p&&p.id===moving?' sel':'';
+      h+=p?`<button class="seat on${sel}" data-t="${t}" data-s="${k}" data-p="${p.id}"><i>${k}</i><span class="nm">${esc(p.name)}</span></button>`
+          :`<button class="seat" data-t="${t}" data-s="${k}"><i>${k}</i>${moving?'ここへ':''}</button>`;
+    }
+    h+='</div></div>';
+  }
+  const out=T.roster.filter(p=>!p.alive).sort((a,b)=>(a.place||0)-(b.place||0));
+  if(out.length) h+=`<div class="tbl"><h4>バースト（${out.length}）</h4><div class="busted">${out.map(p=>`<button data-p="${p.id}">${p.place?p.place+'位 ':''}${esc(p.name)}</button>`).join('')}</div></div>`;
+  $('seats').innerHTML=h;
+  $('moving').classList.toggle('on',!!moving);
+  if(moving){ const p=T.roster.find(x=>x.id===moving); $('movingTx').textContent=p?p.name+'（'+C.seatName(p)+'）の移動先を押してください':''; }
+}
+$('seats').addEventListener('click',e=>{
+  const b=e.target.closest('button'); if(!b) return;
+  if(moving){
+    if(b.dataset.t==null) return;
+    const id=moving; moving=null;
+    if(+b.dataset.p===id){ seatKey=''; renderSeats(); return; }
+    act((st,now)=>{ const r=C.playerOp(st,'move',id,now,{t:+b.dataset.t,s:+b.dataset.s}); if(r.err) return false; },'席を移しました');
+    seatKey=''; renderSeats(); return;
+  }
+  if(b.dataset.p) openPlayer(+b.dataset.p);
+  else if(b.dataset.t!=null) addPlayer({t:+b.dataset.t,s:+b.dataset.s});
+});
+$('bMoveCancel').onclick=()=>{ moving=null; seatKey=''; renderSeats(); };
+function addPlayer(seat){
+  const name=$('newName').value;
+  let err='', msg='';
+  act((st,now)=>{ const r=C.addPlayer(st,name,now,seat); if(r.err){ err=r.err; return false; } msg=r.p.name+' を '+C.seatName(r.p)+' に追加'; })
+    .then(()=>toast(err||msg));
+  $('newName').value='';
+}
+$('bAdd').onclick=()=>addPlayer();
+$('newName').addEventListener('keydown',e=>{ if(e.key==='Enter') addPlayer(); });
+
+// 一人の操作
+let curP=null;
+const TIME=t=>{const d=new Date(t);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');};
+const logLine=e=>`<div><b>${TIME(e.t)}</b><span>${C.OPS[e.op].label}${e.name?'　'+esc(e.name):''}${e.seat&&e.op!=='del'?'（'+e.seat+'）':''}${e.note?'　'+esc(e.note):''}</span></div>`;
+function openPlayer(id){
+  curP=id; const p=T.roster.find(x=>x.id===id); if(!p) return;
+  $('pTitle').textContent=p.name+'　'+(p.alive?C.seatName(p):(p.place?p.place+'位でバースト':'バースト'));
+  const R=T.rules, ops=[];
+  const sub=(op)=>{ const r=R[op]; const used=op==='reentry'?p.buyins-1:p[op+'s']; return `${used}回${r&&r.max?' / '+r.max+'回':''}`; };
+  if(p.alive){
+    ops.push(`<button class="bust" data-o="bust">バースト</button>`);
+    ops.push(`<button data-o="move">席の移動<small>${C.seatName(p)}</small></button>`);
+    if(R.rebuy.on) ops.push(`<button class="dark" data-o="rebuy">リバイ<small>${sub('rebuy')}</small></button>`);
+    if(R.addon.on) ops.push(`<button class="add" data-o="addon">アドオン<small>${sub('addon')}</small></button>`);
+  }else{
+    if(R.reentry.on) ops.push(`<button class="dark" data-o="reentry">リエントリー<small>${sub('reentry')}</small></button>`);
+    ops.push(`<button data-o="revive">バーストの取り消し</button>`);
+  }
+  ops.push(`<button class="del" data-o="del">プレイヤーの削除</button>`);
+  $('pOps').innerHTML=ops.join('');
+  $('pName').value=p.name;
+  $('pLog').innerHTML=T.log.filter(e=>e.pid===id).slice().reverse().map(logLine).join('')||'<div>まだ操作はありません</div>';
+  open('shPlayer');
+}
+$('pOps').addEventListener('click',async e=>{
+  const b=e.target.closest('button'); if(!b) return; const op=b.dataset.o, id=curP;
+  if(op==='move'){ moving=id; $('shPlayer').classList.remove('on'); seatKey=''; renderSeats(); return; }
+  if(op==='del' && !confirm('このプレイヤーを消しますか？（人数からも外れます）')) return;
+  // 回数・締切を超える時は先に聞く（保存の取引の中では聞かない）
+  const p0=T.roster.find(x=>x.id===id); let force=false;
+  if(p0 && ['rebuy','addon','reentry'].includes(op)){ const why=C.canDo(T,op,p0); if(why){ if(!confirm(why+'\nそれでも入れますか？')) return; force=true; } }
+  let err='', name='';
+  const ok=await act((st,now)=>{ const r=C.playerOp(st,op,id,now,force?{force:true}:undefined); if(r.err){ err=r.err; return false; } name=r.p.name; });
+  if(err) toast(err);
+  if(ok){ toast(C.OPS[op].label+'：'+name); $('shPlayer').classList.remove('on'); }
+});
+$('bRename').onclick=()=>{ const v=$('pName').value; act((st,now)=>{ C.playerOp(st,'rename',curP,now,v); },'名前を変えました'); $('shPlayer').classList.remove('on'); };
+
+$('bUndo').onclick=()=>{ const e=T.log[T.log.length-1]; if(!e) return; act(st=>{ if(!C.undo(st)) return false; },'取り消しました：'+C.OPS[e.op].label+(e.name?' '+e.name:'')); };
+$('bLog').onclick=()=>{ $('allLog').innerHTML=T.log.slice().reverse().map(logLine).join('')||'<div>まだ操作はありません</div>'; open('shLog'); };
+
+/* ===== 大会の設定 ===== */
+const RK={reentry:'Re',rebuy:'Rb',addon:'Ad'};
+$('bMore').onclick=()=>{
+  C.ensure(T);
+  $('fTitle').value=T.title; $('fFee').value=T.fee;
+  $('fPrizes').value=(T.prizes||[]).filter(Boolean).join('\n'); $('fPool').value=T.pool||'';
+  $('fLate').value=T.lateLevel||''; $('fNews').value=T.news||'';
+  $('fStruct').value=String(T.structureId);
+  $('fStack').value=T.startStack||''; $('fReStack').value=T.reentryStack||''; $('fAddChips').value=T.addonChips||'';
+  $('fSound').value=T.sound||'beep';
+  $('fTables').value=T.tables; $('fSeats').value=T.seatsPerTable;
+  for(const k in RK){ const r=T.rules[k]; $('r'+RK[k]+'On').checked=!!r.on; $('r'+RK[k]+'Max').value=r.max||0; $('r'+RK[k]+'Lv').value=r.level||0; $('r'+RK[k]+'Fee').value=r.fee||0; }
+  $('rRbChips').value=T.rules.rebuy.chips||'';
+  const P=T.payout||{}; $('yMode').value=P.mode||'manual'; $('yUnit').value=P.unit??'pt'; $('yBuyin').value=P.buyin||''; $('yFee').value=P.fee||''; $('yReserve').value=P.reserve||0; $('yFixed').value=P.fixed||''; $('yRatios').value=(P.ratios||[]).join(',');
+  $('aPlayers').value=T.adj.players||0; $('aEntries').value=T.adj.entries||0; $('aRebuys').value=T.adj.rebuys||0; $('aAddons').value=T.adj.addons||0; $('aStack').value=T.adj.stack||0;
+  open('shMore');
+};
+document.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{
+  const [k,d]=b.dataset.d.split(':'); const el=$('a'+k[0].toUpperCase()+k.slice(1));
+  el.value=(+el.value||0)+(+d);
+});
+$('bSave').onclick=()=>{
+  const sid=+$('fStruct').value;
+  act((st,now)=>{
+    st.title=$('fTitle').value.trim(); st.fee=$('fFee').value.trim();
+    st.prizes=$('fPrizes').value.split('\n').map(s=>s.trim()).filter(Boolean);
+    st.pool=$('fPool').value.trim(); st.news=$('fNews').value;
+    st.lateLevel=+$('fLate').value||0;
+    st.startStack=+$('fStack').value||0; st.reentryStack=+$('fReStack').value||0; st.addonChips=+$('fAddChips').value||0;
+    st.sound=$('fSound').value;
+    st.tables=Math.max(1,+$('fTables').value||1); st.seatsPerTable=Math.min(12,Math.max(2,+$('fSeats').value||10));
+    for(const k in RK){ const r=st.rules[k]; r.on=$('r'+RK[k]+'On').checked; r.max=+$('r'+RK[k]+'Max').value||0; r.level=+$('r'+RK[k]+'Lv').value||0; r.fee=+$('r'+RK[k]+'Fee').value||0; }
+    st.rules.rebuy.chips=+$('rRbChips').value||0;
+    st.payout={mode:$('yMode').value,unit:$('yUnit').value,buyin:+$('yBuyin').value||0,fee:+$('yFee').value||0,reserve:+$('yReserve').value||0,fixed:+$('yFixed').value||0,
+      ratios:$('yRatios').value.split(/[,、\s]+/).map(Number).filter(x=>x>0)};
+    if(sid!==st.structureId){
+      const s=STRUCTS.find(x=>x.id===sid);
+      if(s){ if(C.waiting(st)&&st.paused) C.loadStructure(st,s); else C.changeStructure(st,s); }
+    }
+    const a={players:+$('aPlayers').value||0,entries:+$('aEntries').value||0,rebuys:+$('aRebuys').value||0,addons:+$('aAddons').value||0,stack:+$('aStack').value||0};
+    if(Object.keys(a).some(k=>a[k]!==(st.adj[k]||0))) C.setAdj(st,a,now); else C.recount(st);
+  },'保存しました');
+  seatKey='';
+  $('shMore').classList.remove('on');
+};
+
+/* ===== スタッフの登録 ===== */
+const STORE_NAME={ueno:'上野',shibuya:'渋谷',sapporo:'札幌'};
+async function checkStaff(){
+  if(TimerSync.local) return;
+  const store=TimerSync.storeOf(ID);
+  if(await TimerSync.staff.check(store)){ $('shStaff').classList.remove('on'); return; }
+  $('stStore').value=STORE_NAME[store]||store; $('stPin').value=''; open('shStaff');
+}
+$('bStaff').onclick=async()=>{
+  const ok=await TimerSync.staff.login(TimerSync.storeOf(ID),$('stPin').value.trim());
+  if(ok){ $('shStaff').classList.remove('on'); toast('登録しました'); creating=''; const st=TimerSync.load(ID); if(!st) createBlank(); }
+  else toast('PIN が違います');
+};
+
+/* ===== Fans から読み込む（Mac の Brave の拡張機能が casaTimerFans/<店舗> に入れた今日の大会） ===== */
+let FANS=null, fansOff=null, fansStore='';
+function watchFans(){
+  const store=TimerSync.storeOf(ID); if(store===fansStore) return; fansStore=store;
+  if(fansOff) fansOff();
+  fansOff=TimerSync.fans(store,d=>{ FANS=d; if($('shFans').classList.contains('on')) renderFans(); });
+}
+function renderFans(){
+  if(!FANS||!FANS.events){ $('fansAt').textContent=''; $('fansList').innerHTML='<p>まだ届いていません。店の Mac で Poker Fans の管理画面を開いたままにしてください（拡張機能「casa TIMER 連携」が5分ごとに送ります）。</p>'; return; }
+  const d=new Date(FANS.at);
+  $('fansAt').textContent='Fans から受け取った時刻 '+d.getHours()+':'+String(d.getMinutes()).padStart(2,'0');
+  $('fansList').innerHTML=FANS.events.length?FANS.events.map((e,i)=>`<div class="fev${T&&T.fansEid===e.eid?' cur':''}"><div class="nm"><b>${esc(e.name)}</b><small>${esc(e.start||'')} 開始 ／ ￥${C.num(e.fee)} ／ ${C.num(e.stack)}点 ／ ${esc(e.structureName||'')}</small></div><button class="btn dark" data-i="${i}">読み込む</button></div>`).join(''):'<p>今日の大会はありません。</p>';
+}
+$('bFans').onclick=()=>{ renderFans(); open('shFans'); };
+$('fansList').addEventListener('click',e=>{
+  const b=e.target.closest('button[data-i]'); if(!b) return;
+  const ev=FANS.events[+b.dataset.i];
+  if(!confirm('「'+ev.name+'」を読み込みますか？\n大会名・参加費・スタック・リエントリー・アドオン・ストラクチャー・開始時刻が入ります（プレイヤーはそのまま）')) return;
+  act((st,now)=>C.applyFans(st,ev,now),'読み込みました');
+  $('shFans').classList.remove('on');
+});
+
+/* ===== テレビの出し方（<店舗>-1 の大会に tv を持つ） ===== */
+let TV=null, tvOff=null, tvStore='';
+const STORE_NM=id=>({ueno:'上野',shibuya:'渋谷',sapporo:'札幌'}[TimerSync.storeOf(id)]||'')+' '+id.split('-')[1];
+function watchTv(){
+  const store=TimerSync.storeOf(ID); if(store===tvStore) return; tvStore=store;
+  TimerSync.watch(()=>tvStore+'-1', st=>{ TV=st&&st.tv; showTv(); });
+}
+function showTv(){
+  const two=TV&&TV.mode==='two';
+  $('tvMode').textContent=two?'2分割':'1画面'+(TV&&TV.one&&TV.one!==tvStore+'-1'?'（'+STORE_NM(TV.one)+'）':'');
+  $('tvOneSub').textContent=STORE_NM(ID)+' を大きく';
+  $('tvTwoSub').textContent=STORE_NM(tvStore+'-1')+' と '+STORE_NM(tvStore+'-2')+' を左右に';
+}
+$('bTv').onclick=()=>{ showTv(); open('shTv'); };
+async function setTv(tv,msg){
+  const main=TimerSync.storeOf(ID)+'-1';
+  try{
+    const r=await TimerSync.update(main,st=>{ st.tv=tv; });
+    if(!r){ toast(STORE_NM(main)+' の大会がまだありません'); return; }
+    TV=tv; showTv(); toast(msg); $('shTv').classList.remove('on');
+  }catch(e){ toast('切り替えられませんでした（'+(e.code||e.message)+'）'); }
+}
+$('tvOne').onclick=()=>setTv({mode:'one',one:ID},'テレビを1画面（'+STORE_NM(ID)+'）にしました');
+$('tvTwo').onclick=async()=>{
+  const sub=TimerSync.storeOf(ID)+'-2';
+  if(!TimerSync.load(sub)&&!(await TimerSync.update(sub,()=>{}).catch(()=>null))){ toast(STORE_NM(sub)+' の大会がまだありません。先に上の欄で '+STORE_NM(sub)+' を選んで用意してください'); return; }
+  setTv({mode:'two'},'テレビを2分割にしました');
+};
+
+if(TimerSync.onOnline) TimerSync.onOnline(on=>{ $('offBadge').style.display=on?'none':''; });
+
+/* ===== 起動 ===== */
+$('timerId').onchange=e=>setId(e.target.value);
+fetch('data/structures-ueno.json').then(r=>r.json()).then(d=>{
+  STRUCTS=d.structures;
+  $('fStruct').innerHTML=STRUCTS.map(s=>`<option value="${s.id}">${s.name.replace(/</g,'&lt;')}（${C.num(s.stack)}点）</option>`).join('');
+  setId(ID);
+  TimerSync.watch(()=>ID, st=>{ if(st){ T=C.ensure(st); renderLevels(); render(); } else createBlank(); });
+});
+setInterval(render,250);
+</script>
+</body>
+</html>
