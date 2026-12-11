@@ -17,18 +17,21 @@
 </head>
 <body>
 <h1>音の聞き比べ</h1>
-<p>押すと鳴ります。気に入った記号（例：ブラインド b・カン a）を教えてください。</p>
-<h2>ブラインドが上がる時</h2><div class="row" id="up"></div>
-<h2>ブレイクに入る時・終わる1分前</h2><div class="row" id="kan"></div>
+<p>押すと鳴ります。最後に押した物が「通しで」に使われます。気に入った記号（例：上がる b・10秒前 a）を教えてください。</p>
+<h2>ブラインドが上がる時・ブレイクに入る時</h2><div class="row" id="hit"></div>
+<h2>上がる10秒前・5秒前</h2><div class="row" id="pre"></div>
+<h2>通しで（10秒前→5秒前→上がる）</h2><div class="row"><button id="seq"><b>▶</b>選んだ組み合わせで通す（約12秒）</button></div>
 <script src="sound.js"></script>
 <script>
-for (const kind of ['up','kan']) {
+const pick={hit:'a',pre:'a'};
+for (const kind of ['hit','pre']) {
   const box = document.getElementById(kind);
   for (const [k, v] of Object.entries(CasaSound.SETS[kind])) {
     const b = document.createElement('button'); b.innerHTML = '<b>' + k + '</b>' + v.name;
-    b.onclick = () => CasaSound.play(kind, k); box.appendChild(b);
+    b.onclick = () => { pick[kind]=k; CasaSound.play(kind, k); }; box.appendChild(b);
   }
 }
+document.getElementById('seq').onclick=()=>{ CasaSound.play('pre',pick.pre); setTimeout(()=>CasaSound.play('pre',pick.pre),5000); setTimeout(()=>CasaSound.play('hit',pick.hit),10000); };
 </script>
 </body>
 </html>
