@@ -404,7 +404,8 @@ function setId(id){
   if(![...$('timerId').options].some(o=>o.value===id)) $('timerId').add(new Option(id,id));
   $('timerId').value=id;
   const lq=TimerSync.local?'&local=1':'';
-  $('pv').src='monitor.html?id='+encodeURIComponent(id)+lq+'&mute=1';
+  // 見本のテレビは、店では無音（テレビと二重に鳴るため）。デモ（local=1）では鳴らす
+  $('pv').src='monitor.html?id='+encodeURIComponent(id)+lq+(TimerSync.local?'':'&mute=1');
   $('openMon').href='monitor.html?id='+encodeURIComponent(id)+lq;
   T=null; lvKey=''; seatKey='';
   checkStaff(); watchFans(); watchTv();
@@ -799,6 +800,9 @@ const SND_OPTS=Object.entries(CasaSound.SOUNDS).map(([k,v])=>`<option value="${k
 document.querySelectorAll('.sndsel').forEach(el=>el.innerHTML=SND_OPTS);
 document.querySelectorAll('[data-try]').forEach(b=>b.onclick=()=>CasaSound.play($('fSnd_'+b.dataset.try).value));
 $('sndSeq').onclick=()=>{ CasaSound.play($('fSnd_pre10').value); setTimeout(()=>CasaSound.play($('fSnd_pre5').value),5000); setTimeout(()=>CasaSound.play($('fSnd_hit').value),10000); };
+
+/* デモでは見本のテレビの音をこの画面で鳴らす（触れた時に音を許可） */
+if(TimerSync.local){ CasaSound.host=true; addEventListener('pointerdown',()=>CasaSound.unlock(),{capture:true}); }
 
 /* ===== 起動 ===== */
 $('timerId').onchange=e=>setId(e.target.value);
