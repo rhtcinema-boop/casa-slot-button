@@ -284,8 +284,8 @@
     <label class="f">テレビの音<select id="fSound"><option value="beep">効果音</option><option value="voice">効果音＋読み上げ</option><option value="off">なし</option></select></label>
   </div>
   <div class="two">
-    <label class="f">ブラインドが上がる音<span class="sndrow"><select id="fSndUp"></select><button class="btn" type="button" data-try="up">試す</button></span></label>
-    <label class="f">ブレイク・1分前の音<span class="sndrow"><select id="fSndKan"></select><button class="btn" type="button" data-try="kan">試す</button></span></label>
+    <label class="f">上がる・ブレイクに入る音<span class="sndrow"><select id="fSndHit"></select><button class="btn" type="button" data-try="hit">試す</button></span></label>
+    <label class="f">10秒前・5秒前の音<span class="sndrow"><select id="fSndPre"></select><button class="btn" type="button" data-try="pre">試す</button></span></label>
   </div>
   <div class="two">
     <label class="f">開始スタック<input id="fStack" type="number" min="0"></label>
@@ -579,7 +579,7 @@ $('bMore').onclick=()=>{
   $('fStruct').value=String(T.structureId);
   $('fStack').value=T.startStack||''; $('fReStack').value=T.reentryStack||''; $('fAddChips').value=T.addonChips||'';
   $('fSound').value=T.sound||'beep';
-  $('fSndUp').value=T.soundUp||'a'; $('fSndKan').value=T.soundKan||'a';
+  $('fSndHit').value=T.soundHit||'a'; $('fSndPre').value=T.soundPre||'a';
   $('fTables').value=T.tables; $('fSeats').value=T.seatsPerTable;
   for(const k in RK){ const r=T.rules[k]; $('r'+RK[k]+'On').checked=!!r.on; $('r'+RK[k]+'Max').value=r.max||0; $('r'+RK[k]+'Lv').value=r.level||0; $('r'+RK[k]+'Fee').value=r.fee||0; }
   $('rRbChips').value=T.rules.rebuy.chips||'';
@@ -599,7 +599,7 @@ $('bSave').onclick=()=>{
     st.pool=$('fPool').value.trim(); st.news=$('fNews').value;
     st.lateLevel=+$('fLate').value||0;
     st.startStack=+$('fStack').value||0; st.reentryStack=+$('fReStack').value||0; st.addonChips=+$('fAddChips').value||0;
-    st.sound=$('fSound').value; st.soundUp=$('fSndUp').value; st.soundKan=$('fSndKan').value;
+    st.sound=$('fSound').value; st.soundHit=$('fSndHit').value; st.soundPre=$('fSndPre').value;
     st.tables=Math.max(1,+$('fTables').value||1); st.seatsPerTable=Math.min(12,Math.max(2,+$('fSeats').value||10));
     for(const k in RK){ const r=st.rules[k]; r.on=$('r'+RK[k]+'On').checked; r.max=+$('r'+RK[k]+'Max').value||0; r.level=+$('r'+RK[k]+'Lv').value||0; r.fee=+$('r'+RK[k]+'Fee').value||0; }
     st.rules.rebuy.chips=+$('rRbChips').value||0;
@@ -790,10 +790,10 @@ $('libList').onclick=e=>{
 };
 
 /* ===== 音の選択（sound.js の案から） ===== */
-for(const kind of ['up','kan']){
-  $(kind==='up'?'fSndUp':'fSndKan').innerHTML=Object.entries(CasaSound.SETS[kind]).map(([k,v])=>`<option value="${k}">${v.name}</option>`).join('');
+for(const kind of ['hit','pre']){
+  $(kind==='hit'?'fSndHit':'fSndPre').innerHTML=Object.entries(CasaSound.SETS[kind]).map(([k,v])=>`<option value="${k}">${v.name}</option>`).join('');
 }
-document.querySelectorAll('[data-try]').forEach(b=>b.onclick=()=>{ const k=b.dataset.try; CasaSound.play(k,$(k==='up'?'fSndUp':'fSndKan').value); });
+document.querySelectorAll('[data-try]').forEach(b=>b.onclick=()=>{ const k=b.dataset.try; CasaSound.play(k,$(k==='hit'?'fSndHit':'fSndPre').value); });
 
 /* ===== 起動 ===== */
 $('timerId').onchange=e=>setId(e.target.value);
