@@ -5,7 +5,26 @@
   const S = {};
   let AC = null;
   const ac = () => { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended' && AC.resume) AC.resume(); return AC; };
-  S.unlock = () => { try { ac(); } catch (e) {} };
+  // iPhone・iPad のマナーモードでも鳴るように（Safari 17 以降。古い端末は下の無音の audio で同じ扱いにする）
+  try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
+  let unlocked = false;
+  // 画面に触れた時に呼ぶ。ブラウザは「触れた時に音を出し始めた」ページにだけ、あとから音を出させる
+  S.unlock = (chime) => {
+    try {
+      const a = ac();
+      const b = a.createBuffer(1, 1, 22050), src = a.createBufferSource(); src.buffer = b; src.connect(a.destination); src.start(0);
+      if (!unlocked) {
+        // 無音の短い音声を1回流す（iPhone のマナーモードで Web の音が消えるのを防ぐ）
+        const el = document.createElement('audio');
+        el.setAttribute('playsinline', ''); el.src = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';
+        el.play().catch(() => {});
+      }
+      unlocked = true;
+      if (chime) S.play(chime);
+    } catch (e) {}
+  };
+  // 音を出せる状態か（テレビの「タップで音を出す」の印に使う）
+  S.ready = () => !!(AC && AC.state === 'running');
 
   // 1音: parts = [倍率, 強さ, 減りの長さの倍率]
   function tone(t0, f, parts, decay, vol, out){
