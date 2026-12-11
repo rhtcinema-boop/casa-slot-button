@@ -180,6 +180,7 @@
 </div>
 
 <script>if('serviceWorker' in navigator && location.protocol!=='file:') navigator.serviceWorker.register('sw.js').catch(()=>{});</script>
+<script src="sound.js"></script>
 <script src="core.js"></script>
 <script src="sync.js"></script>
 <script>
@@ -259,21 +260,11 @@ function startNews(){
 
 /* ===== 音と読み上げ（Poker Club の「効果音／音声」と同じ）=====
    T.sound: 'off' | 'beep'（効果音）| 'voice'（効果音＋読み上げ）
-   鳴らす時：レベルが変わった時・ブレイクに入った時・終わる1分前。?mute=1 で無音（確かめ用） */
+   鳴らす時：ブラインドが上がった時（ポーンポーン）・ブレイクに入った時と終わる1分前（カンカン）。?mute=1 で無音（確かめ用） */
 const MUTE=q.get('mute')==='1';
-let AC=null, lastSlot=null, warned=-1;
-function beep(n){
-  if(MUTE) return;
-  try{
-    AC=AC||new (window.AudioContext||window.webkitAudioContext)();
-    for(let k=0;k<n;k++){
-      const o=AC.createOscillator(), g=AC.createGain(), t0=AC.currentTime+k*0.35;
-      o.frequency.value=880; o.type='sine'; o.connect(g); g.connect(AC.destination);
-      g.gain.setValueAtTime(0.0001,t0); g.gain.exponentialRampToValueAtTime(0.5,t0+0.02); g.gain.exponentialRampToValueAtTime(0.0001,t0+0.3);
-      o.start(t0); o.stop(t0+0.32);
-    }
-  }catch(e){}
-}
+let lastSlot=null, warned=-1;
+// 音は sound.js（ブラインドが上がる＝ポーンポーン、ブレイク・1分前＝カンカン。種類は管理画面で選ぶ）
+function ring(kind){ if(!MUTE && window.CasaSound) CasaSound.play(kind, kind==='up'?T.soundUp:T.soundKan); }
 function say(text){
   if(MUTE||!window.speechSynthesis) return;
   const u=new SpeechSynthesisUtterance(text); u.lang='ja-JP'; u.rate=1;
@@ -283,7 +274,7 @@ const yomi=n=>String(n);
 function announce(now){
   const mode=T.sound||'beep'; const i=T.slot;
   if(lastSlot!==null && i!==lastSlot && !T.paused && mode!=='off'){
-    beep(3);
+    ring(C.isBrk(T,i)?'kan':'up');
     if(mode==='voice') setTimeout(()=>{
       const r=T.levels[i];
       if(C.isBrk(T,i)) say('ブレイクです。'+(r[6]||'')+'分間の休憩です');
@@ -293,7 +284,7 @@ function announce(now){
   // 1分前
   const left=C.left(T,now);
   if(!T.paused && mode!=='off' && left<=60e3 && left>59e3 && warned!==i && !C.waiting(T)){
-    warned=i; beep(1);
+    warned=i; ring('kan');
     if(mode==='voice') setTimeout(()=>say(C.isBrk(T,i)?'ブレイク終了まで、あと1分です':'このレベル終了まで、あと1分です'),500);
   }
   lastSlot=i;
@@ -362,6 +353,8 @@ if(q.get('demo')){
 // どこかで計算が失敗しても時計は止めない。続けて失敗する時だけ開き直す
 let bad=0;
 setInterval(()=>{ try{ tick(); bad=0; }catch(e){ console.warn('tick',e); if(++bad>40) location.reload(); } },250);
+addEventListener('pointerdown',()=>window.CasaSound&&CasaSound.unlock());
+addEventListener('keydown',()=>window.CasaSound&&CasaSound.unlock());
 if(TimerSync.onOnline) TimerSync.onOnline(on=>$('offline').classList.toggle('on',!on));
 </script>
 </body>
