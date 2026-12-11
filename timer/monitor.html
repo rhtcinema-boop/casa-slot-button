@@ -264,7 +264,7 @@ function startNews(){
    読み上げありの時だけ、終わる1分前に「あと1分です」。?mute=1 で無音（確かめ用） */
 const MUTE=q.get('mute')==='1';
 let lastSlot=null, warned=-1, pre10=-1, pre5=-1;
-// 音は sound.js。場面は 'pre10'（10秒前）・'pre5'（5秒前）・'hit'（上がる・ブレイク）。どの音にするかは管理画面で選ぶ（T.snd）
+// 音は sound.js。場面は 'pre10'（10秒前）・'pre5'（5秒前）・'hit'（ブラインドが上がる）・'brk'（ブレイクに入る）。どの音にするかは管理画面で選ぶ（T.snd）
 function ring(role){ if(!MUTE && window.CasaSound) CasaSound.play(CasaSound.pick(T,role)); }
 function say(text){
   if(MUTE||!window.speechSynthesis) return;
@@ -275,7 +275,7 @@ const yomi=n=>String(n);
 function announce(now){
   const mode=T.sound||'beep'; const i=T.slot;
   if(lastSlot!==null && i!==lastSlot && !T.paused && mode!=='off'){
-    ring('hit');
+    ring(C.isBrk(T,i)?'brk':'hit');
     if(mode==='voice') setTimeout(()=>{
       const r=T.levels[i];
       if(C.isBrk(T,i)) say('ブレイクです。'+(r[6]||'')+'分間の休憩です');
