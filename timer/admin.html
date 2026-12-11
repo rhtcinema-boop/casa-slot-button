@@ -288,9 +288,10 @@
     <label class="f">5秒前の音<span class="sndrow"><select id="fSnd_pre5" class="sndsel"></select><button class="btn" type="button" data-try="pre5">試す</button></span></label>
   </div>
   <div class="two">
-    <label class="f">上がる・ブレイクに入る音<span class="sndrow"><select id="fSnd_hit" class="sndsel"></select><button class="btn" type="button" data-try="hit">試す</button></span></label>
-    <label class="f">通しで聞く<span class="sndrow"><button class="btn" type="button" id="sndSeq" style="flex:1">10秒前 → 5秒前 → 上がる（約12秒）</button></span></label>
+    <label class="f">ブラインドが上がる音<span class="sndrow"><select id="fSnd_hit" class="sndsel"></select><button class="btn" type="button" data-try="hit">試す</button></span></label>
+    <label class="f">ブレイクに入る音<span class="sndrow"><select id="fSnd_brk" class="sndsel"></select><button class="btn" type="button" data-try="brk">試す</button></span></label>
   </div>
+  <button class="btn" type="button" id="sndSeq" style="width:100%;margin-bottom:12px">通しで聞く：10秒前 → 5秒前 → 上がる</button>
   <div class="two">
     <label class="f">開始スタック<input id="fStack" type="number" min="0"></label>
   </div>
@@ -583,7 +584,7 @@ $('bMore').onclick=()=>{
   $('fStruct').value=String(T.structureId);
   $('fStack').value=T.startStack||''; $('fReStack').value=T.reentryStack||''; $('fAddChips').value=T.addonChips||'';
   $('fSound').value=T.sound||'beep';
-  for(const r of ['pre10','pre5','hit']) $('fSnd_'+r).value=CasaSound.pick(T,r);
+  for(const r of ['pre10','pre5','hit','brk']) $('fSnd_'+r).value=CasaSound.pick(T,r);
   $('fTables').value=T.tables; $('fSeats').value=T.seatsPerTable;
   for(const k in RK){ const r=T.rules[k]; $('r'+RK[k]+'On').checked=!!r.on; $('r'+RK[k]+'Max').value=r.max||0; $('r'+RK[k]+'Lv').value=r.level||0; $('r'+RK[k]+'Fee').value=r.fee||0; }
   $('rRbChips').value=T.rules.rebuy.chips||'';
@@ -603,7 +604,7 @@ $('bSave').onclick=()=>{
     st.pool=$('fPool').value.trim(); st.news=$('fNews').value;
     st.lateLevel=+$('fLate').value||0;
     st.startStack=+$('fStack').value||0; st.reentryStack=+$('fReStack').value||0; st.addonChips=+$('fAddChips').value||0;
-    st.sound=$('fSound').value; st.snd={pre10:$('fSnd_pre10').value,pre5:$('fSnd_pre5').value,hit:$('fSnd_hit').value}; delete st.soundHit; delete st.soundPre;
+    st.sound=$('fSound').value; st.snd={pre10:$('fSnd_pre10').value,pre5:$('fSnd_pre5').value,hit:$('fSnd_hit').value,brk:$('fSnd_brk').value}; delete st.soundHit; delete st.soundPre;
     st.tables=Math.max(1,+$('fTables').value||1); st.seatsPerTable=Math.min(12,Math.max(2,+$('fSeats').value||10));
     for(const k in RK){ const r=st.rules[k]; r.on=$('r'+RK[k]+'On').checked; r.max=+$('r'+RK[k]+'Max').value||0; r.level=+$('r'+RK[k]+'Lv').value||0; r.fee=+$('r'+RK[k]+'Fee').value||0; }
     st.rules.rebuy.chips=+$('rRbChips').value||0;
