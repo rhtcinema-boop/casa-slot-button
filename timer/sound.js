@@ -1,6 +1,6 @@
 /* casa TIMER の音（音のファイルは使わず、その場で作る）
    2026-12-12 オーナー: 「ブラインドが上がる・ブレイクに入る時は、もっと金属感のある重い音」「ブラインドが上がる10秒前と5秒前の2回（ポーン）」
-   CasaSound.play(kind, set)  kind: 'hit'（ブラインドが上がる・ブレイクに入る）| 'pre'（10秒前・5秒前） */
+   CasaSound.play(音の名前)、CasaSound.pick(大会, 'pre10'|'pre5'|'hit') でその場面の音の名前 */
 (function(){
   const S = {};
   let AC = null;
@@ -35,21 +35,30 @@
   // チャイム（ポーン）: きれいな倍音
   const PON = [[1, 1, 1], [2, 0.25, 0.7], [3, 0.08, 0.4]];
 
-  const SETS = {
-    hit: {
-      a: { name: 'カーン（重い鐘）',         run: t => { strike(t, 0.35, 2500); tone(t, 392, BELL, 3.2, 0.33); } },
-      b: { name: 'カーン カーン（鉄を2回）',   run: t => { [0, 0.55].forEach(d => { strike(t + d, 0.4, 3500); tone(t + d, 330, ANVIL, 1.6, 0.34); }); } },
-      c: { name: 'ゴーン（ドラ・いちばん重い）', run: t => { strike(t, 0.3, 1800); tone(t, 196, GONG, 4.0, 0.3); } }
-    },
-    pre: {
-      a: { name: 'ポーン（澄んだ音）',   run: t => { tone(t, 880, PON, 0.9, 0.45); } },
-      b: { name: 'ポーン（低め）',       run: t => { tone(t, 659, PON, 1.0, 0.5); } },
-      c: { name: 'ポン（金属っぽく短い）', run: t => { strike(t, 0.2, 4000); tone(t, 988, ANVIL, 0.5, 0.35); } }
-    }
+  // 音は6種。どの場面（10秒前・5秒前・上がる時）にも、どれでも割り当てられる（2026-12-12 オーナー「全部の音から組み合わせを選べるように」）
+  const SOUNDS = {
+    kane:  { name: 'カーン（重い鐘）',           run: t => { strike(t, 0.35, 2500); tone(t, 392, BELL, 3.2, 0.33); } },
+    tetsu: { name: 'カーン カーン（鉄を2回）',     run: t => { [0, 0.55].forEach(d => { strike(t + d, 0.4, 3500); tone(t + d, 330, ANVIL, 1.6, 0.34); }); } },
+    dora:  { name: 'ゴーン（ドラ・いちばん重い）',   run: t => { strike(t, 0.3, 1800); tone(t, 196, GONG, 4.0, 0.3); } },
+    pon:   { name: 'ポーン（澄んだ音）',          run: t => { tone(t, 880, PON, 0.9, 0.45); } },
+    ponlo: { name: 'ポーン（低め）',              run: t => { tone(t, 659, PON, 1.0, 0.5); } },
+    pon2:  { name: 'ポン（金属っぽく短い）',        run: t => { strike(t, 0.2, 4000); tone(t, 988, ANVIL, 0.5, 0.35); } }
   };
-  S.SETS = SETS;
-  S.play = function(kind, set){
-    try { const k = SETS[kind]; (k[set] || k.a).run(ac().currentTime + 0.05); } catch (e) {}
+  // 場面ごとの最初の値
+  S.DEFAULT = { pre10: 'pon', pre5: 'pon', hit: 'kane' };
+  // 前の形（hit/pre の a〜c）で保存された大会も鳴るように
+  const OLD = { hit: { a: 'kane', b: 'tetsu', c: 'dora' }, pre: { a: 'pon', b: 'ponlo', c: 'pon2' } };
+  S.SOUNDS = SOUNDS;
+  S.play = function(id){
+    try { (SOUNDS[id] || SOUNDS.pon).run(ac().currentTime + 0.05); } catch (e) {}
+  };
+  // 大会の設定から、その場面の音を決める
+  S.pick = function(T, role){
+    const v = T && T.snd && T.snd[role];
+    if (SOUNDS[v]) return v;
+    if (role === 'hit' && T && T.soundHit) return OLD.hit[T.soundHit] || S.DEFAULT.hit;
+    if (role !== 'hit' && T && T.soundPre) return OLD.pre[T.soundPre] || S.DEFAULT[role];
+    return S.DEFAULT[role];
   };
   window.CasaSound = S;
 })();
