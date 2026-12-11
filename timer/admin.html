@@ -122,6 +122,27 @@
   .foot{display:flex;gap:8px;margin-top:10px}
   .foot .undo{margin-top:0;flex:1.6}
   .foot .btn{flex:1;height:52px}
+  .libbar{display:flex;gap:10px;align-items:center}
+  .libbar input[type=text],.libbar #libQ{flex:1;height:44px;border:1px solid #ddd;border-radius:12px;padding:0 12px;font-size:16px}
+  .libbar label{white-space:nowrap;font-weight:700}
+  .lib{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid #eee}
+  .lib.cur{background:#fff8d6;border-radius:10px;padding-left:6px}
+  .lib .star{width:44px;height:44px;border-radius:12px;font-size:24px;background:#f4f4f6;color:#bbb;flex:none}
+  .lib .star.on{color:#f0b400;background:#fff3c4}
+  .lib .nm{flex:1;min-width:0}
+  .lib .nm b{display:block;font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .lib .nm small{color:var(--sub);font-size:12px}
+  .lib .btn{flex:none}
+  .edt{width:100%;border-collapse:collapse;margin-top:6px}
+  .edt th{font-size:12px;color:var(--sub);text-align:left;padding:4px}
+  .edt td{padding:3px}
+  .edt input{width:100%;height:38px;border:1px solid #ddd;border-radius:8px;padding:0 6px;font-size:15px}
+  .edt tr.brk td{background:#fff8d6}
+  .edt .no{font-weight:800;width:60px;font-size:13px;white-space:nowrap}
+  .edt .ops{width:126px}
+  .edt .ops div{display:flex;gap:4px}
+  .edt .ops button{width:38px;height:38px;border-radius:8px;background:#f4f4f6;flex:none}
+  .edt .no{width:72px}
   .pops{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
   .pops button{height:64px;border-radius:14px;font-weight:800;font-size:17px;background:#f4f4f6}
   .pops button small{display:block;font-size:12px;font-weight:600;color:var(--sub)}
@@ -158,7 +179,7 @@
   <span class="chip" id="offBadge" style="display:none;background:#fff3cd;border-color:#f0c36d">オフライン：操作は端末に溜めて、つながったら送ります</span>
   <span class="sp"></span>
   <button class="chip" id="bTv">テレビ：<span id="tvMode">1画面</span></button>
-  <button class="chip" id="bFans">Fans から読み込む</button>
+  <button class="chip" id="bLib">ストラクチャー</button>
   <a class="chip" id="openMon" target="_blank">モニターを開く</a>
 </header>
 
@@ -304,7 +325,31 @@
   <p style="color:var(--sub);font-size:13px">店のテレビは tv.html を開いておくだけで、ここで押した形に切り替わります。</p>
 </div></div>
 
-<!-- Fans から読み込む -->
+<!-- ストラクチャーの一覧（名前は店で付け直せる・★でお気に入り。<店舗>-1 の大会の lib に持つ） -->
+<div class="sheet" id="shLib"><div class="in">
+  <h3>ストラクチャー<span class="sp"></span><button class="btn" data-close>閉じる</button></h3>
+  <div class="libbar"><input id="libQ" placeholder="名前で探す"><label><input type="checkbox" id="libFav"> ★だけ</label></div>
+  <p id="libNow" style="color:var(--sub);font-size:13px;margin:8px 0"></p>
+  <button class="btn" id="libNew" style="margin-bottom:6px">＋ 新しく作る（今の大会の中身を写す）</button>
+  <div id="libList"></div>
+</div></div>
+
+<!-- ストラクチャーの中身を直す -->
+<div class="sheet" id="shEd"><div class="in">
+  <h3><span id="edTitle">中身</span><span class="sp"></span><button class="btn" data-close>やめる</button><button class="btn dark" id="edSave" style="margin-left:8px">保存</button></h3>
+  <div class="two">
+    <label class="f">名前<input id="edName"></label>
+    <label class="f">開始スタック<input id="edStack" type="number" min="0"></label>
+  </div>
+  <table class="edt"><thead><tr><th></th><th>SB</th><th>BB</th><th>アンティ</th><th>分</th><th></th></tr></thead><tbody id="edRows"></tbody></table>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
+    <button class="btn" id="edAddLv">＋ レベル</button><button class="btn" id="edAddBrk">＋ ブレイク</button>
+    <span class="sp" style="flex:1"></span><button class="btn" id="edReset" style="color:var(--red)">元に戻す</button>
+  </div>
+  <p style="color:var(--sub);font-size:12px;margin-top:8px">アンティは BB アンティ。行の ↑↓ で並べ替え、× で消す。保存はこの店の全大会に効きます（使っている大会は「使う」を押し直すと反映）。</p>
+</div></div>
+
+<!-- Fans から読み込む（今は使わない。ボタンは外した） -->
 <div class="sheet" id="shFans"><div class="in">
   <h3>Fans の今日の大会<span class="sp"></span><button class="btn" data-close>閉じる</button></h3>
   <p id="fansAt" style="color:var(--sub);font-size:13px;margin-bottom:10px"></p>
@@ -590,7 +635,7 @@ function renderFans(){
   $('fansAt').textContent='Fans から受け取った時刻 '+d.getHours()+':'+String(d.getMinutes()).padStart(2,'0');
   $('fansList').innerHTML=FANS.events.length?FANS.events.map((e,i)=>`<div class="fev${T&&T.fansEid===e.eid?' cur':''}"><div class="nm"><b>${esc(e.name)}</b><small>${esc(e.start||'')} 開始 ／ ￥${C.num(e.fee)} ／ ${C.num(e.stack)}点 ／ ${esc(e.structureName||'')}</small></div><button class="btn dark" data-i="${i}">読み込む</button></div>`).join(''):'<p>今日の大会はありません。</p>';
 }
-$('bFans').onclick=()=>{ renderFans(); open('shFans'); };
+if($('bFans')) $('bFans').onclick=()=>{ renderFans(); open('shFans'); };
 $('fansList').addEventListener('click',e=>{
   const b=e.target.closest('button[data-i]'); if(!b) return;
   const ev=FANS.events[+b.dataset.i];
@@ -604,7 +649,7 @@ let TV=null, tvOff=null, tvStore='';
 const STORE_NM=id=>({ueno:'上野',shibuya:'渋谷',sapporo:'札幌'}[TimerSync.storeOf(id)]||'')+' '+id.split('-')[1];
 function watchTv(){
   const store=TimerSync.storeOf(ID); if(store===tvStore) return; tvStore=store;
-  TimerSync.watch(()=>tvStore+'-1', st=>{ TV=st&&st.tv; showTv(); });
+  TimerSync.watch(()=>tvStore+'-1', st=>{ TV=st&&st.tv; showTv(); LIB=(st&&st.lib)||{names:{},fav:[]}; mergeLib(); fillStructSelect(); if($('shLib').classList.contains('on')) renderLib(); });
 }
 function showTv(){
   const two=TV&&TV.mode==='two';
@@ -630,11 +675,117 @@ $('tvTwo').onclick=async()=>{
 
 if(TimerSync.onOnline) TimerSync.onOnline(on=>{ $('offBadge').style.display=on?'none':''; });
 
+/* ===== ストラクチャーの一覧 ===== */
+let LIB={names:{},fav:[]}, BASE=[];
+// 店の手直し: lib.custom[id] = {name, stack, levels}（id が負なら店で作った物）
+function mergeLib(){
+  const cu=LIB.custom||{};
+  STRUCTS=BASE.map(b=>cu[b.id]?{...b,stack:cu[b.id].stack,levels:cu[b.id].levels,edited:true}:b)
+    .concat(Object.keys(cu).map(Number).filter(id=>id<0).map(id=>({id,name:cu[id].name,stack:cu[id].stack,levels:cu[id].levels,own:true})));
+}
+const sName=s=>(LIB.names&&LIB.names[s.id])||s.name;
+function libOrder(){ const f=new Set(LIB.fav||[]); return STRUCTS.slice().sort((a,b)=>(f.has(b.id)-f.has(a.id))); }
+function fillStructSelect(){
+  const f=new Set(LIB.fav||[]);
+  $('fStruct').innerHTML=libOrder().map(s=>`<option value="${s.id}">${f.has(s.id)?'★ ':''}${esc(sName(s))}（${C.num(s.stack)}点）</option>`).join('');
+  if(T) $('fStruct').value=String(T.structureId);
+}
+function renderLib(){
+  const qv=$('libQ').value.trim().toLowerCase(), onlyFav=$('libFav').checked, f=new Set(LIB.fav||[]);
+  const list=libOrder().filter(s=>(!onlyFav||f.has(s.id))&&(!qv||sName(s).toLowerCase().includes(qv)||s.name.toLowerCase().includes(qv)));
+  $('libNow').textContent=T&&T.structureId?'今の大会：'+(sName(STRUCTS.find(x=>x.id===T.structureId)||{id:0,name:T.structureName||''})):'';
+  $('libList').innerHTML=list.length?list.map(s=>{
+    const mins=s.levels.filter(r=>!r[0]).map(r=>r[6]); const m=mins.length?Math.round(mins.reduce((a,b)=>a+b,0)/mins.length):0;
+    return `<div class="lib${T&&T.structureId===s.id?' cur':''}"><button class="star${f.has(s.id)?' on':''}" data-fav="${s.id}">★</button>
+    <div class="nm"><b>${esc(sName(s))}</b><small>${C.num(s.stack)}点 ／ ${s.levels.filter(r=>!r[0]).length}レベル ／ 1レベル約${m}分${LIB.names&&LIB.names[s.id]?' ／ 元の名前：'+esc(s.name):''}${s.own?' ／ 店で作った':s.edited?' ／ 中身を店で変えた':''}</small></div>
+    <button class="btn" data-ed="${s.id}">中身</button><button class="btn" data-ren="${s.id}">名前</button><button class="btn dark" data-use="${s.id}">使う</button></div>`;
+  }).join(''):'<p>見つかりません。</p>';
+}
+async function saveLib(fn,msg){
+  const main=TimerSync.storeOf(ID)+'-1';
+  try{
+    const r=await TimerSync.update(main,st=>{ st.lib=st.lib||{names:{},fav:[]}; st.lib.names=st.lib.names||{}; st.lib.fav=st.lib.fav||[]; fn(st.lib); });
+    if(!r){ toast('先に '+STORE_NM(main)+' の大会を用意してください'); return; }
+    LIB=r.lib; mergeLib(); renderLib(); fillStructSelect(); if(msg) toast(msg);
+  }catch(e){ toast('保存できませんでした（'+(e.code||e.message)+'）'); }
+}
+$('bLib').onclick=()=>{ renderLib(); open('shLib'); };
+let ED=null; // {id, rows}
+function edOpen(id, from){
+  const s=from||STRUCTS.find(x=>x.id===id);
+  ED={id, own:id<0, base:s, rows:s.levels.map(r=>r.slice())};
+  $('edTitle').textContent=id<0&&!STRUCTS.some(x=>x.id===id)?'新しいストラクチャー':'中身を直す';
+  $('edName').value=from&&id<0&&!STRUCTS.some(x=>x.id===id)?sName(s)+' のコピー':sName(s);
+  $('edStack').value=s.stack||'';
+  $('edReset').style.display=(!ED.own&&(LIB.custom||{})[id])?'':'none';
+  edDraw(); open('shEd');
+}
+function edDraw(){
+  let lv=0;
+  $('edRows').innerHTML=ED.rows.map((r,i)=>{
+    const b=!!r[0]; const no=b?'ブレイク':'Lv'+(++lv);
+    const cell=(k,v,dis)=>`<td><input type="number" min="0" data-i="${i}" data-k="${k}" value="${v}"${dis?' disabled':''}></td>`;
+    return `<tr class="${b?'brk':''}"><td class="no">${no}</td>${cell(2,b?'':r[2],b)}${cell(3,b?'':r[3],b)}${cell(5,b?'':r[5],b)}${cell(6,r[6])}<td class="ops"><div><button data-mv="${i}:-1">↑</button><button data-mv="${i}:1">↓</button><button data-del="${i}">×</button></div></td></tr>`;
+  }).join('');
+}
+$('edRows').oninput=e=>{ const t=e.target; if(t.dataset.k){ const r=ED.rows[+t.dataset.i]; r[+t.dataset.k]=+t.value||0; if(+t.dataset.k===5) r[4]=r[5]?'BB':'NORMAL'; } };
+$('edRows').onclick=e=>{
+  const b=e.target.closest('button'); if(!b) return;
+  if(b.dataset.del!=null){ ED.rows.splice(+b.dataset.del,1); edDraw(); }
+  if(b.dataset.mv){ const [i,d]=b.dataset.mv.split(':').map(Number), j=i+d; if(j<0||j>=ED.rows.length) return; [ED.rows[i],ED.rows[j]]=[ED.rows[j],ED.rows[i]]; edDraw(); }
+};
+$('edAddLv').onclick=()=>{
+  const last=[...ED.rows].reverse().find(r=>!r[0]);
+  const sb=last?last[2]*2:100, bb=last?last[3]*2:200, mins=last?last[6]:20;
+  ED.rows.push([0,0,sb,bb,last&&last[5]?'BB':'NORMAL',last&&last[5]?bb:0,mins,'','']); edDraw();
+};
+$('edAddBrk').onclick=()=>{ ED.rows.push([1,0,0,0,'NORMAL',0,10,'','']); edDraw(); };
+$('edSave').onclick=()=>{
+  const rows=ED.rows.filter(r=>r[6]>0||r[0]);
+  if(!rows.some(r=>!r[0])){ toast('レベルを1つ以上入れてください'); return; }
+  if(rows.some(r=>!r[0]&&(!r[3]||r[2]>r[3]))){ toast('BB が空か、SB が BB より大きい行があります'); return; }
+  const id=ED.id, name=$('edName').value.trim()||sName(ED.base), stack=+$('edStack').value||ED.base.stack||0;
+  saveLib(l=>{
+    l.custom=l.custom||{};
+    l.custom[id]={name,stack,levels:rows};
+    if(id>0){ if(name!==ED.base.name) l.names[id]=name; else delete l.names[id]; }
+  },'保存しました');
+  $('shEd').classList.remove('on');
+};
+$('edReset').onclick=()=>{
+  if(!confirm('この店で変えた中身を消して、元の中身に戻しますか？')) return;
+  const id=ED.id; saveLib(l=>{ if(l.custom) delete l.custom[id]; },'元に戻しました'); $('shEd').classList.remove('on');
+};
+$('libNew').onclick=()=>{
+  const cur=T&&STRUCTS.find(x=>x.id===T.structureId);
+  const src=cur||{name:'新しいストラクチャー',stack:T&&T.startStack||30000,levels:(T&&T.levels)||[[0,0,100,200,'NORMAL',0,20,'','']]};
+  const ids=Object.keys(LIB.custom||{}).map(Number).filter(x=>x<0);
+  edOpen(Math.min(-1,...ids.map(x=>x-1)), {...src, levels:src.levels.filter((r,i)=>!(i===0&&r[0]&&!r[6]))});
+};
+$('libQ').oninput=renderLib; $('libFav').onchange=renderLib;
+$('libList').onclick=e=>{
+  const b=e.target.closest('button'); if(!b) return;
+  if(b.dataset.fav){ const id=+b.dataset.fav; saveLib(l=>{ const i=l.fav.indexOf(id); if(i<0) l.fav.push(id); else l.fav.splice(i,1); }); }
+  if(b.dataset.ed){ edOpen(+b.dataset.ed); return; }
+  if(b.dataset.ren){
+    const id=+b.dataset.ren, s=STRUCTS.find(x=>x.id===id);
+    const v=prompt('この店での呼び名（空にすると元の名前に戻ります）', sName(s)); if(v===null) return;
+    saveLib(l=>{ if(s.own){ if(v.trim()) l.custom[id].name=v.trim(); return; } if(v.trim()&&v.trim()!==s.name) l.names[id]=v.trim(); else delete l.names[id]; },'名前を変えました');
+  }
+  if(b.dataset.use){
+    const s=STRUCTS.find(x=>x.id===+b.dataset.use);
+    const started=T&&!(C.waiting(T)&&T.paused);
+    if(started&&!confirm('大会はもう始まっています。今のレベルのまま、この先の段だけ「'+sName(s)+'」に替えますか？')) return;
+    act((st)=>{ if(C.waiting(st)&&st.paused){ st.startStack=0; st.reentryStack=0; st.addonChips=0; C.loadStructure(st,s); } else C.changeStructure(st,s); st.structureName=sName(s); });
+    $('shLib').classList.remove('on'); toast('「'+sName(s)+'」にしました');
+  }
+};
+
 /* ===== 起動 ===== */
 $('timerId').onchange=e=>setId(e.target.value);
 fetch('data/structures-ueno.json').then(r=>r.json()).then(d=>{
-  STRUCTS=d.structures;
-  $('fStruct').innerHTML=STRUCTS.map(s=>`<option value="${s.id}">${s.name.replace(/</g,'&lt;')}（${C.num(s.stack)}点）</option>`).join('');
+  BASE=d.structures; mergeLib();
+  fillStructSelect();
   setId(ID);
   TimerSync.watch(()=>ID, st=>{ if(st){ T=C.ensure(st); renderLevels(); render(); } else createBlank(); });
 });
