@@ -260,11 +260,12 @@ function startNews(){
 
 /* ===== 音と読み上げ（Poker Club の「効果音／音声」と同じ）=====
    T.sound: 'off' | 'beep'（効果音）| 'voice'（効果音＋読み上げ）
-   鳴らす時：ブラインドが上がった時（ポーンポーン）・ブレイクに入った時と終わる1分前（カンカン）。?mute=1 で無音（確かめ用） */
+   鳴らす時：段が変わる10秒前と5秒前（ポーン）→ ブラインドが上がった時・ブレイクに入った時（重い金属の音）。
+   読み上げありの時だけ、終わる1分前に「あと1分です」。?mute=1 で無音（確かめ用） */
 const MUTE=q.get('mute')==='1';
-let lastSlot=null, warned=-1;
-// 音は sound.js（ブラインドが上がる＝ポーンポーン、ブレイク・1分前＝カンカン。種類は管理画面で選ぶ）
-function ring(kind){ if(!MUTE && window.CasaSound) CasaSound.play(kind, kind==='up'?T.soundUp:T.soundKan); }
+let lastSlot=null, warned=-1, pre10=-1, pre5=-1;
+// 音は sound.js（'hit'＝上がる・ブレイク、'pre'＝10秒前・5秒前。種類は管理画面で選ぶ）
+function ring(kind){ if(!MUTE && window.CasaSound) CasaSound.play(kind, kind==='hit'?T.soundHit:T.soundPre); }
 function say(text){
   if(MUTE||!window.speechSynthesis) return;
   const u=new SpeechSynthesisUtterance(text); u.lang='ja-JP'; u.rate=1;
@@ -274,7 +275,7 @@ const yomi=n=>String(n);
 function announce(now){
   const mode=T.sound||'beep'; const i=T.slot;
   if(lastSlot!==null && i!==lastSlot && !T.paused && mode!=='off'){
-    ring(C.isBrk(T,i)?'kan':'up');
+    ring('hit');
     if(mode==='voice') setTimeout(()=>{
       const r=T.levels[i];
       if(C.isBrk(T,i)) say('ブレイクです。'+(r[6]||'')+'分間の休憩です');
@@ -284,8 +285,13 @@ function announce(now){
   // 1分前
   const left=C.left(T,now);
   if(!T.paused && mode!=='off' && left<=60e3 && left>59e3 && warned!==i && !C.waiting(T)){
-    warned=i; ring('kan');
+    warned=i;
     if(mode==='voice') setTimeout(()=>say(C.isBrk(T,i)?'ブレイク終了まで、あと1分です':'このレベル終了まで、あと1分です'),500);
+  }
+  // 10秒前・5秒前（止まっている時は鳴らさない。時間を大きく動かした時は窓の外なので鳴らない）
+  if(!T.paused && mode!=='off'){
+    if(left<=10e3 && left>9e3 && pre10!==i){ pre10=i; ring('pre'); }
+    if(left<=5e3 && left>4e3 && pre5!==i){ pre5=i; ring('pre'); }
   }
   lastSlot=i;
 }
