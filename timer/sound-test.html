@@ -21,10 +21,10 @@
 <h1>音の組み合わせ</h1>
 <p>場面ごとに好きな音を押して選びます（押すと鳴ります）。最後に「通しで聞く」。</p>
 <div id="roles"></div>
-<div class="seq"><button id="seq">▶ 通しで聞く（約12秒）</button><span id="combo"></span></div>
+<div class="seq"><button id="seq">▶ 通し：ブラインドが上がる</button><button id="seqB">▶ 通し：ブレイクに入る</button><span id="combo"></span></div>
 <script src="sound.js"></script>
 <script>
-const ROLES=[['pre10','10秒前'],['pre5','5秒前'],['hit','ブラインドが上がる・ブレイクに入る']];
+const ROLES=[['pre10','10秒前'],['pre5','5秒前'],['hit','ブラインドが上がる'],['brk','ブレイクに入る']];
 const pick={...CasaSound.DEFAULT};
 const box=document.getElementById('roles');
 function combo(){ document.getElementById('combo').textContent=ROLES.map(([r,n])=>n+'：'+CasaSound.SOUNDS[pick[r]].name).join('　／　'); }
@@ -39,6 +39,7 @@ for(const [role,label] of ROLES){
 }
 combo();
 document.getElementById('seq').onclick=()=>{ CasaSound.play(pick.pre10); setTimeout(()=>CasaSound.play(pick.pre5),5000); setTimeout(()=>CasaSound.play(pick.hit),10000); };
+document.getElementById('seqB').onclick=()=>{ CasaSound.play(pick.pre10); setTimeout(()=>CasaSound.play(pick.pre5),5000); setTimeout(()=>CasaSound.play(pick.brk),10000); };
 </script>
 </body>
 </html>
