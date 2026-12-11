@@ -10,6 +10,7 @@
   let unlocked = false;
   // 画面に触れた時に呼ぶ。ブラウザは「触れた時に音を出し始めた」ページにだけ、あとから音を出させる
   S.unlock = (chime) => {
+    const H = host(); if (H) return H.unlock(chime);
     try {
       const a = ac();
       const b = a.createBuffer(1, 1, 22050), src = a.createBufferSource(); src.buffer = b; src.connect(a.destination); src.start(0);
@@ -24,7 +25,7 @@
     } catch (e) {}
   };
   // 音を出せる状態か（テレビの「タップで音を出す」の印に使う）
-  S.ready = () => !!(AC && AC.state === 'running');
+  S.ready = () => { const H = host(); return H ? H.ready() : !!(AC && AC.state === 'running'); };
 
   // 1音: parts = [倍率, 強さ, 減りの長さの倍率]
   function tone(t0, f, parts, decay, vol, out){
@@ -73,7 +74,10 @@
   // 前の形（hit/pre の a〜c）で保存された大会も鳴るように
   const OLD = { hit: { a: 'kane', b: 'tetsu', c: 'dora' }, pre: { a: 'pon', b: 'ponlo', c: 'pon2' } };
   S.SOUNDS = SOUNDS;
+  // 管理画面の中の見本のテレビは、管理画面の音を借りて鳴らす（ブラウザは「触れた画面」にしか音を許さないため）
+  const host = () => { try { return window.parent !== window && window.parent.CasaSound && window.parent.CasaSound.host ? window.parent.CasaSound : null; } catch (e) { return null; } };
   S.play = function(id){
+    const H = host(); if (H) return H.play(id);
     try { (SOUNDS[id] || SOUNDS.pon).run(ac().currentTime + 0.05); } catch (e) {}
   };
   // 大会の設定から、その場面の音を決める
