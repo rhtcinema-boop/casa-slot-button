@@ -1,6 +1,6 @@
 /* casa TIMER の音（音のファイルは使わず、その場で作る）
    2026-12-12 オーナー: 「ブラインドが上がる・ブレイクに入る時は、もっと金属感のある重い音」「ブラインドが上がる10秒前と5秒前の2回（ポーン）」
-   CasaSound.play(音の名前)、CasaSound.pick(大会, 'pre10'|'pre5'|'hit') でその場面の音の名前 */
+   CasaSound.play(音の名前)、CasaSound.pick(大会, 'pre10'|'pre5'|'hit'|'brk') でその場面の音の名前 */
 (function(){
   const S = {};
   let AC = null;
@@ -42,10 +42,15 @@
     dora:  { name: 'ゴーン（ドラ・いちばん重い）',   run: t => { strike(t, 0.3, 1800); tone(t, 196, GONG, 4.0, 0.3); } },
     pon:   { name: 'ポーン（澄んだ音）',          run: t => { tone(t, 880, PON, 0.9, 0.45); } },
     ponlo: { name: 'ポーン（低め）',              run: t => { tone(t, 659, PON, 1.0, 0.5); } },
-    pon2:  { name: 'ポン（金属っぽく短い）',        run: t => { strike(t, 0.2, 4000); tone(t, 988, ANVIL, 0.5, 0.35); } }
+    pon2:  { name: 'ポン（金属っぽく短い）',        run: t => { pon2(t, 0.5); } },
+    // 2026-12-12 オーナーが決めた組み合わせ用: 上がる時「ポン」を速く2回、ブレイクに入る時「ポン」3回で3回目は長め
+    pon2x2: { name: 'ポンポン（速く2回）',          run: t => { pon2(t, 0.45); pon2(t + 0.17, 0.5); } },
+    pon2x3: { name: 'ポンポンポーン（3回・最後長め）', run: t => { pon2(t, 0.45); pon2(t + 0.22, 0.45); pon2(t + 0.44, 1.6); } }
   };
+  function pon2(t, len){ strike(t, 0.2, 4000); tone(t, 988, ANVIL, len, 0.3); }
   // 場面ごとの最初の値
-  S.DEFAULT = { pre10: 'pon', pre5: 'pon', hit: 'kane' };
+  // 2026-12-12 オーナー決定: 10秒前・5秒前＝ポーン（低め）1回ずつ／上がる＝ポン速く2回／ブレイクに入る＝ポン3回（3回目長め）
+  S.DEFAULT = { pre10: 'ponlo', pre5: 'ponlo', hit: 'pon2x2', brk: 'pon2x3' };
   // 前の形（hit/pre の a〜c）で保存された大会も鳴るように
   const OLD = { hit: { a: 'kane', b: 'tetsu', c: 'dora' }, pre: { a: 'pon', b: 'ponlo', c: 'pon2' } };
   S.SOUNDS = SOUNDS;
@@ -56,8 +61,8 @@
   S.pick = function(T, role){
     const v = T && T.snd && T.snd[role];
     if (SOUNDS[v]) return v;
-    if (role === 'hit' && T && T.soundHit) return OLD.hit[T.soundHit] || S.DEFAULT.hit;
-    if (role !== 'hit' && T && T.soundPre) return OLD.pre[T.soundPre] || S.DEFAULT[role];
+    if ((role === 'hit' || role === 'brk') && T && T.soundHit) return OLD.hit[T.soundHit] || S.DEFAULT[role];
+    if (role.startsWith('pre') && T && T.soundPre) return OLD.pre[T.soundPre] || S.DEFAULT[role];
     return S.DEFAULT[role];
   };
   window.CasaSound = S;
