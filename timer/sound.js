@@ -1,38 +1,50 @@
-/* casa TIMER の音（2026-12-12 オーナー「Fans はカンカン、ブラインドが上がる時はポーンポーン」）。
-   音のファイルは使わず、その場で作る。種類ごとに案を数個持ち、店で選べる（T.soundSet）。
-   CasaSound.play(kind, set)  kind: 'up'（ブラインドが上がる）| 'kan'（ブレイク・1分前） */
+/* casa TIMER の音（音のファイルは使わず、その場で作る）
+   2026-12-12 オーナー: 「ブラインドが上がる・ブレイクに入る時は、もっと金属感のある重い音」「ブラインドが上がる10秒前と5秒前の2回（ポーン）」
+   CasaSound.play(kind, set)  kind: 'hit'（ブラインドが上がる・ブレイクに入る）| 'pre'（10秒前・5秒前） */
 (function(){
   const S = {};
   let AC = null;
-  const ac = () => { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume(); return AC; };
+  const ac = () => { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended' && AC.resume) AC.resume(); return AC; };
   S.unlock = () => { try { ac(); } catch (e) {} };
 
-  // 1音: 周波数の並び（倍率と強さ）、立ち上がり、減り方
-  function tone(t0, f, parts, decay, vol){
-    const a = ac(), out = a.createGain(); out.gain.value = vol; out.connect(a.destination);
+  // 1音: parts = [倍率, 強さ, 減りの長さの倍率]
+  function tone(t0, f, parts, decay, vol, out){
+    const a = ac(), bus = a.createGain(); bus.gain.value = vol; bus.connect(out || a.destination);
     parts.forEach(([mul, amp, dk]) => {
       const o = a.createOscillator(), g = a.createGain(); o.type = 'sine'; o.frequency.value = f * mul;
-      o.connect(g); g.connect(out);
+      o.connect(g); g.connect(bus);
       const d = decay * (dk || 1);
-      g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(amp, t0 + 0.004);
+      g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(amp, t0 + 0.003);
       g.gain.exponentialRampToValueAtTime(0.0001, t0 + d); o.start(t0); o.stop(t0 + d + 0.05);
     });
   }
-  // 金物を打った「カン」: 倍音がずれた高めの音を短く
-  const KAN = [[1, 1, 1], [2.76, 0.5, 0.6], [5.4, 0.25, 0.35], [8.9, 0.12, 0.2]];
-  // チャイムの「ポーン」: きれいな倍音で長く伸びる
+  // 打った瞬間の「カッ」: ごく短い雑音を高い所だけ通す
+  function strike(t0, vol, hz){
+    const a = ac(), n = Math.floor(a.sampleRate * 0.03), b = a.createBuffer(1, n, a.sampleRate), d = b.getChannelData(0);
+    for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 3);
+    const s = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain();
+    s.buffer = b; f.type = 'bandpass'; f.frequency.value = hz || 3200; f.Q.value = 1.2; g.gain.value = vol;
+    s.connect(f); f.connect(g); g.connect(a.destination); s.start(t0);
+  }
+  // 鐘（重い）: 低いうなり＋ずれた倍音。長く響く
+  const BELL = [[0.5, 0.55, 1.4], [1, 1, 1], [1.19, 0.45, 0.8], [1.5, 0.35, 0.7], [2, 0.4, 0.6], [2.74, 0.3, 0.45], [3.76, 0.18, 0.3], [5.4, 0.1, 0.18]];
+  // 金床・鉄板: 高めの倍音が強く、金属の当たりがはっきり
+  const ANVIL = [[1, 1, 1], [2.32, 0.7, 0.7], [4.25, 0.45, 0.45], [6.63, 0.3, 0.3], [9.38, 0.18, 0.2], [0.5, 0.3, 1.2]];
+  // ドラ: 低く、倍音が多くて濁る
+  const GONG = [[1, 1, 1], [1.52, 0.6, 0.9], [2.02, 0.5, 0.8], [2.55, 0.4, 0.7], [3.1, 0.3, 0.6], [3.9, 0.22, 0.5], [4.7, 0.15, 0.4]];
+  // チャイム（ポーン）: きれいな倍音
   const PON = [[1, 1, 1], [2, 0.25, 0.7], [3, 0.08, 0.4]];
 
   const SETS = {
-    up: {
-      a: { name: 'ポーン ポーン（同じ高さ）', run: t => { tone(t, 784, PON, 1.6, 0.5); tone(t + 0.75, 784, PON, 1.8, 0.5); } },
-      b: { name: 'ポーン ポーン（上がる）',   run: t => { tone(t, 659, PON, 1.4, 0.5); tone(t + 0.6, 880, PON, 1.9, 0.5); } },
-      c: { name: 'ポーン ポーン（低め・長め）', run: t => { tone(t, 523, PON, 2.2, 0.55); tone(t + 0.9, 523, PON, 2.6, 0.55); } }
+    hit: {
+      a: { name: 'カーン（重い鐘）',         run: t => { strike(t, 0.35, 2500); tone(t, 392, BELL, 3.2, 0.33); } },
+      b: { name: 'カーン カーン（鉄を2回）',   run: t => { [0, 0.55].forEach(d => { strike(t + d, 0.4, 3500); tone(t + d, 330, ANVIL, 1.6, 0.34); }); } },
+      c: { name: 'ゴーン（ドラ・いちばん重い）', run: t => { strike(t, 0.3, 1800); tone(t, 196, GONG, 4.0, 0.3); } }
     },
-    kan: {
-      a: { name: 'カン カン',          run: t => { tone(t, 1250, KAN, 0.45, 0.45); tone(t + 0.28, 1250, KAN, 0.55, 0.45); } },
-      b: { name: 'カンカンカン（速め）', run: t => { [0, 0.18, 0.36].forEach(d => tone(t + d, 1400, KAN, 0.35, 0.4)); } },
-      c: { name: 'カーン カーン（低め・響く）', run: t => { tone(t, 950, KAN, 0.9, 0.5); tone(t + 0.45, 950, KAN, 1.1, 0.5); } }
+    pre: {
+      a: { name: 'ポーン（澄んだ音）',   run: t => { tone(t, 880, PON, 0.9, 0.45); } },
+      b: { name: 'ポーン（低め）',       run: t => { tone(t, 659, PON, 1.0, 0.5); } },
+      c: { name: 'ポン（金属っぽく短い）', run: t => { strike(t, 0.2, 4000); tone(t, 988, ANVIL, 0.5, 0.35); } }
     }
   };
   S.SETS = SETS;
