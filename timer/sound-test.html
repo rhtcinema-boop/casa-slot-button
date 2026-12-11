@@ -3,35 +3,42 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>casa TIMER 音の聞き比べ</title>
+<title>casa TIMER 音の組み合わせ</title>
 <style>
-  body{margin:0;font-family:-apple-system,"Hiragino Sans",sans-serif;background:#f4f4f6;color:#111;padding:20px}
+  body{margin:0;font-family:-apple-system,"Hiragino Sans",sans-serif;background:#f4f4f6;color:#111;padding:20px;max-width:900px}
   h1{font-size:20px;margin:0 0 4px}
-  p{color:#666;font-size:14px;margin:0 0 16px}
-  h2{font-size:15px;margin:22px 0 8px}
-  .row{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
-  button{height:64px;border:0;border-radius:14px;background:#fff;font-size:16px;font-weight:700;box-shadow:0 1px 2px #0001;text-align:left;padding:0 16px}
-  button b{display:inline-block;width:26px;color:#999}
-  button:active{background:#ffe9a8}
+  p{color:#666;font-size:14px;margin:0 0 12px}
+  h2{font-size:15px;margin:20px 0 8px}
+  .row{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px}
+  .row button{height:54px;border:2px solid transparent;border-radius:12px;background:#fff;font-size:15px;font-weight:700;box-shadow:0 1px 2px #0001;text-align:left;padding:0 14px}
+  .row button.on{border-color:#111;background:#fff3c4}
+  .seq{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:22px;padding:14px;background:#fff;border-radius:14px}
+  .seq button{height:54px;padding:0 20px;border:0;border-radius:12px;background:#111;color:#fff;font-size:16px;font-weight:800}
+  .seq span{font-size:14px;color:#333}
 </style>
 </head>
 <body>
-<h1>音の聞き比べ</h1>
-<p>押すと鳴ります。最後に押した物が「通しで」に使われます。気に入った記号（例：上がる b・10秒前 a）を教えてください。</p>
-<h2>ブラインドが上がる時・ブレイクに入る時</h2><div class="row" id="hit"></div>
-<h2>上がる10秒前・5秒前</h2><div class="row" id="pre"></div>
-<h2>通しで（10秒前→5秒前→上がる）</h2><div class="row"><button id="seq"><b>▶</b>選んだ組み合わせで通す（約12秒）</button></div>
+<h1>音の組み合わせ</h1>
+<p>場面ごとに好きな音を押して選びます（押すと鳴ります）。最後に「通しで聞く」。</p>
+<div id="roles"></div>
+<div class="seq"><button id="seq">▶ 通しで聞く（約12秒）</button><span id="combo"></span></div>
 <script src="sound.js"></script>
 <script>
-const pick={hit:'a',pre:'a'};
-for (const kind of ['hit','pre']) {
-  const box = document.getElementById(kind);
-  for (const [k, v] of Object.entries(CasaSound.SETS[kind])) {
-    const b = document.createElement('button'); b.innerHTML = '<b>' + k + '</b>' + v.name;
-    b.onclick = () => { pick[kind]=k; CasaSound.play(kind, k); }; box.appendChild(b);
+const ROLES=[['pre10','10秒前'],['pre5','5秒前'],['hit','ブラインドが上がる・ブレイクに入る']];
+const pick={...CasaSound.DEFAULT};
+const box=document.getElementById('roles');
+function combo(){ document.getElementById('combo').textContent=ROLES.map(([r,n])=>n+'：'+CasaSound.SOUNDS[pick[r]].name).join('　／　'); }
+for(const [role,label] of ROLES){
+  const h=document.createElement('h2'); h.textContent=label; box.appendChild(h);
+  const row=document.createElement('div'); row.className='row'; box.appendChild(row);
+  for(const [id,s] of Object.entries(CasaSound.SOUNDS)){
+    const b=document.createElement('button'); b.textContent=s.name; b.className=pick[role]===id?'on':'';
+    b.onclick=()=>{ pick[role]=id; row.querySelectorAll('button').forEach(x=>x.className=x===b?'on':''); CasaSound.play(id); combo(); };
+    row.appendChild(b);
   }
 }
-document.getElementById('seq').onclick=()=>{ CasaSound.play('pre',pick.pre); setTimeout(()=>CasaSound.play('pre',pick.pre),5000); setTimeout(()=>CasaSound.play('hit',pick.hit),10000); };
+combo();
+document.getElementById('seq').onclick=()=>{ CasaSound.play(pick.pre10); setTimeout(()=>CasaSound.play(pick.pre5),5000); setTimeout(()=>CasaSound.play(pick.hit),10000); };
 </script>
 </body>
 </html>
