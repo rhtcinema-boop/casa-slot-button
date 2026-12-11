@@ -87,6 +87,8 @@
   /* 通信が切れている間だけ、右下に小さく（時計は回り続ける） */
   #offline{position:absolute;right:16px;bottom:14px;font-size:20px;font-weight:700;color:#888;display:none}
   #offline.on{display:block}
+  #sndLock{position:absolute;left:16px;bottom:14px;font-size:22px;font-weight:700;color:#fff;background:#c0392b;padding:6px 14px;border-radius:8px;display:none}
+  #sndLock.on{display:block}
   /* ブレイク中 */
   #stage.break #clock .t{color:var(--label)}
 
@@ -177,6 +179,7 @@
 
   <div id="news" class="jp"></div>
   <div id="offline">OFFLINE</div>
+  <div id="sndLock">🔇 画面をタップすると音が出ます</div>
 </div>
 
 <script>if('serviceWorker' in navigator && location.protocol!=='file:') navigator.serviceWorker.register('sw.js').catch(()=>{});</script>
@@ -359,8 +362,12 @@ if(q.get('demo')){
 // どこかで計算が失敗しても時計は止めない。続けて失敗する時だけ開き直す
 let bad=0;
 setInterval(()=>{ try{ tick(); bad=0; }catch(e){ console.warn('tick',e); if(++bad>40) location.reload(); } },250);
-addEventListener('pointerdown',()=>window.CasaSound&&CasaSound.unlock());
-addEventListener('keydown',()=>window.CasaSound&&CasaSound.unlock());
+// 音の許可: 画面に触れる（リモコンのボタンでも可）まで、ブラウザは音を出させない。出せない間は左下に印を出す
+function unlockSound(){ if(!window.CasaSound) return; const was=CasaSound.ready(); CasaSound.unlock(was?null:'ponlo'); setTimeout(showLock,300); }
+function showLock(){ const off=MUTE||!T||(T.sound==='off')||!window.CasaSound||CasaSound.ready(); $('sndLock').classList.toggle('on',!off); }
+addEventListener('pointerdown',unlockSound);
+addEventListener('keydown',unlockSound);
+setInterval(showLock,1000);
 if(TimerSync.onOnline) TimerSync.onOnline(on=>$('offline').classList.toggle('on',!on));
 </script>
 </body>
