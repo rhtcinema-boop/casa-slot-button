@@ -263,7 +263,7 @@
   R.badStore = () => '<div class="scr mid">' + LOGO + '<p class="lead">' + esc(TX.badStore) + '</p></div>';
   /* 起動（2026-10-28）: bet.html に最初から入っている画面と同じ形（ロゴを大きく・読み込み中…）。時間がかかったら知らせと「読み込み直す」 */
   let bootSlow = false;
-  R.boot = () => stopNote() ? stopBox(stopNote()) : '<div class="scr mid splash" data-slow="' + bootSlow + '"><h1 class="logo-h1"><img src="../art/logo-3d/B/lockup-3d-B-casaWhite.svg" width="280" height="91" alt="casa DERBY" draggable="false"></h1><p class="lead" role="status">' + esc(TX.loading) + '</p>' +
+  R.boot = () => '<div class="scr mid splash" data-slow="' + bootSlow + '"><h1 class="logo-h1"><img src="../art/logo-3d/B/lockup-3d-B-casaWhite.svg" width="280" height="91" alt="casa DERBY" draggable="false"></h1><p class="lead" role="status">' + esc(TX.loading) + '</p>' +
     (bootSlow ? '<p class="slow">' + esc(TX.bootSlow) + '</p><button class="btn ghost" data-act="reload">' + esc(TX.reload) + '</button>' : '') + '</div>';
 
   /* 準備中（2026-10-28）: 作ってあるレース（st.current）が無く、時刻表の次のレースの投票の始まりを過ぎている＝進行役のテレビがまだ作っていない。
@@ -276,10 +276,7 @@
     return open > n ? '' : n - open > 180000 ? 'late' : 'prep';
   }
   /* ① 待ち: 次のレースは 21:00・投票は 20:57 から・残り */
-  const stopNote = () => (C && C.usage && C.usage.stopNote) || null; // 停止中の案内（2026-12-12。文と再開の時刻は v2/client-firestore.js の USAGE.TXT_STOP）
-  const stopBox = (sn) => '<div class="scr mid">' + unpaidNote() + '<div class="waitbox"><p class="wk">' + esc(sn.text) + '</p></div></div>'; // 型: 待ち画面の「本日のレースは終わりました」と同じ枠
   R.wait = () => {
-    { const sn = stopNote(); if (sn) return stopBox(sn); }
     const c = st && st.current, nx = c || ((st && st.upcoming) || []).filter((x) => x.at > now() && canVote(x))[0] || null; // この店が投票できるレースだけ（2026-10-26）
     if (!nx) return '<div class="scr mid">' + unpaidNote() + watchNote() + '<div class="waitbox"><p class="wk">' + esc(TX.dayOver) + '</p></div>' + bb('wait') + bigCard() + todayRow() + '</div>';
     const open = nx.openAt || nx.at;
@@ -805,7 +802,6 @@
       go(want); lastSig = sigOf(); return;
     }
     if (my) { my = null; resubscribe(); }
-    if (stopNote()) { if (screen !== 'wait') go('wait'); else draw(); return; } // 停止（2026-12-12）: 自分の票を見ている画面（上）のほかは、待ち画面に案内を出す（受付・予想の画面へ進めない）
     const c = st.current, sg = c ? stageOf(c) : null;
     if (sg === 'vote') {
       if (draft && draft.raceId === c.id && ['entry', 'pick', 'confirm'].indexOf(screen) >= 0) return drawTop();
@@ -989,7 +985,7 @@
      予想ごとに番号（intent）を付ける: 送っている途中に選び直したら、前の送信が終わるのを待ってから新しい予想を送る（古い送信があとから上書きしない）。古い予想の返事は使わない。
      最新の状況がまだ届いていない（覚えていた状態で開いた）ときは、届くのを待ってから、そのレースがまだ投票中か確かめて送る。 */
   const RETRY_MS = [800, 1600, 3200], SEND_WAIT_MS = 20000, RESEND_EVERY_MS = 15000;
-  const retryable = (e) => !e || !e.status || ([502, 503, 504].indexOf(e.status) >= 0 && e.code !== 'usage_stop' /* 停止（2026-12-12）: 送り直さない */);
+  const retryable = (e) => !e || !e.status || [502, 503, 504].indexOf(e.status) >= 0;
   const closeAtOf = (d) => { const c = st && st.current; if (c && c.id === d.raceId) return c.closeAt; if (my && my.race && my.race.id === d.raceId) return my.race.closeAt; return Infinity; };
   const onConfirm = (d) => draft === d && screen === 'confirm';
   const argsOf = (d) => ({ raceId: d.raceId, bill: d.bill, nick: d.nick, first: d.first, second: d.second, n: d.n === 2 ? 2 : undefined, stamp: d.n === 2 && d.stamp ? true : undefined, ask: d.n === 2 && d.ask ? true : undefined });
@@ -1200,9 +1196,7 @@
     if (screen === 'wait') { const pk = prepKey(); if (pk !== lastPrep) { const was = lastPrep; lastPrep = pk; draw(); if (pk && !was) refreshState(); } } // 準備中に入った・3 分たった・レースが届いた（2026-10-28）
     drawTop();
     { const w = watchOk(); if (w !== lastWok) { lastWok = w; if (!w && $('watchOv')) closeWatch(false); else { lastSig = ''; route(); } } } // 観戦の休止・再開（2026-11-25）
-    { const s = !!stopNote(); if (s !== lastStopN) { lastStopN = s; lastSig = ''; route(); } } // 停止に入った・明けた（2026-12-12）: 案内を出す
   }, 1000);
-  let lastStopN = false;
   // 通知が届かない環境の保険
   /* 2026-11-14 Firestore の無料枠（読み取り 1 日 5 万回）を超えて 14:10 からレースが作れなくなった: 保険の読み直しを 6 秒 → 30 秒に（票・状態は見張りで届く）。送れなかった投票の送り直しは 6 秒のまま */
   let insN = 0;
