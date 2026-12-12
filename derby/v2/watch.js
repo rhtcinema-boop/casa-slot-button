@@ -123,7 +123,6 @@
   const endOf = (r) => r.endAt || (r.revealAt ? r.revealAt + 300000 : (r.closeAt || 0) + 15 * 60000);
   let focus = null, loginErr = false, ever = false;
   function pickFocus() {
-    if (C && C.usage && C.usage.stopNote) return { why: 'stop' }; // 停止中の案内（2026-12-12）
     const S = D.state, t = D.now(); if (!S) return { why: loginErr ? 'login' : 'load' };
     const ph = D.phase, view = D.race, tv = D.tv || {};
     const L = [S.live, (ph === 'live' || ph === 'result') ? view : null, tv.resultRace, S.open && t < S.open.closeAt ? S.open : null, S.last && S.last.revealAt && t < endOf(S.last) ? S.last : null];
@@ -175,7 +174,7 @@
   const celeDone = {};
   function setHtml(id, key, html) { if (last[key] === html) return false; last[key] = html; $(id).innerHTML = html; return true; }
   function lock(why) {
-    const t = why === 'stop' ? [((C && C.usage && C.usage.stopNote) || {}).text || '', ''] /* 文は USAGE.TXT_STOP */ : why === 'nogl' ? [TX.noGl, TX.noGlSub] : why === 'load' ? [TX.loading, ''] : why === 'login' ? [TX.login, TX.loginSub] : why === 'over' ? [TX.over, TX.overSub] : [TX.noVote, TX.noVoteSub];
+    const t = why === 'nogl' ? [TX.noGl, TX.noGlSub] : why === 'load' ? [TX.loading, ''] : why === 'login' ? [TX.login, TX.loginSub] : why === 'over' ? [TX.over, TX.overSub] : [TX.noVote, TX.noVoteSub];
     const k = why + '|' + t[0];
     if (last.lock !== k) { last.lock = k; $('wLockT').textContent = t[0]; $('wLockS').textContent = t[1]; (function (e) { /* 2026-12-01 折れ方: 文を句読点の切れ目ごとに span で包み、まとまりの途中で折らない（前は「…テレビと同／じ画面で」）。見える文字は同じ・innerHTML は使わない */ const m = e.textContent.match(/[^、。]+[、。]*|[、。]+/g); if (!m || m.length < 2) return; e.textContent = ''; m.forEach(function (x) { const s = document.createElement('span'); s.textContent = x; e.appendChild(s); }); })($('wLockS')); $('wLock').dataset.why = why; $('wLock').classList.add('show'); document.getElementById('stage').classList.add('w-locked'); $('wMine').hidden = true; }
   }
