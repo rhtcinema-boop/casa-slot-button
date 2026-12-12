@@ -72,7 +72,8 @@
     KINDS: ['dec', 'tv', 'staff', 'phone', 'watch', 'admin'],
     /* ログインした人なら決まりが get を使わずに読める置き場（進行役のテレビがここを読むときは決まりの中の読み取りが無い） */
     PUB: { derbyLive: 1, derbyRaces: 1, derbyCounts: 1, derbyStores: 1, derbySchedule: 1, derbyLock: 1, derbyClock: 1, boatRaces: 1, boatLive: 1, boatCounts: 1 },
-    TXT_WATCH: '混み合っているため、観戦は休止中です' };
+    TXT_WATCH: '混み合っているため、観戦は休止中です',
+    TXT_HEAVY: '今日の読み取りが多いため、この集計は夕方まで読めません' };
   const LSQ = 'casa.derby.usage.q', LSD = 'casa.derby.usage.dev';
   let ptFmt = null;
   /* 太平洋時間の日付 'YYYY-MM-DD'（無料枠は太平洋時間の 0 時＝日本時間 17:00（夏は 16:00）にリセット） */
@@ -2083,6 +2084,13 @@
         return signed;
       };
       const wrap = (fn) => async (...a) => { await login(); try { return await fn(...a); } catch (e) { throw mapErr(e); } };
+      /* 重い集計の読み直しを減らす（2026-12-12。12/12 00:36〜00:44 に「スタンプ」の切り替え約 9 回で 39,500 回読み、無料枠が切れて競馬・ボートが止まった）:
+         ① 前の日までの終わったレース（done・void・取り消し）の票はもう変わらないので、この画面を開いている間は覚えて読み直さない（今日のレースは毎回読む）。
+         ② スタンプの一覧（derbyStamps）とレースの一覧は、同じ期間なら覚えた物を使う（o.fresh のときだけ読み直す）。
+         ③ 節約・最低限のとき（今日の読み取りが多い）は、票を読む集計（注意・スタンプ）を読まずに断る。読む前に今日の数を 1 件読んで確かめる */
+      const voteMemo = {}; let stampMemo = null;
+      async function votesOfRace(r, today) { if (voteMemo[r.id]) return voteMemo[r.id]; const list = (await db.collection(COL.votes).where('raceId', '==', r.id).get()).docs.map((d) => d.data()); if (r.day && r.day < today && (r.status === 'done' || r.status === 'void' || r.refunded)) voteMemo[r.id] = list; return list; }
+      async function heavyOk() { const t = now(), day = ptDay(t); let d; try { d = data(await doc(USAGE.COL, day).get()) || {}; } catch (e) { return; } /* 今日の数が読めない（古い決まり・電波）ときは止めない */ const m = usageModeOf(usageEstimate(d, uPending(day))); meter.see(m); if (m !== 'normal') throw E(503, 'usage_save', USAGE.TXT_HEAVY); }
       return {
         config: wrap(async () => {
           const [stores, pins, sc] = await Promise.all([getStores(true), db.collection(COL.pins).get(), secretConfig()]);
@@ -2287,10 +2295,11 @@
            読むのはマスターが今までも読めるものだけ: その期間のレース（day）→ 本物のレースの票（raceId ごと）・当たり（day）・ボーナスの印 derbyBonus（day）。
            端末 ID ＝ 票・当たり・印の owner（匿名ログインの uid）。画面には末尾 6 文字だけ */
         abuse: wrap(async (from, to, s) => {
-          const sc = await secretConfig(); to = to || Core.bizDate(now(), sc.tuning.dayStartHour); from = from || to;
+          await heavyOk();
+          const sc = await secretConfig(), today = Core.bizDate(now(), sc.tuning.dayStartHour); to = to || today; from = from || to;
           const rq = await db.collection(COL.races).where('day', '>=', from).where('day', '<=', to).get(), races = rq.docs.map((d) => d.data()).filter((r) => r && r.id);
           const votes = [];
-          for (const r of races) { if (r.test) continue; const vq = await db.collection(COL.votes).where('raceId', '==', r.id).get(); vq.docs.forEach((d) => votes.push(d.data())); }
+          for (const r of races) { if (r.test) continue; (await votesOfRace(r, today)).forEach((v) => votes.push(v)); }
           const pq = await db.collection(COL.payouts).where('day', '>=', from).where('day', '<=', to).get();
           let bonus = []; try { bonus = (await db.collection(COL.bonus).where('day', '>=', from).where('day', '<=', to).get()).docs.map((d) => d.data()); } catch (e) { bonus = []; } // 印が読めない（古いルール）ときは数えない
           return Core.abuseReport({ races: races.map((r) => ({ id: r.id, day: r.day, at: r.at, test: !!r.test })), votes, payouts: pq.docs.map((d) => d.data()), bonus, tuning: sc.tuning, from, to, store: s || null });
@@ -2304,13 +2313,16 @@
           list.sort((a, b) => b.at - a.at); return { asks: list };
         }),
         stampStats: wrap(async (o) => {
-          o = o || {}; const sc = await secretConfig(), T = sc.tuning, to = o.to || Core.bizDate(now(), T.dayStartHour);
+          await heavyOk();
+          o = o || {}; const sc = await secretConfig(), T = sc.tuning, today = Core.bizDate(now(), T.dayStartHour), to = o.to || today;
           const launch = o.launch || T.stampSince || Core.STAMP_LAUNCH, before = Math.max(1, Math.min(31, Number(o.before) || 7));
           const from = Core.bizDate(Date.parse(launch + 'T12:00:00+09:00') - before * Core.DAY, 0);
-          const rq = await db.collection(COL.races).where('day', '>=', from).where('day', '<=', to).get(), races = rq.docs.map((d) => d.data()).filter((r) => r && r.id && !r.test);
+          const key = from + '|' + to, memo = !o.fresh && stampMemo && stampMemo.key === key ? stampMemo : null;
+          const races = memo ? memo.races : (await db.collection(COL.races).where('day', '>=', from).where('day', '<=', to).get()).docs.map((d) => d.data()).filter((r) => r && r.id && !r.test);
           const votes = [];
-          for (let i = 0; i < races.length; i += 10) { const qs = await Promise.all(races.slice(i, i + 10).map((r) => db.collection(COL.votes).where('raceId', '==', r.id).get())); qs.forEach((q) => q.docs.forEach((d) => votes.push(d.data()))); }
-          let stamps = []; try { stamps = (await db.collection(COL.stamps).get()).docs.map((d) => Object.assign({ id: d.id }, d.data())); } catch (e) { stamps = []; }
+          for (let i = 0; i < races.length; i += 10) { const qs = await Promise.all(races.slice(i, i + 10).map((r) => votesOfRace(r, today))); qs.forEach((list) => list.forEach((v) => votes.push(v))); }
+          let stamps = []; if (memo) stamps = memo.stamps; else { try { stamps = (await db.collection(COL.stamps).get()).docs.map((d) => Object.assign({ id: d.id }, d.data())); } catch (e) { stamps = []; } }
+          stampMemo = { key, races, stamps };
           return Core.stampReport({ races: races.map((r) => ({ id: r.id, day: r.day, at: r.at, test: !!r.test, refunded: !!r.refunded, status: r.status, result: r.result || null })), votes, stamps, tuning: T, launch, before, to, day: o.day || to, store: o.store || null });
         }),
         logs: wrap(async (o) => {
