@@ -73,15 +73,7 @@
     /* ログインした人なら決まりが get を使わずに読める置き場（進行役のテレビがここを読むときは決まりの中の読み取りが無い） */
     PUB: { derbyLive: 1, derbyRaces: 1, derbyCounts: 1, derbyStores: 1, derbySchedule: 1, derbyLock: 1, derbyClock: 1, boatRaces: 1, boatLive: 1, boatCounts: 1 },
     TXT_WATCH: '混み合っているため、観戦は休止中です',
-    TXT_HEAVY: '今日の読み取りが多いため、この集計は夕方まで読めません',
-    /* 管理画面の 1 日の上限（2026-12-12 オーナー決定「管理 5,000」）: 超えたら集計など重い読み取りだけ断る（今日のレース・テレビの操作・設定の保存は続けられる）。ふだんの管理画面は 1 日 0〜1,100 回 */
-    ADMIN_CAP: 5000, TXT_ADMIN: '管理画面の今日の読み取りが上限に達したため、この集計は夕方まで読めません' };
-  /* 停止（2026-12-12 オーナー決定「合計 45,000 回で停止」）: 推定 4.5 万回以上 ＝ 'stop'。スマホ・観戦・スタッフ・ほかのテレビは読まない（下の gate ＝ 読む前に断る）・見張りも外す。投票も断る。
-     進行役・予備（exempt）と管理画面（別の上限 ADMIN_CAP）は止めない ＝ 途中のレースの発表と当たりの片付けは進む。枠が戻る太平洋時間 0 時（日本時間 17:00）まで。
-     止まった端末は、モードの載っている書類 1 件を 15 分に 1 回だけ読み（PROBE_MS）、停止でなくなったら・太平洋時間の日付が変わって 6 分たったら（DAY_WAIT_MS。進行役は 5 分ごとに決め直す）ページを読み込み直す。
-     1 台の上限（CAPS）も同じ入口で読む前に断る。自分で押した操作（投票・受け取り など。下の act）とその直後 15 秒（ACT_GRACE_MS ＝ 投票のあとの見張りの付け直し）は通す。
-     PASS ＝ テレビが「進行役に選ばれたか」を知るための置き場（止めると、停止中に読み込み直した進行役が戻れない） */
-  USAGE.STOP_AT = 45000; USAGE.PROBE_MS = 15 * 60000; USAGE.DAY_WAIT_MS = 6 * 60000; USAGE.ACT_GRACE_MS = 15000; USAGE.CAP_SLACK_MS = 5000; /* 上限の前に読み始めた操作は、途中で上限を超えても終わりまで通す（最後に通した読み取りから 5 秒） */ /* 停止中の案内（2026-12-12。仮の文。文面と見た目はオーナーが写真で決める）: {t} ＝ 枠が戻る時刻（太平洋時間 0 時を日本時間で。冬 17:00・夏 16:00。下の usageResetAt）。2 つに分けてあるのはテレビの待ち画面（小さい行＋大きい行）のため。スマホは 1 行につなぐ */ USAGE.TXT_STOP = ['本日の受付は', '{t} に再開します']; USAGE.TXT_CAP = '混み合っているため、休止中です'; /* 1 台の上限で断ったとき */ USAGE.PASS = { derbyTvs: 1, derbyDeciders: 1 };
+    TXT_HEAVY: '今日の読み取りが多いため、この集計は夕方まで読めません' };
   const LSQ = 'casa.derby.usage.q', LSD = 'casa.derby.usage.dev';
   let ptFmt = null;
   /* 太平洋時間の日付 'YYYY-MM-DD'（無料枠は太平洋時間の 0 時＝日本時間 17:00（夏は 16:00）にリセット） */
@@ -92,8 +84,8 @@
   /* 推定（報告の式）: 推定 ＝ ⌈(r ＋ e ＋ この端末のまだ送っていない分) × 1.03⌉ ＋ 300。
      r ＝ 端末が数えて送った読み取り・e ＝ 決まりの中の読み取りの見込み・3% と 300 ＝ ほかの端末のまだ送っていない分（1 台 100 回まで）と数えられない読み取りの余り */
   function usageEstimate(d, pend) { d = d || {}; const base = (Number(d.r) || 0) + (Number(d.e) || 0) + (Number(pend) || 0); return Math.ceil(base * 1.03) + 300; }
-  const usageModeOf = (est) => (est >= USAGE.STOP_AT ? 'stop' : est >= USAGE.MIN_AT ? 'min' : est >= USAGE.SAVE_AT ? 'save' : 'normal');
-  const modeNorm = (v) => (v === 'save' || v === 'min' || v === 'stop' ? v : 'normal');
+  const usageModeOf = (est) => (est >= USAGE.MIN_AT ? 'min' : est >= USAGE.SAVE_AT ? 'save' : 'normal');
+  const modeNorm = (v) => (v === 'save' || v === 'min' ? v : 'normal');
   /* 決まりの中の読み取りの見込み（1 回の頼みごと。v2/firestore.prod.rules の get/exists の数から）:
      進行役のテレビ（dec）: 書き込み 1（isDecider の derbyDeciders）・決める係だけが読める置き場の読み 1。スマホ: 書き込み 4（票のレース・1 票目・端末・印）。スタッフ: 書き込み 2（derbyStaff・derbyPins）・当たりと記録の読み 2。
      時刻合わせ（derbyClock）・この合計の書類（derbyUsage）の書き込みは 0 */
@@ -106,25 +98,6 @@
   }
   // ---- 端末の中の置き場（localStorage。使えなければ null） ----
   const UQ = { mem: {}, devMem: null, noLs: false, writer: null, busy: false, failAt: 0, timer: null, now: () => Date.now() };
-  /* 読む前に断る（2026-12-12）: 既存の E(503, …) と同じ形。code ＝ 'usage_stop'（停止）／'usage_cap'（1 台の上限） */
-  /* 次に枠が戻る時刻（太平洋時間の日付が変わる時）を日本時間の 'HH:MM' で（計算で出す。夏時間も合う） */
-  let resetMemo = null;
-  function usageResetAt(ms) {
-    const d0 = ptDay(ms); if (resetMemo && resetMemo.day === d0) return resetMemo.hm;
-    let lo = ms, hi = ms + 26 * 3600000; while (hi - lo > 60000) { const mid = Math.floor((lo + hi) / 2); if (ptDay(mid) === d0) lo = mid; else hi = mid; }
-    const x = new Date(Math.round(hi / 3600000) * 3600000 + 9 * 3600000), hm = String(x.getUTCHours()).padStart(2, '0') + ':' + String(x.getUTCMinutes()).padStart(2, '0');
-    resetMemo = { day: d0, hm }; return hm;
-  }
-  function usageStopNote(ms) { const at = usageResetAt(ms), lines = USAGE.TXT_STOP.map((x) => String(x).replace('{t}', at)); return { text: lines.join(' '), lines, at }; }
-  function usageErr(code, ms) { const msg = code === 'usage_stop' ? usageStopNote(ms == null ? UQ.now() : ms).text : USAGE.TXT_CAP, e = new Error(msg); e.status = 503; e.code = code; e.body = { error: code, message: msg }; return e; }
-  const uLater = (fn) => { Promise.resolve().then(() => { try { fn(); } catch (e) { /* noop */ } }); };
-  UQ.reload = () => { try { if (typeof location !== 'undefined' && location && typeof location.reload === 'function') location.reload(); } catch (e) { /* noop */ } }; // 停止が明けた: ページを読み込み直して元に戻る
-  UQ.chans = []; UQ.cutTimer = null;
-  function usageCutTimer() { // 停止に入った端末だけ: 1 分ごとに「確かめる時刻か」を見る（読むのは 15 分に 1 回の 1 件だけ。ch.check）
-    if (UQ.cutTimer || typeof setInterval === 'undefined') return;
-    UQ.cutTimer = setInterval(() => { UQ.chans.forEach((c) => { c.check().catch(() => {}); }); }, 60000);
-    if (UQ.cutTimer && UQ.cutTimer.unref) UQ.cutTimer.unref();
-  }
   function uls() { if (UQ.noLs) return null; try { return typeof localStorage !== 'undefined' && localStorage ? localStorage : null; } catch (e) { return null; } }
   function uget(k) { const ls = uls(); if (!ls) return undefined; let v; try { v = ls.getItem(k); } catch (e) { UQ.noLs = true; return undefined; } try { return JSON.parse(v || 'null'); } catch (e) { return null; } } // 読めない端末: 以後は覚えない
   function uput(k, v) { const ls = uls(); if (!ls) return false; try { ls.setItem(k, JSON.stringify(v)); return true; } catch (e) { UQ.noLs = true; return false; } } // 書けない（容量・プライベート）: 以後は覚えない
@@ -177,83 +150,14 @@
   }
   /* 数える係（1 つの create・またはページの直の読み取り）: kindOf() ＝ いまの種類・exemptOf() ＝ 止めない端末か（進行役） */
   function usageChannel(kindOf, nowOf, exemptOf) {
-    const st = { r: 0, e: 0, mode: 'normal', cbs: [], last: {}, est: null, day: null, user: 0, userAt: -1e15, okAt: -1e15, refN: 0, pay: 0, cut: false, stopDay: null, probeAt: 0, dayAt: 0, probing: false, src: null, jit: typeof window !== 'undefined' ? Math.floor(Math.random() * 60000) : 0 /* 読み込み直しを端末ごとに 1 分までずらす */ };
+    const st = { r: 0, e: 0, mode: 'normal', cbs: [], last: {}, est: null, day: null };
     const ch = {
       read(n, coll) { n = Number(n) || 0; if (n <= 0) return; st.r += n; uAdd(kindOf(), n, 0, nowOf()); },
       req(coll, write) { const n = ruleEst(kindOf(), coll, write); if (n > 0) { st.e += n; uAdd(kindOf(), 0, n, nowOf()); } },
-      see(v, src) { const m = modeNorm(v); if (m === 'stop' && src) st.src = String(src); /* src: モードの載っていた書類（停止中の確かめで読む 1 件） */ if (m === st.mode) return; const was = st.mode; st.mode = m; if (m === 'stop') ch.cut(); else if (was === 'stop') { st.cut = false; mirror(m); } st.cbs.slice().forEach((cb) => { try { cb(ch.view); } catch (e) { /* noop */ } }); },
+      see(v) { const m = modeNorm(v); if (m === st.mode) return; st.mode = m; st.cbs.slice().forEach((cb) => { try { cb(ch.view); } catch (e) { /* noop */ } }); },
       st,
     };
     const capOf = (k) => USAGE.CAPS[k] || 0;
-    /* ---- 停止・読む前に断る（2026-12-12） ---- */
-    ch.subs = []; ch.raw = null; ch.hold = null; ch.open = false; ch.slave = false;
-    // 止めない端末: 進行役・予備（exempt）／管理画面／進行役かどうかがまだ分からないテレビ（hold）／テレビの切り替え（open）
-    const free = () => { if (ch.open || exemptOf() || kindOf() === 'admin') return true; try { return !!(ch.hold && ch.hold()); } catch (e) { return false; } };
-    const mirror = (m) => { if (ch.slave) return; Object.keys(countedCh).forEach((k) => { const c = countedCh[k]; if (c !== ch && !c.open) c.see(m, st.src); }); }; // ページが直に読む所（countedDb）にも同じ停止を伝える
-    /* 入口（wrapDb の get・問い合わせの get・onSnapshot・取引の get）が読む前に聞く: 断るなら失敗の形・通すなら null */
-    ch.gate = (coll) => {
-      if (free()) return null;
-      const k = kindOf(); if (k === 'tv' && USAGE.PASS[coll]) return null;
-      if (st.mode === 'stop') { if (st.pay > 0) return null; /* スタッフの受け渡し（下の act の pay） */ st.refN++; return usageErr('usage_stop', nowOf()); }
-      const t = nowOf();
-      if (overOf(k)) { if (st.user > 0 || t - st.userAt < USAGE.ACT_GRACE_MS || t - st.okAt < USAGE.CAP_SLACK_MS) return null; st.refN++; return usageErr('usage_cap', t); }
-      st.okAt = t; return null;
-    };
-    /* 書き込みの入口: 停止のときだけ断る（投票など。決まりの中の読み取りも使わない）。読み取りの合計への足し込み（derbyUsage）は通す。1 台の上限では書き込みは止めない */
-    ch.gateW = (coll) => {
-      if (st.mode !== 'stop' || coll === USAGE.COL || free()) return null;
-      if (kindOf() === 'tv' && USAGE.PASS[coll]) return null;
-      if (st.pay > 0) return null; // スタッフの受け渡し（「渡した」を付ける）
-      st.refN++; return usageErr('usage_stop', nowOf());
-    };
-    /* 読むだけの操作（状態・自分の票 など）: 途中の読み取りが 1 つでも断られたら、その操作は usage_stop / usage_cap で失敗にする
-       （中で失敗を飲み込んで「票が見つかりません」などの別の答えにしない ＝ スマホが覚えている票を消さない） */
-    ch.guard = (fn) => {
-      const n0 = st.refN, bad = () => st.refN !== n0 && !free(), why = () => usageErr(st.mode === 'stop' ? 'usage_stop' : 'usage_cap', nowOf());
-      let p; try { p = Promise.resolve(fn()); } catch (e) { p = Promise.reject(e); }
-      return p.then((v) => { if (bad()) throw why(); return v; }, (e) => { if (bad() && !(e && (e.code === 'usage_stop' || e.code === 'usage_cap'))) throw why(); throw e; });
-    };
-    /* 自分で押した操作（投票・受け取り など）: 停止のときは始める前に断る。1 台の上限では止めない（動いている間と直後 15 秒は入口を通す） */
-    /* pay（2026-12-12 オーナー決定）: スタッフの受け渡し（ログイン・当たり一覧を読む・「渡した」を付ける）は停止中も通す。スタッフが自分で開いた・押した操作の間だけ（直後の余りは付けない） */
-    ch.act = (fn, pay) => {
-      const payOk = !!pay && kindOf() === 'staff';
-      if (!free() && st.mode === 'stop' && !payOk) return Promise.reject(usageErr('usage_stop', nowOf()));
-      st.user++; if (payOk) st.pay++; let p; try { p = Promise.resolve(fn()); } catch (e) { p = Promise.reject(e); }
-      const done = () => { st.user--; if (payOk) st.pay--; st.userAt = nowOf(); };
-      return p.then((v) => { done(); return v; }, (e) => { done(); throw e; });
-    };
-    /* 付けた見張りを覚える（停止に入ったら外すため）。返す関数 ＝ 今までどおりの「見張りをやめる」 */
-    ch.track = (un, ecb, coll) => { const rec = { un, ecb, coll, off: false }; ch.subs.push(rec); return () => { if (rec.off) return undefined; rec.off = true; const i = ch.subs.indexOf(rec); if (i >= 0) ch.subs.splice(i, 1); return un(); }; };
-    /* 停止に入った: この端末の見張りを全部外す（失敗の知らせ usage_stop を 1 回ずつ渡す ＝ Firestore が見張りを切ったときと同じ形）。止めない端末は何もしない */
-    ch.cut = () => {
-      if (st.mode !== 'stop' || free()) return false;
-      if (!st.cut) { st.cut = true; st.stopDay = ptDay(nowOf()); st.probeAt = nowOf(); st.dayAt = 0; if (!ch.slave) { if (UQ.chans.indexOf(ch) < 0) UQ.chans.push(ch); usageCutTimer(); mirror('stop'); } }
-      const tvK = kindOf() === 'tv', keep = [];
-      ch.subs.splice(0).forEach((rec) => { if (tvK && USAGE.PASS[rec.coll]) { keep.push(rec); return; } rec.off = true; try { rec.un(); } catch (e) { /* noop */ } if (typeof rec.ecb === 'function') uLater(() => rec.ecb(usageErr('usage_stop', nowOf()))); });
-      keep.forEach((rec) => ch.subs.push(rec));
-      return true;
-    };
-    ch.settle = () => ch.cut(); // 止めない端末でなくなった（進行役でないと分かった・進行役を外された）: 停止中なら見張りを外す
-    const probe = async () => { // モードの載っている書類 1 件だけ（入口を通さずに読む。数には入れる）
-      if (!ch.raw || !st.src) return 'stop';
-      const coll = st.src.split('/')[0]; ch.req(coll, false);
-      let tm = null; const sn = await Promise.race([ch.raw.doc(st.src).get(), new Promise((res, rej) => { tm = setTimeout(() => rej(new Error('timeout')), 15000); if (tm && tm.unref) tm.unref(); })]).finally(() => clearTimeout(tm));
-      if (!cacheSnap(sn)) ch.read(1, coll);
-      const d = sn && sn.exists ? sn.data() || {} : {};
-      return modeNorm(d.um !== undefined ? d.um : d._um);
-    };
-    const back = () => { st.cut = false; st.dayAt = 0; st.mode = 'normal'; mirror('normal'); st.cbs.slice().forEach((cb) => { try { cb(ch.view); } catch (e) { /* noop */ } }); UQ.reload(); };
-    /* 停止中の確かめ（1 分ごとに呼ばれる。読むのは 15 分に 1 回の 1 件だけ）: 停止でなくなった・太平洋時間の日付が変わって 6 分たった → ページを読み込み直す */
-    ch.check = async () => {
-      if (!st.cut || ch.slave || st.probing) return false;
-      if (free()) return false;
-      const t = nowOf();
-      if (ptDay(t) !== st.stopDay) { if (!st.dayAt) st.dayAt = t; if (t - st.dayAt >= USAGE.DAY_WAIT_MS + st.jit) { back(); return true; } return false; }
-      if (t - st.probeAt < USAGE.PROBE_MS) return false;
-      st.probeAt = t; st.probing = true;
-      try { if ((await probe()) !== 'stop') { back(); return true; } } catch (e) { /* 次の回で */ } finally { st.probing = false; }
-      return false;
-    };
     const overOf = (k) => { if (exemptOf()) return false; const c = capOf(k), n = c ? devN(k, nowOf()) : null; return n != null && n >= c; };
     ch.view = {
       get mode() { return st.mode; }, get kind() { return kindOf(); }, get exempt() { return !!exemptOf(); },
@@ -262,7 +166,7 @@
       /* 定期の読み直しをしてよいか（key ごとに前回からの間隔を見る）: 進行役 ＝ いつもの間隔／上限を超えた・最低限 ＝ しない／節約 ＝ 間隔 × 4 */
       tick(key, baseMs) {
         const t = nowOf(), ex = !!exemptOf();
-        if (!ex && (st.mode === 'min' || st.mode === 'stop' || overOf(kindOf()))) return false;
+        if (!ex && (st.mode === 'min' || overOf(kindOf()))) return false;
         const f = !ex && st.mode === 'save' ? USAGE.SLOW : 1, l = st.last[key];
         if (l != null && t - l < (Number(baseMs) || 0) * f) return false;
         st.last[key] = t; return true;
@@ -271,9 +175,6 @@
       watchOk() { if (st.mode !== 'normal') return false; const w = devN('watch', nowOf()); if (w != null && w >= USAGE.CAPS.watch) return false; return !overOf(kindOf()); },
       on(cb) { if (typeof cb !== 'function') return () => {}; st.cbs.push(cb); return () => { const i = st.cbs.indexOf(cb); if (i >= 0) st.cbs.splice(i, 1); }; },
       flush: (force) => usageFlush(force !== false),
-      get stopped() { return st.cut; },
-      /* 停止中の案内（2026-12-12）: 停止のときだけ { text, lines, at }（文面は USAGE.TXT_STOP の 1 か所・at ＝ 再開の時刻）。画面はこれを見て、既にある表示の型に出す。管理画面には出さない */
-      get stopNote() { return st.mode === 'stop' && kindOf() !== 'admin' && !ch.open ? usageStopNote(nowOf()) : null; }, check: () => ch.check(), // 停止（2026-12-12）: 見張りを外して休んでいるか・停止中の確かめを今すぐ（試験用。ふだんは 1 分ごとのタイマー）
     };
     return ch;
   }
@@ -312,11 +213,11 @@
     return {
       id: r.id, path: r.path, _derbyRaw: r,
       collection: (c) => wrapColl(r.collection(c), m),
-      get: (o) => { if (m && m.gate && !(o && o.source === 'cache')) { const g = m.gate(coll); if (g) return Promise.reject(g); } /* 読む前に断る（2026-12-12） */ if (m) m.req(coll, false); return r.get(o).then((sn) => { if (m && !(o && o.source === 'cache') && !cacheSnap(sn)) m.read(1, coll); return wrapDocSnap(sn, m); }); },
-      set: (d, o) => { if (m && m.gateW) { const g = m.gateW(coll); if (g) return Promise.reject(g); } if (m) m.req(coll, true); return o === undefined ? r.set(encodeFS(d, false)) : r.set(encodeFS(d, false), o); },
-      update: (p) => { if (m && m.gateW) { const g = m.gateW(coll); if (g) return Promise.reject(g); } if (m) m.req(coll, true); return r.update(encodePatch(p)); },
-      delete: () => { if (m && m.gateW) { const g = m.gateW(coll); if (g) return Promise.reject(g); } if (m) m.req(coll, true); return r.delete(); },
-      onSnapshot: (a, b, c) => { const ecb = metaOpt(a) ? c : b, g = m && m.gate ? m.gate(coll) : null; if (g) { if (typeof ecb === 'function') uLater(() => ecb(g)); return () => {}; } /* 読む前に断る（2026-12-12）: 見張りを付けずに失敗を知らせる */ const cnt = docCounter(m, coll, a), un = r.onSnapshot(...snapArgs(a, b, c, (x) => { cnt(x); return wrapDocSnap(x, m); })); return m && m.track ? m.track(un, ecb, coll) : un; },
+      get: (o) => { if (m) m.req(coll, false); return r.get(o).then((sn) => { if (m && !(o && o.source === 'cache') && !cacheSnap(sn)) m.read(1, coll); return wrapDocSnap(sn, m); }); },
+      set: (d, o) => { if (m) m.req(coll, true); return o === undefined ? r.set(encodeFS(d, false)) : r.set(encodeFS(d, false), o); },
+      update: (p) => { if (m) m.req(coll, true); return r.update(encodePatch(p)); },
+      delete: () => { if (m) m.req(coll, true); return r.delete(); },
+      onSnapshot: (a, b, c) => { const cnt = docCounter(m, coll, a); return r.onSnapshot(...snapArgs(a, b, c, (x) => { cnt(x); return wrapDocSnap(x, m); })); },
     };
   }
   function wrapQuery(q, m, coll) {
@@ -325,25 +226,24 @@
       where: (a, b, c) => wrapQuery(q.where(a, b, c), m, coll),
       orderBy: (a, b) => wrapQuery(b === undefined ? q.orderBy(a) : q.orderBy(a, b), m, coll),
       limit: (n) => wrapQuery(q.limit(n), m, coll),
-      get: (o) => { if (m && m.gate && !(o && o.source === 'cache')) { const g = m.gate(coll); if (g) return Promise.reject(g); } /* 読む前に断る（2026-12-12） */ if (m) m.req(coll, false); return q.get(o).then((x) => { if (m && !(o && o.source === 'cache') && !cacheSnap(x)) m.read(Math.max(1, Number(x.size != null ? x.size : (x.docs || []).length) || 0), coll); return wrapQuerySnap(x, m); }); },
-      onSnapshot: (a, b, c) => { const ecb = metaOpt(a) ? c : b, g = m && m.gate ? m.gate(coll) : null; if (g) { if (typeof ecb === 'function') uLater(() => ecb(g)); return () => {}; } /* 読む前に断る（2026-12-12） */ const cnt = queryCounter(m, coll, a), un = q.onSnapshot(...snapArgs(a, b, c, (x) => { cnt(x); return wrapQuerySnap(x, m); })); return m && m.track ? m.track(un, ecb, coll) : un; },
+      get: (o) => { if (m) m.req(coll, false); return q.get(o).then((x) => { if (m && !(o && o.source === 'cache') && !cacheSnap(x)) m.read(Math.max(1, Number(x.size != null ? x.size : (x.docs || []).length) || 0), coll); return wrapQuerySnap(x, m); }); },
+      onSnapshot: (a, b, c) => { const cnt = queryCounter(m, coll, a); return q.onSnapshot(...snapArgs(a, b, c, (x) => { cnt(x); return wrapQuerySnap(x, m); })); },
     };
   }
   function wrapColl(c, m) {
-    return Object.assign(wrapQuery(c, m, c.id), { id: c.id, path: c.path, doc: (id) => wrapRef(id === undefined ? c.doc() : c.doc(id), m), add: (d) => { if (m && m.gateW) { const g = m.gateW(c.id); if (g) return Promise.reject(g); } if (m) m.req(c.id, true); return c.add(encodeFS(d, false)).then((r) => wrapRef(r, m)); } });
+    return Object.assign(wrapQuery(c, m, c.id), { id: c.id, path: c.path, doc: (id) => wrapRef(id === undefined ? c.doc() : c.doc(id), m), add: (d) => { if (m) m.req(c.id, true); return c.add(encodeFS(d, false)).then((r) => wrapRef(r, m)); } });
   }
   function wrapDb(db, m) {
     if (!db || db._derbyRaw) return db;
-    if (m && 'raw' in m && !m.raw) m.raw = db; // 停止中の確かめ（1 件）を読む元
     const out = {
       _derbyRaw: db,
       collection: (c) => wrapColl(db.collection(c), m),
       doc: (p) => wrapRef(db.doc(p), m),
       runTransaction: (fn) => db.runTransaction((tx) => {
         let wc = null; // この回の書き込み（取引のまとめた書き込み 1 回 ＝ 頼み 1 回）
-        const note = (ref) => { const cl = collOf(rawOf(ref)); if (m && m.gateW) { const g = m.gateW(cl); if (g) throw g; } /* 停止（2026-12-12）: 書く前に断る */ if (wc == null) wc = cl; };
+        const note = (ref) => { if (wc == null) wc = collOf(rawOf(ref)); };
         const w = {
-          get: (ref) => { const coll = collOf(rawOf(ref)); if (m && m.gate) { const g = m.gate(coll); if (g) return Promise.reject(g); } /* 読む前に断る（2026-12-12） */ if (m) m.req(coll, false); return tx.get(rawOf(ref)).then((sn) => { if (m) m.read(1, coll); return wrapDocSnap(sn, m); }); },
+          get: (ref) => { const coll = collOf(rawOf(ref)); if (m) m.req(coll, false); return tx.get(rawOf(ref)).then((sn) => { if (m) m.read(1, coll); return wrapDocSnap(sn, m); }); },
           set: (ref, d, o) => { note(ref); if (o === undefined) tx.set(rawOf(ref), encodeFS(d, false)); else tx.set(rawOf(ref), encodeFS(d, false), o); return w; },
           update: (ref, p) => { note(ref); tx.update(rawOf(ref), encodePatch(p)); return w; },
           delete: (ref) => { note(ref); tx.delete(rawOf(ref)); return w; },
@@ -357,7 +257,7 @@
           set: (ref, d, o) => { note(ref); if (o === undefined) b.set(rawOf(ref), encodeFS(d, false)); else b.set(rawOf(ref), encodeFS(d, false), o); return w; },
           update: (ref, p) => { note(ref); b.update(rawOf(ref), encodePatch(p)); return w; },
           delete: (ref) => { note(ref); b.delete(rawOf(ref)); return w; },
-          commit: () => { if (m && m.gateW && wc != null) { const g = m.gateW(wc); if (g) return Promise.reject(g); } if (m && wc != null) m.req(wc, true); return b.commit(); },
+          commit: () => { if (m && wc != null) m.req(wc, true); return b.commit(); },
         };
         return w;
       },
@@ -367,7 +267,7 @@
   }
   /* ページが Firebase を直に使う所（v2/bet-boat.js・v2/boat-watch.js・v2/tvswitch.js）も、これを通して同じ数え方で数える（kind: その端末の種類） */
   const countedCh = {};
-  function countedDb(raw, kind) { const k = USAGE.KINDS.indexOf(kind) >= 0 ? kind : 'tv'; let ch = countedCh[k]; if (!ch) { ch = countedCh[k] = usageChannel(() => k, () => UQ.now(), () => false); ch.slave = true; /* 停止はページの本体（create）から伝わる。確かめ・読み込み直しも本体がする */ ch.open = k === 'tv'; /* テレビの切り替え（v2/tvswitch.js）は止めない ＝ 停止中もテレビを casa SLOT などへ切り替えられる */ } return wrapDb(raw && raw._derbyRaw ? raw._derbyRaw : raw, ch); }
+  function countedDb(raw, kind) { const k = USAGE.KINDS.indexOf(kind) >= 0 ? kind : 'tv'; const ch = countedCh[k] || (countedCh[k] = usageChannel(() => k, () => UQ.now(), () => false)); return wrapDb(raw && raw._derbyRaw ? raw._derbyRaw : raw, ch); }
 
   /* ---------- ブラウザ: SDK を読み込んでつなぐ（casa SLOT の js/cloud.js と同じやり方） ---------- */
   let connectP = null;
@@ -439,7 +339,6 @@
     const USAGE_ON = opts.usage != null ? !!opts.usage : typeof window !== 'undefined';
     const decRun = () => { try { return !!(decider.running || decider.leader); } catch (e) { return false; } }; // 見回りが動いている（進行役・予備）か鍵を持っている。decider はこの下で作る（作る前に呼ばれても落ちない）
     const meter = usageChannel(() => (role === 'tv' ? (decRun() ? 'dec' : 'tv') : role === 'phone' ? 'phone' : WATCH ? 'watch' : role === 'staff' ? 'staff' : role === 'admin' ? 'admin' : 'tv'), () => now(), decRun);
-    meter.hold = () => { try { return !!(pair.on && !pair.known); } catch (e) { return false; } }; // 名乗ったテレビ: 進行役に選ばれているかが届くまでは止めない（停止中に読み込み直した進行役が、見張りを外されて戻れなくなるのを防ぐ。2026-12-12）
     const db = wrapDb(fb.db, meter); /* 入れ子の配列を自動で包む・戻す（上の encodeFS / decodeFS）。読み取りを数える（上の usageChannel） */
     const E = Core.err;
     let offset = 0, synced = false;
@@ -677,12 +576,12 @@
     async function compose(s, races, stores, pub) {
       s = s || store;
       if (WATCH) { if (!countsCache || local() - countsAt > 60000) /* 2026-11-25 読み取りの枠: 20 秒→60 秒 */ { countsAt = local(); try { const c = await withTimeout(doc(COL.counts, 'live').get(), READ_MS, 'counts'); countsCache = c.exists ? c.data() : {}; } catch (e) { countsCache = countsCache || {}; } } races = races.map((r) => (!(r.participants && r.participants.total) && countsCache[r.id] ? Object.assign({}, r, { participants: countsCache[r.id] }) : r)); } // 見るだけ: derbyLive には参加人数が無い → 20 秒に 1 回まで 1 件読む（締切のあとのレースにも付ける）
-      else if (role !== 'phone') { if (!countsCache || live.subs === 0) { try { const c = await withTimeout(doc(COL.counts, 'live').get(), READ_MS, 'counts'); countsCache = c.exists ? c.data() : {}; meter.see(countsCache._um, COL.counts + '/live'); } catch (e) { countsCache = countsCache || {}; } } races = withCounts(races, countsCache); } // 2026-10-29: 8 秒まで・読めなければ前の値
+      else if (role !== 'phone') { if (!countsCache || live.subs === 0) { try { const c = await withTimeout(doc(COL.counts, 'live').get(), READ_MS, 'counts'); countsCache = c.exists ? c.data() : {}; meter.see(countsCache._um); } catch (e) { countsCache = countsCache || {}; } } races = withCounts(races, countsCache); } // 2026-10-29: 8 秒まで・読めなければ前の値
       const sched = await getSchedule(); // 本日の出走時間（2026-10-27）: 公開の時刻表の決まり → state.today
       return Core.stateFor({ t: now(), store: s, role: VIEW, stores, races, tuning: pub, results: await resultsFor(races.filter((r) => Core.visibleTo(r, s))), rules: Array.isArray(sched.rules) ? sched.rules : [], bigNames: sched.bigNames || {} }); /* bigNames: 次のビッグレースの名前（2026-11-11。公開の時刻表にある） */
     }
     // スマホ: 見張っていなければ「いまの状態」1 件を読む（レースの一覧を問い合わせない）
-    async function phoneLive(storeId) { if (role !== 'phone' && !WATCH) return null; try { const d = data(await doc(COL.live, storeId).get()); if (d) meter.see(d.um, COL.live + '/' + storeId); return d; } catch (e) { return null; } } // um: 読み取りの枠のモード（2026-11-25）
+    async function phoneLive(storeId) { if (role !== 'phone' && !WATCH) return null; try { const d = data(await doc(COL.live, storeId).get()); if (d) meter.see(d.um); return d; } catch (e) { return null; } } // um: 読み取りの枠のモード（2026-11-25）
     async function openRace(storeId) {
       if ((role === 'phone' || WATCH) && !(live.subs > 0 && live.races)) { const d = await phoneLive(storeId); if (d) return Core.openRaceFor(d.races || [], storeId, now()); }
       return Core.openRaceFor(await getRaces(), storeId, now());
@@ -1196,7 +1095,7 @@
     const liveKeys = {};
     async function publishLive(races) {
       const stores = await getStores(), pub = await getPublic(), t = now(), from = t - 30 * 60000;
-      if (!UP.mode && (!countsCache || (role !== 'tv' && !(live.subs > 0)))) /* 2026-12-12 停止: 管理画面の覚えが古いと、保存のたびに配られているモード（停止・最低限）を消していた → 見張っていない管理画面は書く前に毎回 1 件読み直す */ { try { const c = await withTimeout(doc(COL.counts, 'live').get(), READ_MS, 'counts'); countsCache = c.exists ? c.data() : {}; } catch (e) { /* 読めなければふつう */ } } // 管理画面から書くとき: 配られているモード（um）を消さない（2026-11-25）
+      if (!UP.mode && !countsCache) { try { const c = await withTimeout(doc(COL.counts, 'live').get(), READ_MS, 'counts'); countsCache = c.exists ? c.data() : {}; } catch (e) { /* 読めなければふつう */ } } // 管理画面から書くとき: 配られているモード（um）を消さない（2026-11-25）
       const sinfo = stores.map((x) => ({ id: x.id, name: x.name, settings: x.settings || {}, order: x.order || 0 }));
       const pubLite = Core.publicTuning(pub);
       for (const st of stores) {
@@ -1345,14 +1244,6 @@
        「決まったまま」（decided）のレースは一覧に無く、発表されずに残った。下の 5 分に 1 回の問い合わせ（wm が false）にはそのレースも入っている（新しい版は決めたときに wm: false）ので、
        そこから拾う＝読み取りは増えない。オーナー決定: 2 時間以内に見つかった分は発表（今までどおり。一覧にあるので見回りが発表する。ここで一覧の外に見つかったときも発表）、
        2 時間を過ぎて見つかった分は発表せず取り消す（管理の「取り消し」と同じ voidRace）。1 レースにつきこのページで LATE_TRY 回まで（うまくいかないレースを 5 分ごとに読み続けない） */
-    /* やり直しの歯止め（2026-12-12 読み取りの枠）: 同じ対象（レース × 処理）が続けて失敗したら、やり直しの間隔を空ける。最初の 3 回は今までどおり（次の見回り）、そのあと 10 秒 → 30 秒 → 60 秒（上限）。
-       止めはしない（電波や枠が戻れば自分で立ち直る）。うまくいったら数え直し。前は 2 秒ごとの見回りのたびに同じ読み取りをくり返し、1 時間で 1〜2.5 万回読んでいた（無料枠は 1 日 5 万回。12/12 に枠切れ）。
-       待っている対象は、その見回りでは読まずに飛ばす（ほかのレース・ボート・配る中身は進む）。時刻は端末の時計（local）。max: 待ちの上限を短くする対象（テスト依頼の待ち） */
-    const RETRY_FREE = 3, RETRY_WAITS = [10000, 30000, 60000], retries = {};
-    const retryHeld = (k) => !!retries[k] && local() < retries[k].until;
-    const retryFail = (k, max) => { const n = ((retries[k] && retries[k].n) || 0) + 1, w = n < RETRY_FREE ? 0 : RETRY_WAITS[Math.min(n - RETRY_FREE, RETRY_WAITS.length - 1)]; retries[k] = { n, until: local() + (max ? Math.min(w, max) : w) }; const ks = Object.keys(retries); if (ks.length > 200) ks.slice(0, 100).forEach((x) => delete retries[x]); };
-    const retryOk = (k) => { if (retries[k]) delete retries[k]; };
-    const retrying = async (k, fn) => { let x; try { x = await fn(); } catch (e) { retryFail(k); throw e; } retryOk(k); return x; }; // 失敗は今までどおり投げる（数えるだけ）
     const LATE_VOID_MS = 120 * 60000, LATE_TRY = 3, lateTry = {};
     async function lateDecided(r, t) {
       if ((lateTry[r.id] || 0) >= LATE_TRY) return null;
@@ -1372,8 +1263,7 @@
         try { const q = await withTimeout(db.collection(COL.races).where('wm', '==', false).limit(50).get(), READ_MS, 'wm'); const have = new Set(list.map((x) => x.id)); q.docs.map((d) => d.data()).forEach((x) => { if (x && x.status === 'done' && !have.has(x.id)) list.push(x); else if (x && x.id && x.status === 'decided' && x.revealAt <= t && !inList.has(x.id)) late.push(x); /* 一覧の外の「決まったまま」（2026-12-07） */ }); } catch (e) { wmAt = t - WM_POLL_MS + 60000; }
       }
       for (const r of list) {
-        if (retryHeld('wm ' + r.id)) continue; // 2026-12-12 やり直しの歯止め: 書けなかったレースは間隔を空けてやり直す（前は 2 秒ごとに当たりを読み直していた）
-        try { const q = await db.collection(COL.payouts).where('raceId', '==', r.id).get(); await markWins(r.id, q.docs.map((d) => d.data())); await doc(COL.races, r.id).update({ wm: true }); r.wm = true; retryOk('wm ' + r.id); } catch (e) { retryFail('wm ' + r.id); /* 次の見回りで */ }
+        try { const q = await db.collection(COL.payouts).where('raceId', '==', r.id).get(); await markWins(r.id, q.docs.map((d) => d.data())); await doc(COL.races, r.id).update({ wm: true }); r.wm = true; } catch (e) { /* 次の見回りで */ }
       }
       return late;
     }
@@ -1487,7 +1377,7 @@
        合計は増えるだけなので、その日の中でモードが戻ることはない（太平洋時間の 0 時＝新しい書類でふつうに戻る）。読めなかったら 1 分あとにもう一度（それまで前のモード。まだ一度も読めていなければ配られているモード） */
     const UP = { at: 0, mode: null, um: undefined };
     const usageMode = () => (UP.mode || modeNorm(countsCache && countsCache._um));
-    const usageSlow = (save, min) => { const m = usageMode(); return m === 'min' || m === 'stop' ? min : m === 'save' ? save : 1; }; // 停止（2026-12-12）のときも最低限と同じ間隔
+    const usageSlow = (save, min) => { const m = usageMode(); return m === 'min' ? min : m === 'save' ? save : 1; };
     async function usagePoll() {
       if (!USAGE_ON) return false;
       const t = now(); if (UP.at && t - UP.at < USAGE.POLL_MS) return false; UP.at = t;
@@ -1497,10 +1387,9 @@
       const est = usageEstimate({ r: base, e: 0 }, uPending(day)), was = usageMode();
       /* 2026-12-05 3 回目の点検: ほかの端末の報告（derbyUsage）で入れるのは「節約」まで。「最低限」は、この進行役が自分で数えた分（その日の読み取り）× OWN_MUL でも
          4 万を超えるときだけ（5 分ごとに 5,000 × 3 回足されると、信じる上限の中でも 100 分で最低限にされた）。本物の読み取りが多い日は自分の読み取りも増えるので入る */
-      let m = usageModeOf(est); const ownEst = usageEstimate({ r: ((UTm && UTm.day === day && UTm.base0) || 0) + ownToday(day) * USAGE.OWN_MUL, e: 0 }, 0); if (m === 'stop' && ownEst < USAGE.STOP_AT) m = 'min'; /* 停止（2026-12-12）も同じ考え方: 自分で数えた分 × OWN_MUL でも 4.5 万を超えるときだけ */ if (m === 'min' && ownEst < USAGE.MIN_AT) m = 'save'; // その日の最初に信じた合計（base0）＋ 自分の数 × 5
+      let m = usageModeOf(est); const ownEst = usageEstimate({ r: ((UTm && UTm.day === day && UTm.base0) || 0) + ownToday(day) * USAGE.OWN_MUL, e: 0 }, 0); if (m === 'min' && ownEst < USAGE.MIN_AT) m = 'save'; // その日の最初に信じた合計（base0）＋ 自分の数 × 5
       /* 2026-12-05 4 回目: 一度最低限に入ったら、その日は戻さない（derbyStats/ut-<日> の min。進行役が替わっても・読み込み直しても続く） */
-      if (UTm && UTm.day === day && (UTm.stop === true || m === 'stop')) { /* 停止（2026-12-12）: 一度入ったら、その日は戻さない（最低限と同じ。derbyStats/ut-<日> の stop） */ m = 'stop'; if (UTm.stop !== true) { UTm.stop = true; UTm.min = true; try { await withTimeout(doc(COL.stats, 'ut-' + day).set({ min: true, stop: true }, { merge: true }), READ_MS, 'usage-stop'); } catch (e) { /* 次の見回りで */ } } }
-      else if (UTm && UTm.day === day) { if (UTm.min === true) m = 'min'; else if (m === 'min') { UTm.min = true; try { await withTimeout(doc(COL.stats, 'ut-' + day).set({ min: true }, { merge: true }), READ_MS, 'usage-min'); } catch (e) { /* 次の見回りで */ } } }
+      if (UTm && UTm.day === day) { if (UTm.min === true) m = 'min'; else if (m === 'min') { UTm.min = true; try { await withTimeout(doc(COL.stats, 'ut-' + day).set({ min: true }, { merge: true }), READ_MS, 'usage-min'); } catch (e) { /* 次の見回りで */ } } }
       meter.st.est = { day, est, r: Number(d && d.r) || 0, e: Number(d && d.e) || 0, mode: m, at: t, trusted: base, ownEst };
       UP.mode = m; meter.see(m);
       if (m !== was) logD([t, 'usage ' + m + ' est=' + est]);
@@ -1537,7 +1426,7 @@
         trust = Math.min(raw, Math.max(Number(prev.trust) || 0, (Number(prev.trust) || 0) + Math.min(Math.max(0, raw - (Number(prev.raw) || 0)), room)));
       }
       const base0 = prev && !legacy ? Math.max(0, Number(prev.base0) || 0) : trust; // base0: その日の最初の読みで信じた合計（公開した日は、それまでの本当の合計。最低限の見積もりにも入れる）
-      UTm = { day, raw, trust, own, dev: me, at: t, min: !!(prev && prev.min === true), base0, f: 2 }; if (prev && prev.stop === true) UTm.stop = true; // min: その日はもう最低限（4 回目）。f: 2 ＝ 新しい形（b272〜）
+      UTm = { day, raw, trust, own, dev: me, at: t, min: !!(prev && prev.min === true), base0, f: 2 }; // min: その日はもう最低限（4 回目）。f: 2 ＝ 新しい形（b272〜）
       try { await withTimeout(ref.set(UTm), READ_MS, 'usage-trust'); } catch (e) { /* 次の見回りで */ }
       return trust;
     }
@@ -1635,13 +1524,10 @@
       return got;
     }
     async function materialize(sc, races) {
-      if (usageMode() === 'stop') return null; // 停止（2026-12-12 オーナー決定）: 新しいレースを作らない（途中のレースの進行・発表・当たりは今までどおり）。日付が変わってふつうに戻ったら、次に来る時刻から作る（過ぎた時刻は下の条件で作らない）
       const t = now(), horizon = Math.max(sc.tuning.voteSec * 1000 + 120000, (sc.tuning.horizonMin || 15) * 60000), have = new Set(races.map((r) => r.id));
       for (let e of Core.scheduleAround(t, sc.timetable.rules || [])) {
         if (e.at - t > horizon) break;
         if (e.at - sc.tuning.closeLeadSec * 1000 <= t + 1000 || have.has(e.id)) continue;
-        if (retryHeld('create ' + e.id)) return null; // 2026-12-12 やり直しの歯止め: 作れなかったレースは間隔を空けてやり直す（前は見回りのたびに裏の設定・前のレースを読み直していた）
-        try { // 失敗は数えて今までどおり投げる（下の catch）
         const exists = await doc(COL.races, e.id).get(); if (exists.exists) continue;
         // 作る前に裏の設定を読み直す（30 秒のキャッシュのままだと、管理画面で消した・額を変えたレースを古い時刻表で作り直していた。QA 2026-10-14）
         const fresh = await secretConfig(true), fe = Core.scheduleAround(t, fresh.timetable.rules || []).find((x) => x.id === e.id);
@@ -1650,9 +1536,7 @@
         let odds = null; const recent = await recentHorsesFor(e.at); // 倍率の計算とレースの馬を同じにするため 1 回だけ読む
         if (env.oddsAsync) { try { const base = Core.raceBase(Engine, Outcome, sc.salt, e.id, sc.tuning, recent); odds = await withTimeout(env.oddsAsync(base, (Outcome.keyed || Outcome.hash)(sc.salt, e.id, 'odds') /* salt を使う種（2026-12-05。Core.oddsFor と同じ） */, sc.tuning.oddsSims), Math.max(TICK_TIMEOUT_MS / 2, Math.min(45000, TICK_TIMEOUT_MS - 5000)), 'odds'); } catch (err) { odds = null; } } // Worker が使えない・返事が来ない（2026-10-28 上限つき）ならその場で計算
         await writeRace(e, sc, { odds, recent });
-        retryOk('create ' + e.id);
         return e.id; // 1 回に 1 レース（オッズの計算が重い）
-        } catch (err) { retryFail('create ' + e.id); throw err; }
       }
       return null;
     }
@@ -1719,8 +1603,8 @@
       const sc = await secretConfig(), races = await getRaces(), t = now(), did = [];
       live0(); const uch = await usagePoll(); // 読み取りの枠（2026-11-25 ②）: 5 分に 1 回、合計を読んでモードを決める
       live0();
-      for (const r of races.filter((x) => (x.status === 'upcoming' && x.closeAt <= t) || (x.status === 'closing' && (x.closingAt || 0) < t - CLOSING_STALE_MS)).sort((a, b) => a.closeAt - b.closeAt)) { live0(); if (retryHeld('decide ' + r.id)) continue; /* 2026-12-12 やり直しの歯止め（発表も同じ）: 続けて失敗したレースは間隔を空けてやり直す */ if (await retrying('decide ' + r.id, () => decideRace(r.id, decider.me))) did.push('decide ' + r.id); }
-      for (const r of races.filter((x) => x.status === 'decided' && x.revealAt <= t)) { live0(); if (retryHeld('reveal ' + r.id)) continue; if (await retrying('reveal ' + r.id, () => revealRace(r.id))) did.push('reveal ' + r.id); }
+      for (const r of races.filter((x) => (x.status === 'upcoming' && x.closeAt <= t) || (x.status === 'closing' && (x.closingAt || 0) < t - CLOSING_STALE_MS)).sort((a, b) => a.closeAt - b.closeAt)) { live0(); if (await decideRace(r.id, decider.me)) did.push('decide ' + r.id); }
+      for (const r of races.filter((x) => x.status === 'decided' && x.revealAt <= t)) { live0(); if (await revealRace(r.id)) did.push('reveal ' + r.id); }
       live0(); for (const r of await markRecent(races, t)) { live0(); const x = await lateDecided(r, t); if (x) did.push(x); } // 一覧の外の「決まったまま」: 2 時間以内は発表・過ぎていたら取り消し（2026-12-07）// 古い版の決める係が発表したレース: 当たりの印が無ければ書き足す（2026-12-05。このページで 1 レース 1 回）
       live0(); (await tvAuto(races)).forEach((x) => did.push(x)); // 投票が始まったら店のテレビを DERBY に（v4）
       live0(); (await processTestReqs(sc, races)).forEach((x) => did.push(x)); // この店だけテストレース（2026-10-19）
@@ -1741,7 +1625,7 @@
       const seq = ++decider.tickSeq; decider.inTick = true; decider.inTickAt = local();
       try {
         const r = await withTimeout(deciderTick0(seq), TICK_TIMEOUT_MS, 'tick');
-        if (seq === decider.tickSeq) { decider.okAt = local(); decider.errors = 0; decider.wdStreak = 0; /* 見張りの作り直しの数え直し（2026-12-12） */ if (!decider.wdCleared || local() - decider.wdCleared > 600000) { decider.wdCleared = local(); if (wdReloads().n) wdReloads(null); } }
+        if (seq === decider.tickSeq) { decider.okAt = local(); decider.errors = 0; if (!decider.wdCleared || local() - decider.wdCleared > 600000) { decider.wdCleared = local(); if (wdReloads().n) wdReloads(null); } }
         return r;
       } catch (e) {
         if (seq !== decider.tickSeq) return { leader: false, error: 'stale' };
@@ -1756,11 +1640,8 @@
       const t = now();
       return (live.races || []).some((r) => r && r.status !== 'void' && !r.refunded && r.closeAt - 15000 <= t && t < (r.endAt || (r.revealAt || r.closeAt) + 60000));
     }
-    /* 2026-12-12 やり直しの歯止め: 見張りの作り直しは、効かなければ間をあける: 1 分 → 5 分 → 15 分（上限。うまくいった見回りで数え直し。読み込み直しの 3 分 → 15 分 → 60 分と同じ考え）。
-       前は 60 秒ごとに全部の見張りを作り直し、そのたびに一覧を読み直していた（回数の上限なし。1 時間 3,000〜6,000 回） */
-    const wdResetGap = () => WD_RESET_MS * [1, 5, 15][Math.min(decider.wdStreak || 0, 2)];
     async function resetNet() {
-      decider.wdResetAt = local(); decider.wdResets++; decider.wdStreak = (decider.wdStreak || 0) + 1; logD([now(), 'watchdog reset']);
+      decider.wdResetAt = local(); decider.wdResets++; logD([now(), 'watchdog reset']);
       if (deciderWatch) { try { deciderWatch(); } catch (e) { /* noop */ } live.subs = Math.max(0, live.subs - 1); deciderWatch = null; }
       if (testWatch) { try { testWatch(); } catch (e) { /* noop */ } testWatch = null; }
       Object.values(decider.ticketUnsubs).forEach((u) => { try { u(); } catch (e) { /* noop */ } }); decider.ticketUnsubs = {};
@@ -1799,7 +1680,7 @@
         if (!reload) return 'stuck';
         if (raceOnScreen()) return 'wait';
         if (decider.reloadAsked && L - decider.reloadAsked < 60000) return 'reloading';
-        if (!(await netReachable())) { logD([now(), 'watchdog offline']); if (!decider.wdResetAt || local() - decider.wdResetAt >= wdResetGap()) await resetNet(); return 'offline'; }
+        if (!(await netReachable())) { logD([now(), 'watchdog offline']); if (!decider.wdResetAt || local() - decider.wdResetAt >= WD_RESET_MS) await resetNet(); return 'offline'; }
         if (!decider.running || decider.okAt > L - WD_RELOAD_MS) return 'ok'; // 確かめている間に直った
         /* 2026-11-14 オーナー「上野のテレビめっちゃ落ちる」: 読み込み直しても直らないとき（クラウドの上限・弱い Wi-Fi）に 3 分おきに読み込み直しをくり返していた（枠切れの 14:10〜17:00 は全店のテレビが 3 分おき）。
            ①クラウドの上限（resource-exhausted）が理由のときは読み込み直さない（直らないうえ、読み込み直しのたびに全部読み直して枠を減らす）
@@ -1812,7 +1693,7 @@
         try { reload(); } catch (e) { /* noop */ }
         return 'reload';
       }
-      if (!decider.wdResetAt || L - decider.wdResetAt >= wdResetGap()) { await resetNet(); return 'reset'; }
+      if (!decider.wdResetAt || L - decider.wdResetAt >= WD_RESET_MS) { await resetNet(); return 'reset'; }
       return 'waiting';
     }
     /* 投票が始まったら、そのレースが見える店のテレビのゲームを DERBY に（2026-10-20 オーナー決定。Core.tvAutoPlan。1 レース 1 回＝レースに tvAutoAt の印）。
@@ -1845,20 +1726,16 @@
         const q = reqs[sid]; if (!q || q.raceId || q.err) continue;
         const at = msOf(q.at); if (!at || t - at > Core.TEST_RACE.staleSec * 1000) continue; // 10 分より前のお願いは捨てる（止まっていた間のものを今ごろ作らない）
         const ref = doc(COL.testReq, sid), id = Core.testRaceId(sid, at), startIn = Core.testStartIn(q.startIn);
-        /* 2026-12-12 やり直しの歯止め: テレビが来るのを待っている依頼は、最初の 3 回は今までどおり、そのあとは 10 秒に 1 回だけ確かめる（前は 2 秒ごとに約 40 件読んでいた）。
-           作る途中で失敗した依頼は、ほかと同じ 10 秒 → 30 秒 → 60 秒 */
-        const rk = 'test ' + id; if (retryHeld(rk)) continue;
-        try {
         const made = data(await doc(COL.races, id).get());
         if (made) { await ref.set({ raceId: id, raceAt: made.at, doneAt: t }, { merge: true }); continue; } // 作ったあとに止まっていた: 印だけ
-        if (usageMode() === 'min' || usageMode() === 'stop') { await ref.set({ err: 'busy', doneAt: t }, { merge: true }); did.push('test usage ' + sid); continue; } // 読み取りの枠（2026-11-25）: 最低限のときはテストのレースを作らない（本物のレースの分を残す）
+        if (usageMode() === 'min') { await ref.set({ err: 'busy', doneAt: t }, { merge: true }); did.push('test usage ' + sid); continue; } // 読み取りの枠（2026-11-25）: 最低限のときはテストのレースを作らない（本物のレースの分を残す）
         if (t - at > Core.TEST_RACE.tvWaitSec * 1000) { await ref.set({ err: 'tv_wait', doneAt: t }, { merge: true }); did.push('test tv_wait ' + sid); continue; } // その 4: 5 分待っても作れなかった（テレビがゲーム中のまま・進行役が戻らない）→ 理由を出してやめる
         const stRow = (await getStores()).find((s) => s.id === sid);
         if (!stRow) { await ref.set({ err: 'no_store', doneAt: t }, { merge: true }); continue; }
         let sec = startIn;
         if (startIn === Core.TEST_RACE.switchSec) { // その 4: 店のテレビを切り替えたお願い → その店の Fire TV が casa DERBY に来てから作る（来た時刻から quickSec）
           const w = await tvArrival(sid, at, t);
-          if (w === 'waiting') { if (!q.wait) { await ref.set({ wait: 'tv', waitAt: t }, { merge: true }); did.push('test wait-tv ' + sid); } retryFail(rk, RETRY_WAITS[0]); continue; }
+          if (w === 'waiting') { if (!q.wait) { await ref.set({ wait: 'tv', waitAt: t }, { merge: true }); did.push('test wait-tv ' + sid); } continue; }
           if (w === 'arrived') sec = Core.TEST_RACE.quickSec;
         }
         /* v4: 投票は 60 秒（Core.testStages）。発走の 60 秒前から投票（startIn が 120 なら 60 秒待ってから） */
@@ -1867,8 +1744,7 @@
         if (boat) { const sp = Core.testRaceSpan(t, sec, sc.tuning); let hit = null; try { hit = await boat.testBusy(sp[0], sp[1]); } catch (e) { hit = null; } if (hit) { await ref.set({ err: 'busy', doneAt: t }, { merge: true }); did.push('test busy(boat) ' + sid); continue; } } // casa BOAT（全店同時）と被る時間には作らない（2026-11-20）
         const r = await writeRace({ id, at: t + sec * 1000, payout: Core.TEST_RACE.payout, scope: 'all', storeId: sid, test: true }, sc, sg); // 管理画面の「テストのレースを作る」と同じ形（その店だけ）＋ test。2 段は押した時刻から（Core.testStages。2026-10-19 その 2）
         await ref.set({ raceId: r.id, raceAt: r.at, doneAt: t }, { merge: true });
-        did.push('test ' + r.id); retryOk(rk);
-        } catch (e) { retryFail(rk); throw e; }
+        did.push('test ' + r.id);
       }
       return did;
     }
@@ -1974,14 +1850,13 @@
         pairEmit();
       }, () => {}));
       pair.unsubs.push(doc(COL.deciders, uid()).onSnapshot((s) => {
-        if (!pair.known) { pair.known = true; uLater(() => meter.settle()); } // 進行役かどうかが分かった（2026-12-12 停止）: 進行役でなければ、停止中はここで見張りを外す
         const on = !!(s && s.exists), d = on && typeof s.data === 'function' ? s.data() || {} : {}, rl = on ? (d.role === 'backup' ? 'backup' : 'primary') : null;
         if (on === pair.decider) { if (rl !== pair.role) { pair.role = rl; logD([now(), 'role ' + rl]); decider.nextTry = 0; pairEmit(); } return; } // 進行役 ⇔ 予備が変わった: 次の見回りで鍵を読み直す
         pair.decider = on; pair.role = rl; logD([now(), on ? 'paired ' + rl : 'unpaired']);
         if (on) { if (opts.decider !== false) startDecider(); }
-        else { stopDecider(); decider.leader = false; decider.until = 0; meter.settle(); }
+        else { stopDecider(); decider.leader = false; decider.until = 0; }
         pairEmit();
-      }, () => { if (!pair.known) { pair.known = true; meter.settle(); } }));
+      }, () => {}));
       pairEmit();
     }
     function onPair(cb) { if (typeof cb !== 'function') return () => {}; pair.cbs.push(cb); try { cb(pairState()); } catch (e) { /* noop */ } return () => { const i = pair.cbs.indexOf(cb); if (i >= 0) pair.cbs.splice(i, 1); }; }
@@ -2095,13 +1970,13 @@
           }
           soon();
         }, fail));
-        if (role !== 'phone' && !WATCH) unsubs.push(doc(COL.counts, 'live').onSnapshot((s) => { if (TV && !fresh(s) && !s.exists && countsCache) return; countsCache = s.exists ? s.data() : {}; meter.see(countsCache._um, COL.counts + '/live'); /* 読み取りの枠のモード（2026-11-25） */ soon(); }, () => {}));
+        if (role !== 'phone' && !WATCH) unsubs.push(doc(COL.counts, 'live').onSnapshot((s) => { if (TV && !fresh(s) && !s.exists && countsCache) return; countsCache = s.exists ? s.data() : {}; meter.see(countsCache._um); /* 読み取りの枠のモード（2026-11-25） */ soon(); }, () => {}));
         unsubs.push(doc(COL.config, 'public').onSnapshot((s) => { if (TV && !fresh(s) && !s.exists && pub) return; pub = Object.assign({}, Core.DEFAULT_TUNING, s.exists ? s.data() : {}); pubCache = pub; pubAt = local(); soon(); }, fail));
         };
         if (role === 'phone' || WATCH) { // スマホ・見るだけ（WATCH）: 「いまの状態」1 件だけ（変わったときに 1 回読む）
           unsubs.push(doc(COL.live, store).onSnapshot((s) => {
             if (!s.exists) { startFull(); return; }
-            const d = s.data(); meter.see(d.um, COL.live + '/' + store); /* 読み取りの枠のモード（2026-11-25） */ if (watchPaused()) return; stores = d.stores || []; storesCache = stores; storesAt = local(); pub = Object.assign({}, Core.DEFAULT_TUNING, d.pub || {}); pubCache = pub; pubAt = local();
+            const d = s.data(); meter.see(d.um); /* 読み取りの枠のモード（2026-11-25） */ if (watchPaused()) return; stores = d.stores || []; storesCache = stores; storesAt = local(); pub = Object.assign({}, Core.DEFAULT_TUNING, d.pub || {}); pubCache = pub; pubAt = local();
             gotRaces(d.races || []);
           }, () => startFull()));
         } else startFull();
@@ -2215,12 +2090,7 @@
          ③ 節約・最低限のとき（今日の読み取りが多い）は、票を読む集計（注意・スタンプ）を読まずに断る。読む前に今日の数を 1 件読んで確かめる */
       const voteMemo = {}; let stampMemo = null;
       async function votesOfRace(r, today) { if (voteMemo[r.id]) return voteMemo[r.id]; const list = (await db.collection(COL.votes).where('raceId', '==', r.id).get()).docs.map((d) => d.data()); if (r.day && r.day < today && (r.status === 'done' || r.status === 'void' || r.refunded)) voteMemo[r.id] = list; return list; }
-      /* 管理画面の読み取りの数（今日）: この端末が数えた分と、合計の書類の by.admin（＋まだ送っていない分）の大きい方。d ＝ 合計の書類（読めなければ null） */
-      const adminUsed = (d, t) => Math.max(Number(devN('admin', t)) || 0, d ? (Number((d.by || {}).admin) || 0) + (Number(uPending(ptDay(t))) || 0) : 0);
-      async function usageDoc(t) { try { return data(await doc(USAGE.COL, ptDay(t)).get()) || {}; } catch (e) { return null; } } // 読めない（古い決まり・電波）ときは null
-      /* capOk ＝ 管理画面の上限だけ見る（集計・記録・ドリンクの答え）。heavyOk ＝ それに加えて、節約・最低限のときも断る（票を読む「注意」「スタンプ」） */
-      async function capOk() { const t = now(), d = await usageDoc(t); if (adminUsed(d, t) >= USAGE.ADMIN_CAP) throw E(503, 'usage_admin', USAGE.TXT_ADMIN); return d; }
-      async function heavyOk() { const t = now(), d = await capOk(); if (!d) return; /* 今日の数が読めないときは、モードでは止めない */ const m = usageModeOf(usageEstimate(d, uPending(ptDay(t)))); meter.see(m); if (m !== 'normal') throw E(503, 'usage_save', USAGE.TXT_HEAVY); }
+      async function heavyOk() { const t = now(), day = ptDay(t); let d; try { d = data(await doc(USAGE.COL, day).get()) || {}; } catch (e) { return; } /* 今日の数が読めない（古い決まり・電波）ときは止めない */ const m = usageModeOf(usageEstimate(d, uPending(day))); meter.see(m); if (m !== 'normal') throw E(503, 'usage_save', USAGE.TXT_HEAVY); }
       return {
         config: wrap(async () => {
           const [stores, pins, sc] = await Promise.all([getStores(true), db.collection(COL.pins).get(), secretConfig()]);
@@ -2400,7 +2270,6 @@
         /* 集計（v4）: 票の数（参加人数）・会計番号の数・当選額の目標・当選額・渡した額・期限切れ・まだ渡していない額（Core.statRow。server.js と同じ形）。
            渡した額は当たりのドキュメント（スタッフ・お客さんのスライドの両方）から数える */
         stats: wrap(async (from, to, s) => {
-          await capOk();
           const sc = await secretConfig(); to = to || Core.bizDate(now(), sc.tuning.dayStartHour); from = from || to;
           const q = await db.collection(COL.stats).where('date', '>=', from).where('date', '<=', to).get();
           const pq = await db.collection(COL.payouts).where('day', '>=', from).where('day', '<=', to).get();
@@ -2439,7 +2308,6 @@
            読むのはマスターが今までも読めるものだけ: 比べる期間のレース（day）→ 本物のレースの票（raceId ごと。10 本ずつ同時に）・derbyStamps（全部。id ＝ 端末） */
         /* 入れてほしいドリンクの答えの一覧（2026-12-07。管理の「集計」）: derbyAsk を全部（1 人 1 件）。新しい順 */
         asks: wrap(async () => {
-          await capOk();
           const names = storeNameOf(await getStores()), q = await db.collection(COL.ask).get();
           const list = q.docs.map((d) => { const x = d.data() || {}; return { id: d.id, text: String(x.text || ''), storeId: x.storeId || '', store: names(x.storeId) || x.storeId || '', nick: String(x.nick || ''), bill: x.bill != null ? String(x.bill) : '', at: Number(x.at) || 0, day: x.day || '', used: !!x.use }; });
           list.sort((a, b) => b.at - a.at); return { asks: list };
@@ -2458,7 +2326,6 @@
           return Core.stampReport({ races: races.map((r) => ({ id: r.id, day: r.day, at: r.at, test: !!r.test, refunded: !!r.refunded, status: r.status, result: r.result || null })), votes, stamps, tuning: T, launch, before, to, day: o.day || to, store: o.store || null });
         }),
         logs: wrap(async (o) => {
-          await capOk();
           o = o || {}; const sc = await secretConfig(), to = o.to || Core.bizDate(now(), sc.tuning.dayStartHour), from = o.from || to;
           const q = await db.collection(COL.logs).where('date', '>=', from).where('date', '<=', to).get();
           /* 2026-11-26: お客さんがスマホのスライドで受け取った分（paidVia 'self'）は記録（derbyLogs）に残らない（お客さんは記録を書けない決まり）ので、
@@ -2551,21 +2418,17 @@
     /* casa BOAT（2026-11-19）: v2/boat-firestore.js を同じログイン・同じ見回りにつなぐ（部品が無いページ＝競馬のスマホでは何もしない） */
     const BoatFS = env.BoatFS || (typeof self !== 'undefined' && self.DerbyBoatFS) || null, /* capLine: 5 回目の穴探し（下） */ BoatC = env.Boat || (typeof self !== 'undefined' && self.BoatCore) || null, BoatM = env.BoatModel || (typeof self !== 'undefined' && self.BoatModel) || null;
     const boat = BoatFS && BoatC ? BoatFS.attach({ db, doc, data, now, uid, ready, role, store, Ts, Core, Boat: BoatC, Engine, Outcome, BoatModel: BoatM, E, oddsAsync: env.oddsAsync || null, getStores, auto: opts.deciderAuto !== false && typeof setTimeout !== 'undefined', cap, myBpt, bptNote, usage: meter, usageMode, usageSlow, capLine /* 読み取りの枠（2026-11-25）: 数える係・進行役が決めたモード・間隔の倍率 */ /* 2026-11-20: 取引を分ける大きさ（競馬と同じ）・自分の BPT の手元の写し（競馬と同じもの） */ }) : null;
-    /* 自分で押した操作（2026-12-12 読む前に断る）: 停止のときは始める前に断る・1 台の上限では止めない（meter.act） */
-    const act = (fn) => (...a) => meter.act(() => fn(...a));
-    const pay = (fn) => (...a) => meter.act(() => fn(...a), true); // スタッフの受け渡し: 停止中も通す（meter.act の pay）
-    const rd = (fn) => (...a) => meter.guard(() => fn(...a)); // 読むだけの操作: 途中で断られたら usage_stop / usage_cap で失敗（meter.guard）
     return {
       store, role, serverNow: now, syncClock, get offset() { return offset; }, get synced() { return synced; }, backend: 'firestore',
       get link() { return linkState ? Object.assign({}, linkState) : null; }, // テレビ: つながっているか（2026-10-29。{ up, at } | null）
       stores: async () => { await ready(); return (await getStores()).map((s) => ({ id: s.id, name: s.name })); },
-      state: rd(state), race: rd(race), vote: act(vote), myVote: rd(myVote), claimSelf: act(claimSelf), ask: act(ask), stamps: rd(stamps), // ask: 入れてほしいドリンク（2026-12-07）／stamps: スタンプラリー（2026-11-02。オフなら null）
-      bpt: rd(bpt), // BPT（2026-11-18）: { bal, earned, spent, cost } | null
-      member: rd(member), // 会員 ID（2026-11-26 LINE ログイン）: { code, name } | null
-      staffLogin: pay(staffLogin), release: act(release), wins: pay(wins), staffPayout: pay(staffPayout), claim: pay(claim), next: act(next), logs: rd(logs), tvGame: act(tvGame), tvQuality: act(tvQuality), testRace: act(testRace), testRaceStatus: rd(testRaceStatus),
+      state, race, vote, myVote, claimSelf, ask, stamps, // ask: 入れてほしいドリンク（2026-12-07）／stamps: スタンプラリー（2026-11-02。オフなら null）
+      bpt, // BPT（2026-11-18）: { bal, earned, spent, cost } | null
+      member, // 会員 ID（2026-11-26 LINE ログイン）: { code, name } | null
+      staffLogin, release, wins, staffPayout, claim, next, logs, tvGame, tvQuality, testRace, testRaceStatus,
       deciderHealth: (sid) => deciderHealth(sid === undefined ? store : sid), // 進行役のテレビが止まっていないか（2026-10-28）
       admin, subscribe,
-      ...(boat ? boat.api : {}), ...(boat ? { boatVote: act(boat.api.boatVote), boatState: rd(boat.api.boatState), boatRace: rd(boat.api.boatRace), boatKey: rd(boat.api.boatKey), myBoatVote: rd(boat.api.myBoatVote) } : {}), boat, // casa BOAT（2026-11-19）: boatState・boatWatch・boatRace・boatKey・boatVote・myBoatVote
+      ...(boat ? boat.api : {}), boat, // casa BOAT（2026-11-19）: boatState・boatWatch・boatRace・boatKey・boatVote・myBoatVote
       // 進行役のテレビ（2026-10-19）: state = { on, code, asking, decider, account }・on(cb) で変わるたびに
       pair: { get state() { return pairState(); }, on: onPair, hello: pairHello, get uid() { return uid(); } },
       // 決める係（テストと確認用）
@@ -2579,5 +2442,5 @@
 
   return { create, connect, COL, SDK, memberCode, encodeFS, decodeFS, wrapDb, NESTED_ARRAY_MARK: NA,
     countedDb, // 読み取りの枠（2026-11-25）: ページが Firebase を直に使う所も同じ数え方で数える
-    usage: { USAGE, ptDay, estimate: usageEstimate, modeOf: usageModeOf, stopNote: usageStopNote /* 停止中の案内の文と再開の時刻 */, flush: usageFlush, pending: uPending, _reset: () => { UQ.mem = {}; UQ.writer = null; UQ.busy = false; UQ.failAt = 0; UQ.noLs = false; }, _reload: (fn) => { UQ.reload = fn; } /* 試験用: 停止が明けたときの読み込み直しを差し替える */ } };
+    usage: { USAGE, ptDay, estimate: usageEstimate, modeOf: usageModeOf, flush: usageFlush, pending: uPending, _reset: () => { UQ.mem = {}; UQ.writer = null; UQ.busy = false; UQ.failAt = 0; UQ.noLs = false; } } };
 });
