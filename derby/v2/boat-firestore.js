@@ -35,13 +35,13 @@
 
     /* ---------- スマホ・テレビ ---------- */
     let liveCache = null, watching = 0; // watching: 見張っている数（見張っていない時の写しは古いかもしれないので使わない）
-    const U = X.usage || null, umSee = (l) => { if (U && l) U.see(l.um, COLB.live + '/all'); }; // 読み取りの枠（2026-11-25 ②）: 進行役が boatLive/all に載せたモード（um）を受け取る
+    const U = X.usage || null, umSee = (l) => { if (U && l) U.see(l.um); }; // 読み取りの枠（2026-11-25 ②）: 進行役が boatLive/all に載せたモード（um）を受け取る
     const umOf = () => (X.usageMode ? X.usageMode() : 'normal');
     async function boatState() { await ready(); if (watching > 0 && liveCache) return { now: now(), live: liveCache }; /* 見張り中は届いている写しを返す（読まない。2026-11-20） */ const d = strip(data(await doc(COLB.live, 'all').get())); liveCache = d || { race: null, next: null }; umSee(liveCache); return { now: now(), live: liveCache }; }
     function boatWatch(h) {
       h = h || {}; let unCount = null, countFor = null;
       const countWatch = (d) => {
-        const r = d && d.race, want = role === 'tv' && r && r.status === 'upcoming' && now() < r.closeAt + 3000 && !(U && (U.st.mode === 'min' || U.st.mode === 'stop')) ? r.id : null; // テレビだけ・投票中だけ（読み取りを増やさない）。最低限のとき（2026-11-25）は参加人数を見張らない
+        const r = d && d.race, want = role === 'tv' && r && r.status === 'upcoming' && now() < r.closeAt + 3000 && !(U && U.st.mode === 'min') ? r.id : null; // テレビだけ・投票中だけ（読み取りを増やさない）。最低限のとき（2026-11-25）は参加人数を見張らない
         if (want === countFor) return; if (unCount) { unCount(); unCount = null; } countFor = want;
         if (want) unCount = doc(COLB.counts, 'live').onSnapshot((sn) => { const c = data(sn); if (c && c.raceId === want && h.count) h.count(strip(c)); }, () => {});
       };
@@ -215,16 +215,8 @@
       return finishVoid(r.id);
     }
     /* 2026-11-21（J5）: 小分けの処理（決める・発表・取り消しの戻し）が失敗したら、理由と続けて失敗した回数を boatSecrets/<id> の stuck に残す（管理画面が赤字で出す）。うまくいったら消す */
-    /* やり直しの歯止め（2026-12-12 読み取りの枠）: 同じ対象（レース × 処理）が続けて失敗したら、やり直しの間隔を空ける。最初の 3 回は今までどおり（次の見回り）、そのあと 10 秒 → 30 秒 → 60 秒（上限。止めはしない＝電波や枠が戻れば自分で立ち直る）。
-       うまくいったら数え直し。前は 2 秒ごとの見回りのたびに同じ読み取りをくり返し、1 時間で 1〜4.5 万回読んでいた（無料枠は 1 日 5 万回）。競馬（client-firestore.js の retryHeld）と同じ数 */
-    const RETRY_FREE = 3, RETRY_WAITS = [10000, 30000, 60000];
-    const retryWait = (n) => (n < RETRY_FREE ? 0 : RETRY_WAITS[Math.min(n - RETRY_FREE, RETRY_WAITS.length - 1)]);
-    const retryHeld = (k) => !!(T.retry && T.retry[k] && now() < T.retry[k].until);
-    const retryFail = (k) => { const R = (T.retry = T.retry || {}), n = ((R[k] && R[k].n) || 0) + 1; R[k] = { n, until: now() + retryWait(n) }; const ks = Object.keys(R); if (ks.length > 60) ks.slice(0, 30).forEach((x) => delete R[x]); };
-    const retryOk = (k) => { if (T.retry && T.retry[k]) delete T.retry[k]; };
-    const stuckHeld = (id, step) => { const x = T.fail && T.fail[id]; return !!(x && x.step === step && now() < (x.until || 0)); }; // 行き詰まったレース（下の markStuck の回数を使う）
     async function markStuck(id, step, e) {
-      const f = (T.fail = T.fail || {}), n = ((f[id] && f[id].step === step && f[id].n) || 0) + 1, x = (f[id] = { step, n, until: now() + retryWait(n) }); // until: 次にやり直す時刻（2026-12-12 やり直しの歯止め）
+      const f = (T.fail = T.fail || {}), x = (f[id] = { step, n: ((f[id] && f[id].step === step && f[id].n) || 0) + 1 });
       try { await doc(COLB.secrets, id).set({ stuck: { step, n: x.n, err: String((e && (e.code || e.message)) || e || 'error').slice(0, 80), errAt: now() } }, { merge: true }); } catch (x2) { /* 書けなくても次の回 */ }
     }
     async function clearStuck(id) { if (!T.fail || !T.fail[id]) return; delete T.fail[id]; try { await doc(COLB.secrets, id).set({ stuck: null }, { merge: true }); } catch (e) { /* noop */ } }
@@ -246,7 +238,6 @@
       return r;
     }
     async function materialize(cfg, sc, races, derbyRaces) {
-      if (umOf() === 'stop') return null; // 停止（2026-12-12 オーナー決定）: 新しいレースを作らない（途中のレースは進める）
       if (!cfg.rules.length || T.making) return null;
       const t = now(), horizon = Math.max(cfg.voteSec * 1000 + 120000, ((sc.tuning && sc.tuning.horizonMin) || 15) * 60000), have = new Set(races.map((r) => r.id));
       let ders = null;
@@ -256,8 +247,7 @@
         if (Boat.quietSpan(e.at, cfg, sc.tuning && sc.tuning.dayStartHour)) continue; // 朝 5 時の前後は作らない（時刻表でも断っている。2026-11-20）
         if (!ders) ders = (derbyRaces || []).map((r) => r.at).concat(Core.scheduleAround(t, (sc.timetable && sc.timetable.rules) || []).map((x) => x.at));
         if (Boat.busyWithDerby(e.at, ders, sc.tuning, cfg)) continue; // 念のため（管理画面で断っている）: 競馬が勝つ
-        if (retryHeld('create ' + e.id)) return null; // 2026-12-12 やり直しの歯止め: 作れなかったレースは間隔を空けてやり直す（前は見回りのたびに作り直しを試していた）
-        T.making = true; try { await create(e, cfg, sc); retryOk('create ' + e.id); } catch (x) { retryFail('create ' + e.id); throw x; } finally { T.making = false; }
+        T.making = true; try { await create(e, cfg, sc); } finally { T.making = false; }
         return e.id;
       }
       return null;
@@ -413,7 +403,7 @@
       const live = Boat.liveOf(races, t);
       if (!live.next && cfg.rules.length) { const e = Boat.schedule(t, cfg.rules, cfg.startAt).find((x) => x.at - cfg.voteSec * 1000 > t && !Boat.quietSpan(x.at, cfg)); if (e) live.next = { id: e.id, at: e.at, openAt: e.at - cfg.voteSec * 1000 }; }
       { const ns = Boat.nextsOf(races, t, cfg, 3); if (ns.length) live.nexts = ns; } // このあとのボートレース 3 件（2026-11-23。テレビとスマホの「このあと」の帯）
-      { const nk = (live.nexts && live.nexts[0]) || live.next; if (nk && !races.some((r) => r.id === nk.id) && !retryHeld('key ' + nk.id)) { try { await preKey(nk); retryOk('key ' + nk.id); } catch (e) { retryFail('key ' + nk.id); /* 作れなくても次の回（テレビは店の QR のまま）。2026-12-12 やり直しの歯止め: 続けて失敗したら間隔を空ける */ } } } // 2026-11-29 次のレースの合言葉を先に
+      { const nk = (live.nexts && live.nexts[0]) || live.next; if (nk && !races.some((r) => r.id === nk.id)) { try { await preKey(nk); } catch (e) { /* 作れなくても次の回（テレビは店の QR のまま） */ } } } // 2026-11-29 次のレースの合言葉を先に
       { const um = umOf(); if (um !== 'normal') live.um = um; } // 読み取りの枠のモード（2026-11-25。ふつうのときは項目なし）。変わったときだけ書く（下の sig に入る）
       if (cfg.tvq === 'low') live.q = 'low'; // テレビの映像の画質（軽いときだけ書く。2026-11-22。v2/tv-boat.js が読む）
       if (cfg.tvqs && Object.keys(cfg.tvqs).length) live.qs = cfg.tvqs; // 店ごとの画質（管理画面のボートの「テレビ」。その店の指定があれば q より先） // まだ作っていない次のレース（時刻表から）
@@ -445,7 +435,6 @@
       for (const r of all.sort((a, b) => a.at - b.at)) {
         const step = r.status === 'upcoming' && t >= r.closeAt + 1500 ? (t >= r.closeAt + STALE_MS ? 'stale' : 'decide') : r.status === 'decided' && t >= r.revealAt ? (t - Math.max(Number(r.at) || 0, Number(r.runAt) || 0) > LATE_VOID_MS ? 'void-late' : 'reveal') : r.status === 'void' && r.backDone === false ? 'void' : null;
         if (!step) continue;
-        if (stuckHeld(r.id, step)) continue; // 2026-12-12 やり直しの歯止め: 続けて失敗しているレースは、間隔を空けてやり直す（その間は読まない）
         try {
           if (step === 'decide') { if (!ders) ders = (derbyRaces || []).map((x) => x.at).concat(Core.scheduleAround(t, (sc.timetable && sc.timetable.rules) || []).map((x) => x.at)); if (await decideOne(r, cfg, sc, lateLimit(r, all, cfg, sc, ders))) did.push('boat decide ' + r.id); }
           else if (step === 'stale') { if (await voidStale(r)) did.push('boat void-stale ' + r.id); }
@@ -459,7 +448,7 @@
       const made = await materialize(cfg, sc, races, derbyRaces); if (made) did.push('boat create ' + made);
       if (did.length) races = await getRaces();
       await counts(races, now());
-      if (!retryHeld('publish')) { try { await publish(races, cfg, now()); retryOk('publish'); } catch (e) { retryFail('publish'); throw e; } } // 2026-12-12 やり直しの歯止め: 配る中身（boatLive）を書けないときも間隔を空ける（前は見回りのたびに読んで書き直しを試していた）
+      await publish(races, cfg, now());
       if (firstErr) throw firstErr;
       return did;
     }
