@@ -502,6 +502,7 @@
     // 投票の締切の瞬間: 次の状態（締切後＝live）が届くまでの 1〜2 秒、投票の画面から待ち時間の画面に一瞬もどっていた → 映していた投票のレースをそのまま流し始める（結果は playRace が待つ）
     { const O = S.open || S.watch; if (!live && TV.mode === 'open' && view && O && view.id === O.id && !TV.done[O.id] && t >= O.closeAt && t < O.closeAt + 20000) live = O; } // 他店だけのレース（watch）も同じ
     if (TV.playing) { TV.hold = null; return; }
+    if (C && C.usage && C.usage.stopped && C.usage.stopNote) { TV.hold = null; showWait(t); return; } // 停止（2026-12-12）: 読むのを止めたテレビ（進行役でない）は待ち画面にして案内を出す（下の tickLabels）
     if (live && t >= live.closeAt) { const sk = skipLive(live, t); if (sk === 'hold') return; if (!sk) { stopHighlight(); playRace(live); return; } } // hold: 参加人数が決まるまで今の画面のまま
     // 投票の画面に映すレース: この店で投票できるレース（S.open）。無ければ他店だけのレース（S.watch。2026-10-26。QR の所に「このレースは ○○ のみ投票」）
     const O = S.open && t < S.open.closeAt ? S.open : watchRace(), open = O && t >= (O.openAt || 0) ? O : null;
@@ -1261,9 +1262,11 @@
     const t = now(), m = TV.mode;
     // 次のレースの時計（待ち時間・リプレイ）: 「次のレース 21:00 発走」「投票は 20:57 から」「投票開始まで あと m:ss」
     if (m === 'wait' || m === 'hl') {
-      const N = nextInfo(), nx = $('v2nx');
-      nx.classList.toggle('none', !N);
-      if (N) {
+      const SN = (C && C.usage && C.usage.stopNote) || null; // 停止中の案内（2026-12-12。文は v2/client-firestore.js の USAGE.TXT_STOP）。進行役のテレビも、待ち画面では「次のレース」の代わりにこれを出す（新しいレースは作られない）
+      const N = SN ? null : nextInfo(), nx = $('v2nx');
+      nx.classList.toggle('none', !N && !SN); // 停止の案内は「次のレース 16:48 発走」と同じ並び（小さい字・大きい時刻・小さい字）
+      if (SN) { $('v2nxL').textContent = SN.lines[0]; $('v2nxAt').textContent = SN.at; $('v2nxAtU').textContent = String(SN.lines[1]).replace(SN.at, '').trim(); /* 大きい字は時刻だけ（「17:00 に再開します」を大きい字にすると枠からはみ出す。次のレースの「16:48 発走」と同じ並び） */ $('v2nxOpen').textContent = ''; $('v2nxLeftL').textContent = ''; $('v2nxLeft').textContent = ''; $('v2nxNv').textContent = ''; } // 型: 「本日のレースは／終了しました」と同じ 2 行
+      else if (N) {
         const opened = !N.openAt || N.openAt <= t, target = opened ? N.at : N.openAt;
         $('v2nxL').textContent = '次のレース'; $('v2nxAt').textContent = hhmm(N.at); $('v2nxAtU').textContent = '発走';
         $('v2nxOpen').textContent = N.openAt ? '投票は ' + hhmm(N.openAt) + ' から' : '';
@@ -1275,6 +1278,7 @@
         const nvt = (canVote(N) ? '' : '（' + storeNames(N.storeIds) + ' のみ投票）') + (btx ? (canVote(N) ? '' : '　') + btx : ''); if ($('v2nxNv').textContent !== nvt) $('v2nxNv').textContent = nvt; // 次のレースがこの店で投票できないとき（2026-10-26）
       } else { $('v2nxL').textContent = '本日のレースは'; $('v2nxAt').textContent = '終了しました'; $('v2nxAtU').textContent = ''; $('v2nxOpen').textContent = ''; /* 2026-10-24 文字帳 w0232: 「ご参加ありがとうございました」を消す */ $('v2nxLeftL').textContent = ''; $('v2nxLeft').textContent = ''; $('v2nxNv').textContent = ''; }
       const P = prevRace(); $('v2nx').classList.toggle('prev', m === 'hl' && !!P);
+      if (m === 'wait' && SN) { const te = $('v2nxToday'); if (te) te.hidden = true; } else
       if (m === 'wait') renderToday('v2nxToday'); // 時計のいちばん下: 本日のレースの時刻（2026-10-27。リプレイ（m-hl）の低い時計には出さない＝tv.css で隠す）
     }
     // 投票（m-open）: 締切までの大きな残り時間（1 つだけ）・全店の参加人数・人気の組み合わせ上位 6
