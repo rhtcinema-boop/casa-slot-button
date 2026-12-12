@@ -283,8 +283,8 @@
   },
   {
    "path": "index.html",
-   "size": 32706,
-   "sha256": "3181a1a1b2f5308f9d22bdab9bded3025d71a0fad020760fba021c18edd13a59"
+   "size": 32793,
+   "sha256": "a2e1e94e6bc8b9afbd61ac51e8bccb91a98fa32101db1142ce2a0c67e6b0da68"
   },
   {
    "path": "js/audio.js",
@@ -408,8 +408,8 @@
   },
   {
    "path": "v2/client-firestore.js",
-   "size": 272052,
-   "sha256": "21beb3ed8520ac99fe3197bacb633ac8ab1ea3f73448924f13a62c8889a1029a"
+   "size": 273901,
+   "sha256": "bf2c46a2fed0b88ab869c23b0e735533f6cfd8e6df763308c68242367b775a4a"
   },
   {
    "path": "v2/client.js",
