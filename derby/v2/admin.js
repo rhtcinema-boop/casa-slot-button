@@ -213,7 +213,7 @@
   window.addEventListener('beforeunload', (e) => { if (ttDirty || tunDirty || hsDirty || boatDirty()) { e.preventDefault(); e.returnValue = ''; } });
   const markTab = () => document.querySelectorAll('#tabs button').forEach((x) => x.classList.toggle('on', x.dataset.tab === tab));
   function switchTab(name) {
-    if (name === tab) { if (!editStore) { if (tab === 'races') racesData = null; if (tab === 'tv') pairData = null; render(); } return; } // いまのタブを押したら読み直す
+    if (name === tab) { if (!editStore) { if (tab === 'races') racesData = null; if (tab === 'tv') pairData = null; if (tab === 'stamps') { sm.data = null; sm.err = ''; } render(); } return; } // いまのタブを押したら読み直す（スタンプも。2026-12-12）
     if (!leaveOk()) return;
     if (tab === 'timetable' && ttDirty) { tt = null; ttDirty = false; }
     if (tab === 'tuning') tunDirty = false;
@@ -236,7 +236,7 @@
     else if (tab === 'races') { if (!raceDate) raceDate = bizToday(); main.innerHTML = viewRaces(); if (!racesData) loadRaces(); /* 2026-11-14 オーナー「いらない仕組みは消そう」: 自動の読み直しはやめた（開いたとき・「最新にする」を押したときだけ読む） */ }
     else if (tab === 'tuning') { main.innerHTML = viewTuning(); validateTuning(); }
     else if (tab === 'horses') { main.innerHTML = viewHorses(); paintHorses(); if (!hsVoice) loadVoiceNames(); } // 声の一覧は開くたびに読み直さない（読めなかったときだけもう一度）
-    else if (tab === 'stamps') { if (!sm.to) sm.to = bizToday(); main.innerHTML = viewStamps(); if (!sm.data && !sm.err) loadStamps(); } // スタンプ（2026-11-05）
+    else if (tab === 'stamps') { if (!sm.to) sm.to = bizToday(); main.innerHTML = viewStamps(); if (!sm.data && !sm.err) loadStamps(true); } // スタンプ（2026-11-05）。開いたとき・タブを押し直したときだけ全部読み直す（2026-12-12）
     else if (tab === 'boat') { if (window.AdminBoat) window.AdminBoat.render(main, { api, toast }); else main.innerHTML = '<section class="card"><h2>ボート</h2><p class="hint">読み込み中…</p></section>'; } // casa BOAT（2026-11-19。v2/admin-boat.js）
     else if (tab === 'stats') { if (!stFrom) { stTo = bizToday(); stFrom = addDays(stTo, -6); } main.innerHTML = viewStats(); if (!statsData && !statsErr) loadStats(); }
   }
@@ -1642,9 +1642,10 @@
      api('stampStats', { to, before, day, store }) → Core.stampReport の形。入れる前と後の 1 日あたり・スタンプの動き・日ごと・この日に貯めた人・持っている人
      ====================================================================== */
   let sm = { to: '', before: 7, day: '', store: '', data: null, err: '', all: false, seq: 0 };
-  async function loadStamps() {
+  /* fresh（2026-12-12）: 開いたとき・タブを押し直したときだけ true。日付・店・比べる日数の切り替えは、覚えた票とスタンプから出し直す（切り替えのたびに全期間を読み直して無料枠を使い切った） */
+  async function loadStamps(fresh) {
     const my = ++sm.seq; sm.err = '';
-    try { const x = await api('stampStats', { to: sm.to, before: sm.before, day: sm.day || undefined, store: sm.store || undefined }); if (my !== sm.seq) return; sm.data = x; if (!sm.day) sm.day = x.day; }
+    try { const x = await api('stampStats', { to: sm.to, before: sm.before, day: sm.day || undefined, store: sm.store || undefined, fresh: !!fresh }); if (my !== sm.seq) return; sm.data = x; if (!sm.day) sm.day = x.day; }
     catch (e) { if (my !== sm.seq) return; sm.err = e && e.code === 'not_supported' ? 'この画面の版ではまだ使えません。ページを読み込み直してください' : '読み込めませんでした（' + ((e && (e.message || e.code)) || e) + '）'; }
     if (tab === 'stamps') keepScroll(() => { main.innerHTML = viewStamps(); });
   }
