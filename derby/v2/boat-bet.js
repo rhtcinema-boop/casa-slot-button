@@ -350,8 +350,6 @@
   const howRow = () => S.prev && S.prev.race && S.prev.race.result ? '<div class="btnrow howr"><button class="btn ghost howb" data-act="prevres">前の結果</button>' + howBtn0 + '</div>' : howBtn0; // 前のレースの結果を見る入口（H4）
   /* 残りの時間は data-cd（その時刻）の付いた所だけ毎秒書き換える（画面全体は作り直さない。2026-11-20: 毎秒の作り直しで、押している途中のボタンが効かないことがあった） */
   const cd = (at, t) => ' data-cd="' + Math.round(at) + '">' + left(at - t);
-  const stopNote = () => (C && C.usage && C.usage.stopNote) || null; // 停止中の案内（2026-12-12。文は v2/client-firestore.js の USAGE.TXT_STOP）
-  function vStop() { const sn = stopNote(); return scr('mid b-wait', '<div class="waitbox"><p class="wk" data-wrap>' + esc(sn ? sn.text : '') + '</p></div>'); } // 型: 待ち画面の枠（「いまはボートレースの時間ではありません」と同じ）
   function vWait() {
     const r = S.race, n = nextR(), t = now();
     const nx = r && Boat.stageOf(r, t) === 'wait' ? { at: r.at, openAt: r.openAt, test: r.test } : n;
@@ -537,7 +535,6 @@
   // 自分の票が分かっているか: 読んだ／印が無い（＝まだ投票していない）。印があるのに届いていない間は「読み込み中」
   const mineKnown = (r) => S.known === r.id || (lsOk && !marked(r.id));
   function decideScreen() {
-    if (stopNote() && !(S.race && myVote())) return 'stop'; // 停止（2026-12-12）: 自分の票があるレースの画面のほかは案内
     if (!S.gotLive) return 'boot';
     if (S.introAgain) return 'intro'; // 「あそびかた」で見返している間
     if (S.viewPrev && S.prev && S.prev.race && S.prev.race.result) return 'prev'; // 前のレースの結果を見ている間（H4）
@@ -574,7 +571,7 @@
     if (S.noderby && (!r || S.noderby !== r.id)) S.noderby = '';
     if (S.noderby && derbyVotes().join(',') !== S.dvSig) { S.noderby = ''; S.err = ''; S.screen = S.cart.length ? 'confirm' : 'pick'; }
   }
-  const VIEW = { stop: vStop, prev: vPrev, boot: vBoot, load: vLoad, wait: vWait, noqr: vNoQr, closed: vClosed, noderby: vNoDerby, nick: vNick, intro: vIntro, pick: vPick, confirm: vConfirm, voted: vVoted, race: vRace, result: vResult, void: vVoid };
+  const VIEW = { prev: vPrev, boot: vBoot, load: vLoad, wait: vWait, noqr: vNoQr, closed: vClosed, noderby: vNoDerby, nick: vNick, intro: vIntro, pick: vPick, confirm: vConfirm, voted: vVoted, race: vRace, result: vResult, void: vVoid };
   const cdKey = (h) => h.replace(/( data-cd="\d+"[^>]*>)[^<]*/g, '$1'); // 残りの時間の数字を除いた中身（これが同じなら数字だけ書き換える）
   let lastKey = '', edgeT = null;
   function draw() {
@@ -840,7 +837,7 @@
   }
   function sendFail(ctx, e) {
     const c = e && e.code;
-    if (!e || c === 'timeout' || c === 'network' || !e.status || (e.status >= 500 && c !== 'usage_stop' /* 停止（2026-12-12）: 読む前に断られた＝届いていない */) || (c === 'denied' && ctx.op && ctx.reused)) { // 届いたか分からない → 確かめる（同じ番号の押し直しが断られた＝前の書き込みが届いていたかもしれない。opId_の使い方.md）
+    if (!e || c === 'timeout' || c === 'network' || !e.status || e.status >= 500 || (c === 'denied' && ctx.op && ctx.reused)) { // 届いたか分からない → 確かめる（同じ番号の押し直しが断られた＝前の書き込みが届いていたかもしれない。opId_の使い方.md）
       S.pend = ctx; if (c === 'denied') ctx.denied = e;
       /* 打ち切ったあとに届いた返事: 確かめ中ならそれで済ませる。もう確かめが済んでいたら（中身を変えて押し直した・カートを触っている）、
          返事の票で番号の決着を見て、今の票より古くないときだけ入れる（古い返事で新しい票を上書きしない。J11）。送信中・確かめ中はその流れに任せる */
