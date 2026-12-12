@@ -195,13 +195,13 @@
   }
   /* 今日の読み取り（推定）とモード（2026-11-25 ②。オーナー決定「無料のまま 1 日 5 万回を超えない」）: 見出しの時計の横に小さく。
      読むのはログインしたとき・タブを押したとき（1 分に 1 回まで）・この字を押したときだけ（自動では読み直さない。1 回 1 件） */
-  const UMODE = { normal: 'ふつう', save: '節約', min: '最低限', stop: '停止' };
+  const UMODE = { normal: 'ふつう', save: '節約', min: '最低限' };
   let usageAt = 0;
   async function loadUsage(force) {
     if (!A || typeof A.usage !== 'function' || (!force && Date.now() - usageAt < 60000)) return;
     usageAt = Date.now();
     let el = $('usage'); if (!el) { el = document.createElement('small'); el.id = 'usage'; el.style.cursor = 'pointer'; el.title = '今日（太平洋時間の日付。日本時間 17:00 で切り替わり）の Firestore の読み取りの推定。3 万で節約・4 万で最低限。押すと読み直す'; el.addEventListener('click', () => loadUsage(true)); $('clock').insertAdjacentElement('afterend', el); }
-    try { const u = await A.usage(); el.textContent = '読み取り ' + Number(u.est).toLocaleString('ja-JP') + ' / ' + Number(u.limit).toLocaleString('ja-JP') + '（推定）・' + (UMODE[u.mode] || u.mode); el.style.color = u.mode === 'min' || u.mode === 'stop' ? '#ff6b6b' : u.mode === 'save' ? '#f5b041' : ''; }
+    try { const u = await A.usage(); el.textContent = '読み取り ' + Number(u.est).toLocaleString('ja-JP') + ' / ' + Number(u.limit).toLocaleString('ja-JP') + '（推定）・' + (UMODE[u.mode] || u.mode); el.style.color = u.mode === 'min' ? '#ff6b6b' : u.mode === 'save' ? '#f5b041' : ''; }
     catch (e) { el.textContent = ''; }
   }
   $('logout').addEventListener('click', () => { if (!leaveOk()) return; pwDel(); Promise.resolve(typeof C.adminSignOut === 'function' ? C.adminSignOut() : null).catch(() => {}).then(() => location.reload()); }); // Firebase のログインも消す（2026-12-05）
@@ -213,7 +213,7 @@
   window.addEventListener('beforeunload', (e) => { if (ttDirty || tunDirty || hsDirty || boatDirty()) { e.preventDefault(); e.returnValue = ''; } });
   const markTab = () => document.querySelectorAll('#tabs button').forEach((x) => x.classList.toggle('on', x.dataset.tab === tab));
   function switchTab(name) {
-    if (name === tab) { if (!editStore) { if (tab === 'races') racesData = null; if (tab === 'tv') pairData = null; if (tab === 'stamps') { sm.data = null; sm.err = ''; } if (tab === 'stats') { abuseMemo = null; voidMemo = {}; statsData = null; statsErr = ''; logsData = null; } render(); } return; } // いまのタブを押したら読み直す（スタンプも。2026-12-12）
+    if (name === tab) { if (!editStore) { if (tab === 'races') racesData = null; if (tab === 'tv') pairData = null; if (tab === 'stamps') { sm.data = null; sm.err = ''; } render(); } return; } // いまのタブを押したら読み直す（スタンプも。2026-12-12）
     if (!leaveOk()) return;
     if (tab === 'timetable' && ttDirty) { tt = null; ttDirty = false; }
     if (tab === 'tuning') tunDirty = false;
@@ -473,12 +473,8 @@
   function askWatch(w, id, r, onEcho) {
     if (!r || !r.askCode || r.echo) return () => {};
     let off = false, busy = false;
-    const t0 = Date.now(), MAX_MS = 3 * 60000; // 2026-12-12 読み取りの枠: テレビが数字を出しているのは 3 分（client-firestore.js の PAIR_ASK_MS）。それを過ぎたら読み直しをやめる（窓を開いたまま放置すると 1 時間 2,400 回読んでいた）。画面が裏のときも読まない
     const iv = setInterval(async () => {
-      if (off || busy) return;
-      if (!document.body.contains(w) || Date.now() - t0 > MAX_MS) { off = true; clearInterval(iv); return; }
-      if (document.hidden) return;
-      busy = true;
+      if (off || busy || !document.body.contains(w)) return; busy = true;
       try {
         const x = await api('tvAskCode', id, r.askCode);
         if (!off && x && x.echo && x.code === r.askCode) {
@@ -1615,13 +1611,11 @@
      集計（v4: 票の数（参加人数）・当選額と目標・渡した額・まだ渡していない額・期限切れ。日ごと・店舗ごと）と、会計番号で探す
      テストのレース・テストの店は入らない（サーバーの集計に入れていない）
      ====================================================================== */
-  let abuseMemo = null;
   async function loadStats() {
     statsData = null; statsErr = ''; if (tab === 'stats') keepScroll(() => { main.innerHTML = viewStats(); });
     const my = (loadStats.seq = (loadStats.seq || 0) + 1); // 期間・店舗を続けて変えたとき、遅れて届いた前の答えで上書きしない
     abuseData = null; abuseErr = '';
-    const abKey = stFrom + '|' + stTo + '|' + (stStore || ''); // 2026-12-12 読み取りの枠: 同じ期間・店の「注意」は覚えた物を使う（「渡した」を押すたびに読み直さない。タブを押し直すと読み直す）
-    const ab = abuseOff ? Promise.resolve() : abuseMemo && abuseMemo.key === abKey ? Promise.resolve().then(() => { if (my === loadStats.seq) abuseData = abuseMemo.x; }) : api('abuse', stFrom, stTo, stStore || undefined).then((x) => { abuseMemo = { key: abKey, x }; if (my === loadStats.seq) abuseData = x; }, (e) => { if (my !== loadStats.seq) return; if (e && (e.code === 'not_supported' || e.status === 404)) abuseOff = true; else abuseErr = errText(e); }); // 注意（2026-10-27。古いサーバーなら出さない）
+    const ab = abuseOff ? Promise.resolve() : api('abuse', stFrom, stTo, stStore || undefined).then((x) => { if (my === loadStats.seq) abuseData = x; }, (e) => { if (my !== loadStats.seq) return; if (e && (e.code === 'not_supported' || e.status === 404)) abuseOff = true; else abuseErr = errText(e); }); // 注意（2026-10-27。古いサーバーなら出さない）
     winsData = null; winsErr = '';
     const wn = fetchLogs('').then(async (l) => { const rows = winRows(l), void0 = await voidRaces(rows); rows.forEach((x) => { if (void0[x.raceId] && x.st === 'unpaid') x.st = 'void'; }); if (my === loadStats.seq) winsData = rows; }, (e) => { if (my === loadStats.seq) winsErr = errText(e); });
     try { const x = await api('stats', stFrom, stTo, stStore || undefined); if (my !== loadStats.seq) return; statsData = x; }
@@ -1777,12 +1771,9 @@
     return (logs || []).filter((l) => l.type === 'win').map((w) => { const e = by[w.pid]; return { raceId: w.raceId, at: w.at, date: w.date || ymd(w.at), race: raceHm(w.raceId) || hms(w.at).slice(0, 5), storeId: w.storeId, bill: w.bill, nick: w.nick || '', combo: comboNo(w.combo), amount: Number(w.amount) || 0, flag: w.flag || '', pid: w.pid || '', st: e ? e.type : 'unpaid', stAt: e ? e.at : 0, via: e ? e.via : '' }; });
   }
   // 取り消したレース（返還）の当たり: 記録には残るので、その日のレース一覧の refunded で「取消」にする（渡していない当たりは無効。渡した当たりはそのまま）
-  /* 2026-12-12 読み取りの枠: 前の日までの分は 1 回読んだら覚える（voidMemo。期間・店の切り替えや「渡した」のたびに、当たりのあった日ごとにレース一覧を読み直していた＝ 1 日ぶん約 25 件 × 日数）。
-     今日の分は毎回読む。レースを取り消したとき・集計のタブを押し直したときは忘れる */
-  let voidMemo = {};
   async function voidRaces(rows) {
-    const dates = Array.from(new Set(rows.map((x) => x.date))).slice(0, 62), out = {}, today = bizToday();
-    await Promise.all(dates.map((d) => (voidMemo[d] ? Promise.resolve(voidMemo[d]) : api('races', d).then((r) => { const ids = ((r && r.races) || []).filter((x) => x.refunded).map((x) => x.id); if (d < today) voidMemo[d] = ids; return ids; }, () => [])).then((ids) => { ids.forEach((id) => { out[id] = 1; }); })));
+    const dates = Array.from(new Set(rows.map((x) => x.date))).slice(0, 62), out = {};
+    await Promise.all(dates.map((d) => api('races', d).then((r) => { ((r && r.races) || []).forEach((x) => { if (x.refunded) out[x.id] = 1; }); }, () => {})));
     return out;
   }
   function viewWins() {
@@ -2022,7 +2013,7 @@
           const r = (racesData || []).find((x) => x.id === b.dataset.id); if (!r) return;
           if (!confirm('レース取消\n\n日時: ' + bizYmd(r.at).replace(/-/g, '/') + '(' + WD[wdOf(bizYmd(r.at))] + ') ' + bizHM(r.at) + ' に走ったレース' + (r.test ? '（テスト）' : '') + '\n参加: ' + fmtN(votesOf(r)) + ' 人\n取り消す当選額（まだ渡していない）: ' + ptT(r.unpaidTotal) + '\nもう渡した当選額: ' + ptT(r.claimedTotal) + '（そのまま。取り戻さない）\n\nまだ受け取っていない人は受け取れなくなります。記録には「取り消し」として残ります。\n元に戻せません。取り消しますか？')) return;
           b.disabled = true;
-          const rf = await api('refund', r.id); voidMemo = {}; abuseMemo = null; // 取り消したら、覚えた「取消」と「注意」を忘れる（2026-12-12）
+          const rf = await api('refund', r.id);
           toast('取り消しました（取り消した当選額 ' + ptT(rf && rf.voided != null ? rf.voided : r.unpaidTotal) + '）'); refundOpen = null; return loadRaces();
         }
         /* 調整 */
