@@ -427,12 +427,20 @@
       '<button type="button" class="btn testgo big" data-act="test"' /* テストは青い枠と青い文字 */ + (off || trBusy ? ' disabled' : '') + '>' + esc(TX.testBtn) + '</button>';
   }
   function paintTest() { if (sheet !== 'test') return; const el = $('trNow'), b = document.querySelector('[data-act=test]'); if (!el || !b) return drawSheet(); const [t, off] = testWhy(); const tx = t || testHint(); if (el.textContent !== tx) phFill(el, tx); b.disabled = off || trBusy; }
+  /* 2026-12-12 読み取りの枠: シートを開いたまま放置すると 15 秒ごと（1 回 3 件）に読み続けていた。
+     ・画面が裏のときは読まない  ・待ちでないときの読み直しは、開いた（押した）ときから 3 分まで。それを過ぎたら止める（開き直す・ボタンを押すとまた読む） */
+  let trIdleFrom = 0;
   async function testPoll(force) {
     clearTimeout(trT);
     if (sheet !== 'test' || !C || !C.testRaceStatus) return;
+    if (force === true || !trIdleFrom) trIdleFrom = Date.now();
+    if (document.hidden) { trT = setTimeout(testPoll, 15000); return; }
     if (force || Date.now() - trAt > 2500) { try { trS = await C.testRaceStatus(saved.pin); trAt = Date.now(); } catch (e) { if (pinGone(e)) return; } }
     paintTest();
-    const r = trS && trS.req; trT = setTimeout(testPoll, trPending(r, now()) ? 3000 : 15000);
+    const r = trS && trS.req, pend = trPending(r, now());
+    if (pend) trIdleFrom = Date.now();
+    else if (Date.now() - trIdleFrom > 3 * 60000) { trIdleFrom = 0; return; } // 3 分たったら読み直しを止める
+    trT = setTimeout(testPoll, pend ? 3000 : 15000);
   }
   async function testPress() {
     const [, off] = testWhy(); if (off || trBusy) return;
@@ -550,7 +558,7 @@
     if (!document.hidden && Date.now() - winsAt > 1800000 && (!C.usage || C.usage.tick('staff.wins', 1790000))) loadWins(); /* 読み取りの枠（2026-11-25）: 節約 ＝ 4 倍・最低限と上限 ＝ しない */ /* 2026-11-14 無料枠: 30 分（一覧は見張りで届く。画面に戻ったときは読み直す） */ // 通知が届かない環境の保険（2026-11-14 無料枠: 20 秒 → 5 分。一覧は見張りで届く）
     if (qs.get('hsec') && !document.hidden && Date.now() - healthAt > Number(qs.get('hsec')) * 1000) loadHealth(); /* 2026-11-14 オーナー「いらない仕組みは消そう」: 進行役の様子は開いたときに 1 回だけ（定期の確認はテスト用の ?hsec= のときだけ） */ // 進行役のテレビ（2026-10-28。?hsec= はテスト用）
   }, 1000);
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && saved && C) { C.syncClock().catch(() => {}); loadWins(); } });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && saved && C) { C.syncClock().catch(() => {}); if (Date.now() - winsAt > 60000) loadWins(); /* 2026-12-12 読み取りの枠: 画面に戻るたびに当たりを全件読み直していた → 1 分以内に読んだばかりなら読まない（受け取りは見張りでも届く） */ if (sheet === 'test') testPoll(true); } });
 
   window.STAFF = {
     get saved() { return saved; }, get C() { return C; }, get st() { return st; }, get health() { return health; }, loadHealth, get wins() { return wins; }, get sheet() { return sheet; },
