@@ -833,10 +833,9 @@
   function pick(st, t) {
     const busyD = derbyBusy(), race = st === 'vote' || st === 'closed' || st === 'film' || st === 'result' || st === 'void';
     let want = '', tgt = null;
-    const SN = !!(B.C && B.C.usage && B.C.usage.stopNote), cutTv = SN && !!B.C.usage.stopped; // 停止（2026-12-12）: 読むのを止めたテレビはボートの画面を出さない・進行役のテレビも次のボートの待ち画面は出さない
-    if (busyD || cutTv) want = '';
+    if (busyD) want = '';
     else if (race) want = st === 'vote' && derbyGuard(t) ? '' : 'race';
-    else { tgt = SN ? null : idleBoat(t); want = tgt ? 'wait' : ''; }
+    else { tgt = idleBoat(t); want = tgt ? 'wait' : ''; }
     BOATTV.want = want;
     const pn = performance.now(), soft = !busyD && want !== 'race' && B.eff !== 'race' && want !== B.eff;
     if (soft) {
