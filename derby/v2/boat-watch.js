@@ -139,7 +139,6 @@
   /* いま見せるレース（見られるか）。返り値 { race, st, v, pending } | { why } */
   let focus = null, ever = false;
   function pickFocus() {
-    if (C && C.usage && C.usage.stopNote) { if (unWatch) { try { unWatch(); } catch (e) { /* noop */ } unWatch = null; } return { why: 'stop' }; } // 停止中の案内（2026-12-12）
     if (C && C.usage && !C.usage.watchOk()) { if (unWatch) { try { unWatch(); } catch (e) { /* noop */ } unWatch = null; } return { why: 'usage' }; } // 読み取りの枠（2026-11-25）: 節約・最低限・この端末の上限のときは見張りを止めて案内だけ
     const L = liveNow(); if (!L) return { why: loginErr ? 'login' : 'load' };
     const t = now(), r0 = L.race || null, r = r0 && (!RACE_Q || r0.id === RACE_Q) ? r0 : null;
@@ -395,7 +394,7 @@
   const last = { lock: '', lines: null, hype: null, res: null, ord: null, tag: null, clk: null, hold: null, title: null };
   function setHtml(id, key, html) { if (last[key] === html) return false; last[key] = html; $(id).innerHTML = html; return true; }
   function lock(why) {
-    const t = why === 'stop' ? [((C && C.usage && C.usage.stopNote) || {}).text || '', ''] /* 文は USAGE.TXT_STOP */ : why === 'usage' ? [TX.usage, TX.usageSub] : why === 'nogl' ? [TX.noGl, TX.noGlSub] : why === 'load' ? [TX.loading, ''] : why === 'login' ? [TX.login, TX.loginSub] : why === 'over' ? [TX.over, TX.overSub] : why === 'void' ? [TX.voided, ''] : [TX.noVote, VIEW === 'map' ? TX.noVoteSubMap : TX.noVoteSub3d];
+    const t = why === 'usage' ? [TX.usage, TX.usageSub] : why === 'nogl' ? [TX.noGl, TX.noGlSub] : why === 'load' ? [TX.loading, ''] : why === 'login' ? [TX.login, TX.loginSub] : why === 'over' ? [TX.over, TX.overSub] : why === 'void' ? [TX.voided, ''] : [TX.noVote, VIEW === 'map' ? TX.noVoteSubMap : TX.noVoteSub3d];
     const k = why + '|' + t[0];
     if (last.lock !== k) { last.lock = k; $('wLockT').textContent = t[0]; $('wLockS').textContent = t[1]; (function (e) { /* 2026-12-01 折れ方: 文を句読点の切れ目ごとに span で包み、まとまりの途中で折らない（前は「…テレビと同／じ画面で」）。見える文字は同じ・innerHTML は使わない */ const m = e.textContent.match(/[^、。]+[、。]*|[、。]+/g); if (!m || m.length < 2) return; e.textContent = ''; m.forEach(function (x) { const s = document.createElement('span'); s.textContent = x; e.appendChild(s); }); })($('wLockS')); $('wLock').dataset.why = why; $('wLock').classList.add('show'); $('bwStage').classList.add('w-locked'); $('wMine').hidden = true; }
   }
