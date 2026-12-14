@@ -63,7 +63,18 @@
     function restoreSession(drop) {
       try { const S = ss(), L = ls(); if (!L) return; const x = JSON.parse(L.getItem(LS_KEEP) || 'null'); if (drop) L.removeItem(LS_KEEP); if (!S || !x || !x.v || !(Date.now() - x.at < KEEP_MS)) return; Object.keys(x.v).forEach((k) => { if (S.getItem(k) == null) S.setItem(k, x.v[k]); }); } catch (e) { /* noop */ }
     }
-    function toLine(L) { keepSession(); L.login({ redirectUri: here() }); }
+    /* 2026-12-14: ボートの QR の合言葉を、LINE から戻る住所にも付ける（?bk=<レース id>.<合言葉>）。
+       QR を読んだ場所（コードスキャナーやプライベートブラウズ＝覚えが毎回空）と、LINE から戻る場所（ふだんの Safari）が別だと、
+       端末の覚え（keepSession）では届かず「QR を読んでください」に戻っていた（上野 12/14）。戻ったページ（v2/boat-bet.js）が読んで、すぐ住所から消す。新しい 2 つまで */
+    function withKeys(href) {
+      try {
+        const S = ss(); if (!S) return href; const ks = [];
+        for (let i = 0; i < S.length; i++) { const k = S.key(i); if (k && k.indexOf('casa.boat.key.') === 0) { const id = k.slice(14), c = S.getItem(k); if (/^b[0-9A-Za-z_-]{3,40}$/.test(id) && /^[A-Za-z0-9]{8}$/.test(c || '')) ks.push(id + '.' + c); } }
+        if (!ks.length) return href;
+        const u = new URL(href); u.searchParams.set('bk', ks.sort().slice(-2).join(',')); return u.href;
+      } catch (e) { return href; }
+    }
+    function toLine(L) { keepSession(); L.login({ redirectUri: withKeys(here()) }); }
     /* 2026-11-27 総点検: LINE へ移っている途中か（15 分以内に LINE へ送り出した覚えがある）＝ 戻ってきたページは、すぐ「ログイン中…」を出す */
     function wentToLine() { try { const L = ls(), x = L ? JSON.parse(L.getItem(LS_KEEP) || 'null') : null; return !!(x && Date.now() - x.at < KEEP_MS); } catch (e) { return false; } }
     function dropKeep() { try { const L = ls(); if (L) L.removeItem(LS_KEEP); } catch (e) { /* noop */ } }
@@ -102,7 +113,7 @@
       } catch (e) { /* noop */ }
     }
     /* いまのページの住所（LINE から戻る先）。LINE の印は付けない */
-    function here() { try { const u = new URL(loc.href); LIFF_PARAMS.forEach((k) => u.searchParams.delete(k)); return u.href; } catch (e) { return loc ? loc.href : ''; } }
+    function here() { try { const u = new URL(loc.href); LIFF_PARAMS.forEach((k) => u.searchParams.delete(k)); u.searchParams.delete('bk'); return u.href; } catch (e) { return loc ? loc.href : ''; } }
 
     /* ---------- 画面（1 画面・ボタン 1 つ） ---------- */
     let ui = null;
