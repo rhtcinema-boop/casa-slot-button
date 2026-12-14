@@ -38,7 +38,18 @@
   /* QR の合言葉: …/boat.html?s=<店>#<レース id>.<合言葉>。読んだらこのタブに覚え、住所からは消す（ほかの人に住所を送っても合言葉が付かない） */
   const memKey = {};
   function readHash() { const h = Boat.parseHash(location.hash); if (!h) return null; memKey[h.raceId] = h.code; ss.set(KKEY + h.raceId, h.code); try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* noop */ } return h; }
-  const bootHash = readHash();
+  /* 2026-12-14: LINE から戻った住所に付いた合言葉（?bk=<レース id>.<合言葉>[,…]。v2/line-login.js の withKeys）。QR を読んだ場所と戻る場所が別のブラウザでも合言葉が届く。読んだら住所から消す */
+  function readBk() {
+    let last = null;
+    try {
+      const u = new URL(location.href), v = u.searchParams.get('bk'); if (v == null) return null;
+      String(v).split(',').slice(0, 4).forEach((x) => { const h = Boat.parseHash(x); if (h) { if (!memKey[h.raceId]) { memKey[h.raceId] = h.code; ss.set(KKEY + h.raceId, h.code); } last = h; } });
+      u.searchParams.delete('bk'); history.replaceState(history.state, '', u.pathname + (u.searchParams.toString() ? '?' + u.searchParams.toString() : '') + u.hash);
+    } catch (e) { /* noop */ }
+    return last;
+  }
+  const bootBk = readBk();
+  const bootHash = readHash() || bootBk;
   const keyFor = (id) => memKey[id] || ss.get(KKEY + id) || '';
   /* 止まった所の記録（2026-11-29。v2/line-login.js の diag。名前・合言葉は入れない・画面の動きは変えない・LINE ログインを使わない所では何もしない） */
   const dgSend = (k, x) => { try { const L = window.DerbyLine; if (L && L.diag) L.diag(k, x); } catch (e) { /* 記録だけ */ } };
