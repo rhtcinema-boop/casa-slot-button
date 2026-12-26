@@ -419,3 +419,6 @@ body.boat .mine.tk .mk { color: var(--ink); } body.boat .mine.tk .mk .vn, body.b
 .b-intro .icard p span { display: inline-block; max-width: 100%; }
 @media (max-width: 340px) { .b-intro .icard p span { display: inline; } }
 .howcard .hw span, .b-intro .icard p, .bnote, .hitmsg { line-break: strict; }
+/* 2026-12-26 総点検: 押せる範囲だけ上下に広げる（見た目と 1 画面の収まりは変えない。高さ 32〜36 → 触れる範囲 44 以上） */
+.qty .qb { position: relative; }
+.qty .qb::after { content: ""; position: absolute; left: 0; right: 0; top: -6px; bottom: -6px; }
