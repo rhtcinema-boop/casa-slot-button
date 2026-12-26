@@ -58,3 +58,5 @@
   #introOv .two p { margin-top: 0; line-height: 1.6; }
   #introOv .st { padding: 12px 12px 12px 8px; }
 }
+/* 2026-12-26 総点検: 幅 320 で見出し「参加はタダ、当たればチップ」が枠の右にはみ出す（207>196）→ 細い画面だけ字を 1 段小さく */
+@media (max-width: 340px) { #introOv .st h2 { font-size: 15px; } }
