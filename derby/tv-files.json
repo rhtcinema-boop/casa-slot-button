@@ -283,8 +283,8 @@
   },
   {
    "path": "index.html",
-   "size": 33004,
-   "sha256": "832ad3e7aa3243d24b61d64296ba279a7d8810a8220a9f9e62e4696566db6c5c"
+   "size": 33134,
+   "sha256": "c751c47782cf530eb80736a9081a1f271b4e18e0485a0ef9b05a71b6ae1625bd"
   },
   {
    "path": "js/audio.js",
@@ -453,8 +453,8 @@
   },
   {
    "path": "v2/tv-boat.js",
-   "size": 113675,
-   "sha256": "2734de19c189fe5c5de618b1cbeee047ccc649da47534765888b6bb70c5111f5"
+   "size": 114458,
+   "sha256": "bdc05944e2d520018c03117d8f46ab1e21f810abaaa305d3a2079a583119ecee"
   },
   {
    "path": "v2/tv.css",
