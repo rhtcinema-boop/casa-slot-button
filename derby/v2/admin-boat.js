@@ -36,7 +36,7 @@
   /* ---------- 時刻 ---------- */
   // 「1900」→ 19:00・「25」→ 25:00・「9:5」→ 09:05（競馬の時刻表と同じ整え方）。読めなければそのまま返す
   function normT(s) {
-    s = String(s == null ? '' : s).trim().replace(/：/g, ':');
+    s = String(s == null ? '' : s).trim().replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xFEE0)).replace(/：/g, ':'); // 2026-12-26 総点検: 全角の数字も半角に直してから見る（競馬の時刻表と同じ）
     let m = /^(\d{1,2}):(\d{1,2})$/.exec(s);
     if (!m && /^\d{1,2}$/.test(s)) m = [0, s, '0'];
     if (!m && /^\d{3,4}$/.test(s)) m = [0, s.slice(0, -2), s.slice(-2)];
@@ -90,6 +90,7 @@
       const seen = {};
       if (t.kind === 'weekday' && !t.weekdays.length) { errs[t.k] = '曜日を 1 つ以上選んでください'; n++; }
       if (t.kind === 'date' && !/^\d{4}-\d{2}-\d{2}$/.test(t.date)) { errs[t.k] = '日付を選んでください'; n++; }
+      if (!t.rows.length && !errs[t.k]) { errs[t.k] = 'レースを 1 つ以上入れてください（使わない予定は × で消せます）'; n++; } // 2026-12-26 総点検: 0 レースの予定のまま保存できていた（競馬と同じ文で止める）
       t.rows.forEach((r) => {
         const m = tMin(normT(r.t)), p = String(r.p == null ? '' : r.p).trim();
         const e = isNaN(m) ? '時刻を入れてください' : !tOk(m) ? TIME_MSG : seen[m] ? '同じ時刻があります' : p !== '' && !(/^\d+$/.test(p) && +p >= 1) ? '目安は 1 以上の整数（空なら初期値）' : '';
@@ -159,7 +160,7 @@
   const startMs = (d, t) => { const a = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(d || '')), b = /^(\d{1,2}):(\d{2})$/.exec(String(t || '') || '00:00'); return a && b ? Date.UTC(+a[1], +a[2] - 1, +a[3], +b[1], +b[2]) - J9 : 0; };
   const startText = (ms) => { const p = startParts(ms); return p.d ? Number(p.d.slice(5, 7)) + '月' + Number(p.d.slice(8, 10)) + '日 ' + p.t : ''; };
   function tunOf(cfg) { const sp = startParts(cfg.startAt); return { target: cfg.target, capRace: cfg.capRace, capDay: cfg.capDay, voteSec: cfg.voteSec, resultSec: cfg.resultSec, incidentOn: Number(cfg.incidentOn) > 0 ? 1 : 0, startDate: sp.d, startTime: sp.t }; }
-  const checkTun = (c) => (String(c.target == null ? '' : c.target).trim() === '' || !(Number(c.target) >= 0) ? '1 レースの目安（初期値）を入れてください（空にはできません）' : '');
+  const checkTun = (c) => (String(c.target == null ? '' : c.target).trim() === '' || !(Number(c.target) >= 0) ? '1 レースの目安（初期値）を入れてください（空にはできません）' : !c.startDate && c.startTime ? '始める日も入れてください（時刻だけでは保存できません）' /* 2026-12-26 総点検: 時刻だけだと黙って捨てていた */ : '');
   // 大小の注意（保存は止めない）: 1 レース上限＞1 日上限・目安（初期値）＞1 レース上限
   function tunWarn(c) {
     const cr = Number(c.capRace), cd = Number(c.capDay), out = [];
@@ -180,7 +181,7 @@
   function checkRc() {
     const errs = {}, cnt = {}; let n = 0;
     S.rc.forEach((h) => { const nm = String(h.name || '').trim(); cnt[nm] = (cnt[nm] || 0) + 1; });
-    S.rc.forEach((h) => { const nm = String(h.name || '').trim(), e = nm.length < 2 || nm.length > 8 ? '名前は 2〜8 文字で入れてください' : /[<>&"']/.test(nm) ? '名前に使えない記号があります' : cnt[nm] > 1 ? '同じ名前の選手がいます' : ''; if (e) { errs[h.k] = e; n++; } });
+    S.rc.forEach((h) => { const nm = String(h.name || '').trim(), e = nm.length < 2 || nm.length > 8 ? '名前は 2〜8 文字で入れてください' : /[<>&"']/.test(nm) ? '名前に使えない記号があります' : cnt[nm] > 1 ? '同じ名前の選手がいます' : /[<>&"']/.test(String(h.yomi || '')) ? 'よみに使えない記号があります' /* 2026-12-26 総点検: 記号入りのよみは保存の時に黙って空にされていた → 保存の前に赤字で止める */ : ''; if (e) { errs[h.k] = e; n++; } });
     const on = S.rc.filter((h) => !h.off).length;
     return { errs, n, on, msg: n ? 'まちがいが ' + n + ' つあります' : on < R_MIN ? '出走する選手は ' + R_MIN + ' 人以上にしてください（いま ' + on + ' 人）' : S.rc.length > R_MAX ? '選手は ' + R_MAX + ' 人までです' : '' };
   }
@@ -522,7 +523,7 @@
         });
       }
       // 「すぐ始める」が断られたら（競馬・ほかのボートと被る・朝 5 時の前後 など）、理由をボタンの下に赤字で残す（次の操作まで。2026-11-21）
-      if (a === 'test') return run(async (live) => { try { await S.ctx.api('boatRace', { inSec: 120 }); S.ctx.toast('2 分後に締切のボートレースを作りました'); } catch (e) { S.ctx.toast(errOf(e, '作れませんでした')); if (live()) S.actErr = 'すぐ始めるボートレースは作れませんでした: ' + errOf(e, ''); } if (live()) await load(true); });
+      if (a === 'test') { if (!confirm('ボートレースを始めますか？\n全店のテレビとスマホに出ます（2 分後に締切）。')) return; /* 2026-12-26 総点検: 1 押しで全店のテレビに出ていた → 確認を 1 つ */ return run(async (live) => { try { await S.ctx.api('boatRace', { inSec: 120 }); S.ctx.toast('2 分後に締切のボートレースを作りました'); } catch (e) { S.ctx.toast(errOf(e, '作れませんでした')); if (live()) S.actErr = 'すぐ始めるボートレースは作れませんでした: ' + errOf(e, ''); } if (live()) await load(true); }); }
       if (a === 'save') return run(saveNow);
       if (a === 'revert') { if (S.dirty[S.sub] && !confirm('保存していない変更を捨てて、保存済みの中身に戻しますか？')) return; drop(S.sub); return run(() => load(true)); }
       if (S.sub === 'timetable') return ttClick(b, a);
