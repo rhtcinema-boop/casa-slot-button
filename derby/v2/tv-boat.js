@@ -349,8 +349,9 @@
   // 映像の準備を始める。決まるまで・読めるまでは 0.25 秒おきに確かめるだけ（2026-11-20 F9: 始められない間、毎コマ開始の処理を呼び直していた）
   function tryFilm(r) {
     if (B.starting || (r.status !== 'decided' && r.status !== 'done')) return;
-    const pn = performance.now(); if (pn - B.tryAt < 250) return; B.tryAt = pn; B.nTry++;
-    B.starting = true; startFilm(r).catch((e) => { BOATTV.err = 'film ' + (e && e.message); }).finally(() => { B.starting = false; });
+    const nf = B.failId === r.id ? (B.nFail || 0) : 0, gap = nf >= 3 ? 10000 : nf >= 1 ? 2000 : 250; // 2026-12-26 総点検: 同じレースで準備がエラーになったら間をあける（立体を作れないテレビが 0.25 秒ごとに際限なく作り直していた）
+    const pn = performance.now(); if (pn - B.tryAt < gap) return; B.tryAt = pn; B.nTry++;
+    B.starting = true; startFilm(r).catch((e) => { BOATTV.err = 'film ' + (e && e.message); B.nFail = (B.failId === r.id ? (B.nFail || 0) : 0) + 1; B.failId = r.id; }).finally(() => { B.starting = false; });
   }
   // ボートの音: 鳴らした（BOAT.Sound.frame を呼んだ）あとは、映像をやめる所で必ず止める（2026-11-20 D5: 映像の途中で取り消すと実況・ファンファーレが鳴り続けた）
   /* 2026-11-23 オーナー「音の途切れ方・レース終わってるのに音が流れてたり・ファンファーレの音なってなかったり」（測り: tests/boat-tv-sound.plan.js）:
@@ -814,7 +815,8 @@
     const pn = performance.now();
     putCanvas('vid');
     if (B.tj && B.tj.id === r.id) return true;
-    if (!B.tjStarting && B.full[r.id] && pn - B.tjTryAt >= 250) { B.tjTryAt = pn; B.tjStarting = true; tjStart(r).catch((e) => { BOATTV.err = 'tenji ' + (e && e.message); }).finally(() => { B.tjStarting = false; }); }
+    const nf = B.tjFailId === r.id ? (B.tjNFail || 0) : 0, gap = nf >= 3 ? 10000 : nf >= 1 ? 2000 : 250; // 2026-12-26 総点検: スタート展示も、同じレースで準備がエラーになったら間をあける（立体を作れないテレビが投票の間ずっと 0.25 秒ごとに作り直していた。tryFilm と同じ間隔）
+    if (!B.tjStarting && B.full[r.id] && pn - B.tjTryAt >= gap) { B.tjTryAt = pn; B.tjStarting = true; tjStart(r).catch((e) => { BOATTV.err = 'tenji ' + (e && e.message); B.tjNFail = (B.tjFailId === r.id ? (B.tjNFail || 0) : 0) + 1; B.tjFailId = r.id; }).finally(() => { B.tjStarting = false; }); }
     return false;
   }
   function tjEnsure(r) {
