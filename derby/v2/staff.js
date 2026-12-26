@@ -311,8 +311,9 @@
     let x0 = null, dx = 0, max = 0;
     const set = (x) => { knob.style.transform = 'translateX(' + x + 'px)'; bar.style.width = (x + knob.offsetWidth / 2) + 'px'; el.setAttribute('aria-valuenow', String(Math.round(max ? (x / max) * 100 : 0))); };
     el.addEventListener('pointerdown', (e) => {
-      if (claiming || el.classList.contains('busy')) return;
+      if (el.classList.contains('busy')) return;
       const k = knob.getBoundingClientRect(); if (e.clientX < k.left - 12 || e.clientX > k.right + 12) return; // つまみから始めたときだけ
+      if (claiming) { toast('記録中です。終わってから、もう一度スライドしてください', false, 3000); return; } // 2026-12-26 総点検: 1 つ目を記録している間は、次のつまみが黙って動かなかった → 知らせる
       x0 = e.clientX; dx = 0; max = el.clientWidth - knob.offsetWidth - 8; el.classList.add('drag'); dragging = true;
       try { el.setPointerCapture(e.pointerId); } catch (x) { /* noop */ }
       e.preventDefault();
@@ -325,7 +326,8 @@
     el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
   }
   async function claim(pid, el) {
-    const w = (wins || []).find((x) => x.pid === pid); if (!w || claiming) return;
+    const w = (wins || []).find((x) => x.pid === pid); if (!w) return;
+    if (claiming) { if (claiming !== pid) { toast('記録中です。終わってから、もう一度スライドしてください', false, 3000); const kb = el.querySelector('.knob'), fb = el.querySelector('.fillbar'); if (kb) kb.style.transform = ''; if (fb) fb.style.width = ''; } return; } // 2026-12-26 総点検: 1 つ目を記録している間の 2 つ目は、黙ってつまみが戻っていた → 知らせる
     claiming = pid; el.classList.add('busy'); const lb = el.querySelector('.lbl'); if (lb) lb.textContent = TX.saving;
     try {
       const d = await C.claim(saved.pin, pid); const p = (d && d.payout) || {};
