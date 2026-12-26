@@ -62,7 +62,8 @@
     try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.indexOf(VKEY) === 0) { let v = null; try { v = JSON.parse(localStorage.getItem(k)); } catch (e) { v = null; } if (v && v.vid) L.push(v); } } } catch (e) { /* noop */ }
     return L.sort((a, b) => (b.at || 0) - (a.at || 0)).map((v) => v.vid).slice(0, 6);
   }
-  const introSeen = () => ls.get('casa.boat.intro') === '1' || /[?&]intro=0\b/.test(location.search); // 初めての人への案内を見たか（2026-11-19）
+  let introDone = false; // 保存が使えない端末でも、この回は案内を見た印を持つ（2026-12-26 総点検: 「はじめる」で 1/4 に戻り続けて投票できなかった）
+  const introSeen = () => introDone || ls.get('casa.boat.intro') === '1' || /[?&]intro=0\b/.test(location.search); // 初めての人への案内を見たか（2026-11-19）
   /* ニックネーム（2026-11-20 B7）: 競馬（v2/bet.js の cutNick・cleanNick）と同じ扱い。8 文字まで（サーバーと同じ「文字」の数え方。絵文字も 1 つで 1 文字）・絵文字の途中では切らない。
      入力欄の maxlength は内部の単位（絵文字 1 つ ＝ 2）で数えるので使わず、入力のたびにここで切る */
   const MAX_NICK = 8;
@@ -961,7 +962,7 @@
     if (b.dataset.s != null) { const i = Number(b.dataset.s); S.s = S.s === i ? null : i; S.qty = 1; S.err = ''; if (S.s != null) { mv('p2'); mv('set'); } return draw(); }
     if (b.dataset.del != null) { S.cart.splice(Number(b.dataset.del), 1); const k = fixFree(); saveCart(); if (k) toast('無料の票を ' + comboTx(k) + ' にしました'); if (!S.cart.length && S.screen === 'confirm') S.screen = 'pick'; return draw(); }
     if (a === 'introNext' || a === 'introPrev') { if (tn - introAt < 300) return; introAt = tn; S.introPage = Math.max(0, Math.min(INTRO.length - 1, (S.introPage || 0) + (a === 'introNext' ? 1 : -1))); return draw(); }
-    if (a === 'intro') { if (tn - introAt < 300) return; introAt = tn; tapLock = tn + 300; const again = S.introAgain; if (!again) ls.set('casa.boat.intro', '1'); lastKey = ''; S.introPage = 0; S.introAgain = false; S.screen = again ? '' : 'pick'; return draw(); }
+    if (a === 'intro') { if (tn - introAt < 300) return; introAt = tn; tapLock = tn + 300; const again = S.introAgain; if (!again) { introDone = true; ls.set('casa.boat.intro', '1'); } lastKey = ''; S.introPage = 0; S.introAgain = false; S.screen = again ? '' : 'pick'; return draw(); }
     if (a === 'prevres') { if (!S.prev || !S.prev.race || !S.prev.race.result) return; $('toast').classList.add('hidden'); S.viewPrev = true; S.introAgain = false; return draw(); }
     if (a === 'prevclose') { S.viewPrev = false; return draw(); }
     if (a === 'watch') return openWatch(); // レースを見る（2026-11-23）
