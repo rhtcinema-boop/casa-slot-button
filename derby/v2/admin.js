@@ -866,7 +866,7 @@
         else if (!timeOk(m)) addR(rowErr, r, TIME_MSG);
         else { if (seen.has(m)) { addR(rowErr, r, '同じ時刻が 2 つあります'); addR(rowErr, seen.get(m), '同じ時刻が 2 つあります'); } else seen.set(m, r); }
         const p = String(r.p).trim();
-        if (!/^\d+$/.test(p) || +p < 1 || +p > PAY_MAX) addR(rowErr, r, '当選額の目標は 1〜' + ptT(PAY_MAX) + ' の整数（100 単位に丸めて保存）');
+        if (!/^\d+$/.test(p) || +p < 50 || +p > PAY_MAX) addR(rowErr, r, '当選額の目標は 50〜' + ptT(PAY_MAX) + ' の整数（100 単位に丸めて保存）'); // 2026-12-26 総点検: 1〜49 は 100 単位に丸めると 0pt で保存されていた → 50 未満は赤にして保存させない
         if (Array.isArray(r.s) && !r.s.filter((id) => storeIds.indexOf(id) >= 0).length) addR(rowErr, r, '店を 1 つは選んでください'); // 店のチェックが全部外れている（2026-10-26）
         if (t.kind === 'date' && t.date === today && !isNaN(m) && m <= nowM && !ttOrig.has(t.id + '|' + r.t)) addR(rowErr, r, 'もう過ぎた時刻です');
       });
@@ -1012,7 +1012,7 @@
         const es = v.rowErr.get(r.k) || [];
         const m = toMin(r.t), p = String(r.p).trim();
         tr.querySelector('[data-rf="t"]').classList.toggle('bad', es.length > 0 && (isNaN(m) || es.some((x) => !/当選額の目標|店を 1 つは/.test(x))));
-        tr.querySelector('[data-rf="p"]').classList.toggle('bad', !/^\d+$/.test(p) || +p < 1 || +p > PAY_MAX);
+        tr.querySelector('[data-rf="p"]').classList.toggle('bad', !/^\d+$/.test(p) || +p < 50 || +p > PAY_MAX); // 2026-12-26 総点検: 50 未満は赤（上の validateTT と同じ下限）
         { const sc = tr.querySelector('.stchips'); if (sc) sc.classList.toggle('bad', es.some((x) => /店を 1 つは/.test(x))); }
         tr.querySelector('.msg').innerHTML = es.length ? '<div class="err">' + es.map(esc).join('<br>') + '</div>' : ''; // 問題のない行は何も出さない（エラーだけ赤字）
         if (es.length) bad = true;
@@ -1083,7 +1083,7 @@
     const bad = [];
     if (isNaN(f) || isNaN(to)) bad.push('開始と終了の時刻を入れてください'); else if (!timeOk(f) || !timeOk(to)) bad.push(TIME_MSG); else if (to < f) bad.push('終了は開始より後にしてください（深夜は 24:00〜28:59 と書きます）');
     if (!(ev >= 1 && ev <= 180 && Math.floor(ev) === ev)) bad.push('何分おきは 1〜180 の整数');
-    if (!/^\d+$/.test(p) || +p < 1 || +p > PAY_MAX) bad.push('当選額の目標は 1〜' + ptT(PAY_MAX) + ' の整数');
+    if (!/^\d+$/.test(p) || +p < 50 || +p > PAY_MAX) bad.push('当選額の目標は 50〜' + ptT(PAY_MAX) + ' の整数'); // 2026-12-26 総点検: 下限を 50 に（validateTT と同じ。1〜49 は 0pt になる）
     if (bad.length) { toast(bad[0]); return; }
     const have = new Set(t.rows.map((r) => toMin(r.t)));
     let add = 0, skip = 0;
@@ -1097,7 +1097,7 @@
     const rules = templatesToRules(tt.tpls);
     // 開いてから、ほかの画面（別のタブ・別の人）で時刻表が保存されていたら、上書きしてよいか聞く
     const loaded = JSON.stringify(cfg.rules), fresh = normCfg(await api('config'));
-    if ((JSON.stringify(fresh.rules) !== loaded || JSON.stringify(fresh.bigNames) !== JSON.stringify(cfg.bigNames)) && !confirm('この画面を開いたあとに、ほかの画面で時刻表が保存されています。\nこの画面の内容で上書きしますか？（キャンセルすると保存しません。「元に戻す」で最新を読み込めます）')) { cfg = fresh; return; }
+    if ((JSON.stringify(fresh.rules) !== loaded || JSON.stringify(fresh.bigNames) !== JSON.stringify(cfg.bigNames)) && !confirm('この画面を開いたあとに、ほかの画面で時刻表が保存されています。\nこの画面の内容で上書きしますか？（キャンセルすると保存しません。「元に戻す」で最新を読み込めます）')) { return; } // 2026-12-26 総点検: キャンセルのときは控え（cfg）を替えない。替えると次の保存が確認なしで上書きしていた（毎回聞く）
     await api('saveTimetable', rules, Object.assign({}, tt.bigNames || {})); // ビッグレースの名前も（2026-11-11）
     await reloadCfg();
     loadTT(); pvServer = null; ttRerender();
@@ -1423,7 +1423,7 @@
     finally { btns.forEach((x) => { if (document.contains(x)) x.disabled = false; }); }
   }
   const CUE_KEYS = [].concat.apply([], CUES.map(([k]) => ['cueShow_' + k, 'cueHit_' + k]));
-  const TUN_KEYS = ['stampCost', 'stampVote', 'stampWin', 'stampNear', 'voteSec', 'shiftUp', 'shiftDown', 'bandBelow', 'bandAbove', 'payoutSpread', 'payoutCap', 'payoutCapDay', 'bigCap', 'maxBillsPerDevice', 'noRepeatRaces', 'payoutRate', 'volatility', 'resultSec', 'gateSec', 'postSec'].concat(CUE_KEYS);
+  const TUN_KEYS = ['stampCost', 'stampVote', 'stampWin', 'stampNear', 'voteSec', 'shiftUp', 'shiftDown', 'bandBelow', 'bandAbove', 'payoutSpread', 'payoutCap', 'payoutCapDay', 'bigCap', 'maxBillsPerDevice', 'noRepeatRaces', 'payoutRate', 'volatility', 'resultSec', 'gateSec', 'postSec', 'incRate', 'incFall' /* 2026-12-26 総点検: 落馬・競走除外の 2 欄も範囲の外は赤に（入力チェックから漏れていた） */].concat(CUE_KEYS);
   function validateTuning() {
     if (!$('tumsg')) return 1;
     const badKeys = TUN_KEYS.filter((k) => !numOk(k) || (k === 'maxBillsPerDevice' && $('n-' + k) && Number($('n-' + k).value) === 1)), bad = badKeys.length;
@@ -1471,6 +1471,11 @@
     { const A0 = askOfT(T0), A1 = askForm(T0), d = {}; if (A1.on !== A0.on) d.on = A1.on; if (A1.stores.join() !== cfg.stores.map((x) => x.id).filter((id) => A0.stores.indexOf(id) >= 0).join()) d.stores = A1.stores; if (Object.keys(d).length) t.ask = d; } /* 入れてほしいドリンク（2026-12-07）: 変えた所だけ */
     { const I0 = incOfT(T0), d = {}, r = Math.round(numOf('incRate')), f = Math.round(numOf('incFall')); if (r !== I0.rate) d.rate = r; if (f !== I0.fall) d.fall = f; if (Object.keys(d).length) t.incident = d; } /* 脱落（2026-11-04）: 変えた所だけ */
     if (!Object.keys(t).length) { tunDirty = false; toast('変更はありません'); return keepScroll(render); }
+    if (t.voteSec != null || t.gateSec != null || t.postSec != null) { // 2026-12-26 総点検: 秒数を変えると、いまの時刻表でレースの間が足りなくなることがある（黙って保存していた）→ 時刻表と同じ判定（validateTT）で確かめ、増えるなら聞く
+      const tt0 = tt, or0 = ttOrig, tu0 = cfg.tuning; let n0 = 0, n1 = 0;
+      try { tt = { tpls: tplsFromRules(cfg.rules) }; ttOrig = new Set(); tt.tpls.forEach((x) => x.rows.forEach((r) => ttOrig.add(x.id + '|' + r.t))); n0 = validateTT().n; cfg.tuning = Object.assign({}, tu0, t); n1 = validateTT().n; } finally { tt = tt0; ttOrig = or0; cfg.tuning = tu0; }
+      if (n1 > n0 && !confirm('この秒数にすると、いまの時刻表でレースとレースの間が足りなくなります（' + (n1 - n0) + ' 件）。\n保存したあと、「時刻表」で赤い欄を直してください。\n保存しますか？')) return;
+    }
     const big = (t.shiftUp != null && t.shiftUp * 100 > BIG_SHIFT) || (t.shiftDown != null && t.shiftDown * 100 > BIG_SHIFT);
     if (big && !confirm('倍率のずらし幅が大きいので、お客さんが見た倍率と確定の倍率が大きく変わります。\n（上げ ' + fmtN(pct(t.shiftUp != null ? t.shiftUp : T0.shiftUp)) + '%・下げ ' + pct(t.shiftDown != null ? t.shiftDown : T0.shiftDown) + '%）\n保存しますか？')) return;
     try { await api('saveTuning', t); }
@@ -1871,10 +1876,11 @@
 
   /* ---------- 入力イベント ---------- */
   const TEST_INPUTS = ['trin', 'trpay', 'trstore'];
+  const tunChanged = () => Array.prototype.some.call(main.querySelectorAll('[id^="n-"]'), (el) => (el.type === 'checkbox' ? el.checked !== el.defaultChecked : el.value !== el.defaultValue && !(el.value !== '' && Number(el.value) === Number(el.defaultValue)))); // 2026-12-26 総点検: 元の値に戻したら「保存していない変更」を消す（描いたときの値と比べる）
   main.addEventListener('input', (e) => {
     const el = e.target;
     if (tab === 'tv' && editStore) return validateStore();
-    if (tab === 'tuning') { if (TEST_INPUTS.indexOf(el.id) >= 0) return; tunDirty = true; return validateTuning(); }
+    if (tab === 'tuning') { if (TEST_INPUTS.indexOf(el.id) >= 0) return; tunDirty = tunChanged(); return validateTuning(); } // 2026-12-26 総点検: 元の値に戻したら「変更あり」を消す
     if (tab === 'horses' && hs) return hsInput(el); // 馬の欄（名前・脚質・能力・毛色）
     if (tab === 'timetable' && tt) {
       const t = tplOf(el);
@@ -1886,7 +1892,7 @@
   });
   main.addEventListener('change', (e) => {
     const el = e.target;
-    if (tab === 'tuning' && el.type === 'checkbox' && /^n-/.test(el.id)) { tunDirty = true; return validateTuning(); } // 調整のオン・オフ（2026-10-31）
+    if (tab === 'tuning' && el.type === 'checkbox' && /^n-/.test(el.id)) { tunDirty = tunChanged(); return validateTuning(); } // 2026-12-26 総点検: 元の値に戻したら「変更あり」を消す // 調整のオン・オフ（2026-10-31）
     if (tab === 'timetable' && tt) {
       const t = tplOf(el);
       if (t && el.dataset.wd != null) { const d = +el.dataset.wd, i = t.weekdays.indexOf(d); if (el.checked && i < 0) t.weekdays.push(d); if (!el.checked && i >= 0) t.weekdays.splice(i, 1); el.parentNode.classList.toggle('on', el.checked); return ttTouched(); }
@@ -1950,6 +1956,7 @@
     const b = e.target.closest('[data-act]');
     if (!b || b.disabled) return;
     const act = b.dataset.act;
+    if (tab === 'boat' && b.closest('.boatadm')) return; // 2026-12-26 総点検: ボートの画面のボタンは admin-boat.js だけが受ける（同じ名前 tpl-add・row-add などを競馬の処理も受けて「失敗しました: Cannot read properties of null」の知らせが出ていた）
     try {
       switch (act) {
         case 'st': return stepBy(b);
@@ -1967,7 +1974,13 @@
         case 'tvkey-new': if (!confirm('テレビのリンクを作り直します（リンクが漏れたときに使います）。\n今のテレビは、新しいリンクで開き直すまで結果を受け取れなくなります。')) return; await api('tvKey', {}); await reloadCfg(); render(); toast('作り直しました。各店のテレビを新しいリンクで開き直してください'); return;
         case 'store-new': editStore = { isNew: true, id: '', name: '', pin: '', orig: {}, x: sset({ settings: {} }) }; window.scrollTo(0, 0); return render();
         case 'store-edit': { const s = cfg.stores.find((x) => x.id === b.dataset.id); if (!s) return; if (tab !== 'tv') { if (!leaveOk()) return; tab = 'tv'; markTab(); } editStore = { isNew: false, id: s.id, name: s.name, pin: s.pin, orig: s.settings, x: sset(s) }; window.scrollTo(0, 0); return render(); }
-        case 'store-cancel': editStore = null; window.scrollTo(0, 0); return render();
+        case 'store-cancel': {
+          if (editStore && !editStore.quick && $('smsg')) { // 2026-12-26 総点検: 変更があるときだけ聞く（「← 戻る」で黙って消えていた。タブを変えるときと同じ文）
+            captureStore(); const s0 = editStore.isNew ? null : cfg.stores.find((y) => y.id === editStore.id), sig = (a) => JSON.stringify(a, (k, v) => (k === 'k' ? undefined : v));
+            if (sig([editStore.isNew ? editStore.id : '', editStore.name, editStore.pin, editStore.x]) !== sig(['', s0 ? s0.name : '', s0 ? s0.pin : '', sset(s0 || { settings: {} })]) && !confirm('保存していない変更があります。破棄して移動しますか？')) return;
+          }
+          editStore = null; window.scrollTo(0, 0); return render();
+        }
         case 'store-save': b.disabled = true; try { return await saveStore(); } finally { b.disabled = false; }
         case 'store-del': return await deleteStore();
         case 'mode-add': { captureStore(); const last = editStore.x.modes[editStore.x.modes.length - 1]; editStore.x.modes.push({ k: nk(), from: last ? last.to : '18:00', to: '', mode: 'bet' }); keepScroll(() => { main.innerHTML = viewStoreEdit(); }); return validateStore(); }
@@ -2001,7 +2014,7 @@
         case 'row-del': { const t = tplOf(b), r = rowOf(t, b); t.rows.splice(t.rows.indexOf(r), 1); ttDirty = true; return ttRerender(); }
         case 'row-sort': { const t = tplOf(b); sortRows(t); return ttRerender(); }
         case 'row-clear': { const t = tplOf(b); if (!confirm('「' + tplName(t) + '」の ' + t.rows.length + ' レースを全部消します（保存するまでは元に戻せます）。')) return; t.rows = []; ttDirty = true; return ttRerender(); }
-        case 'row-payall': { const t = tplOf(b); const v = prompt('この予定の当選額の目標を全部この額にします（1〜' + ptT(PAY_MAX) + '）', t.rows[0] ? t.rows[0].p : '3000'); if (v == null) return; if (!/^\d+$/.test(v.trim()) || +v < 1 || +v > PAY_MAX) { toast('1〜' + fmtN(PAY_MAX) + ' の整数を入れてください'); return; } t.rows.forEach((r) => { r.p = v.trim(); }); ttDirty = true; return ttRerender(); }
+        case 'row-payall': { const t = tplOf(b); const v = prompt('この予定の当選額の目標を全部この額にします（50〜' + ptT(PAY_MAX) + '）', t.rows[0] ? t.rows[0].p : '3000'); if (v == null) return; if (!/^\d+$/.test(v.trim()) || +v < 50 || +v > PAY_MAX) { toast('50〜' + fmtN(PAY_MAX) + ' の整数を入れてください'); return; } /* 2026-12-26 総点検: 下限を 50 に（validateTT と同じ） */ t.rows.forEach((r) => { r.p = v.trim(); }); ttDirty = true; return ttRerender(); }
         case 'bulk': { const t = tplOf(b); return bulkCreate(t, b.closest('[data-tk]')); }
         case 'tt-revert': if (ttDirty && !confirm('保存していない変更を捨てて、保存済みの時刻表に戻します。')) return; loadTT(); return ttRerender();
         case 'tt-save': b.disabled = true; try { return await saveTT(); } finally { if (document.contains(b)) paintTT(); }
@@ -2029,10 +2042,12 @@
         case 'tpreset': { const p = TUNE_PRESETS.find((x) => x[0] === b.dataset.p); $('n-volatility').value = p[2].volatility; $('n-shiftUp').value = Math.round(p[2].shiftUp * 100); $('n-shiftDown').value = Math.round(p[2].shiftDown * 100); tunDirty = true; main.querySelectorAll('[data-act="tpreset"]').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); return validateTuning(); }
         case 'hlook': return saveHorseLook(b.dataset.v);
         case 'tun-revert': tunDirty = false; return keepScroll(render);
-        case 'tun-save': b.disabled = true; try { return await saveTuning(); } finally { if (document.contains(b)) validateTuning(); }
+        case 'tun-save': if (b.dataset.busy) return; b.dataset.busy = '1'; /* 2026-12-26 総点検: 保存中は押しても送らない（入力チェックがボタンを押せる状態に戻すので、連打で 3 回送っていた） */ b.disabled = true; try { return await saveTuning(); } finally { delete b.dataset.busy; if (document.contains(b)) validateTuning(); }
         case 'test-race': {
-          const inSec = Number($('trin').value), payout = Number($('trpay').value), sid = $('trstore').value || null;
-          if (!(inSec >= 10 && inSec <= 3600) || !(payout >= 1 && payout <= PAY_MAX)) { toast('数字の範囲を確かめてください（何秒後は 10〜3600）'); return; }
+          const inSec = Math.round(Number($('trin').value)), payout = Math.round(Number($('trpay').value)), sid = $('trstore').value || null; // 2026-12-26 総点検: 小数は整数にして送る
+          if (!(inSec >= 10 && inSec <= 3600)) { toast('数字の範囲を確かめてください（何秒後は 10〜3600）'); return; }
+          if (!(payout >= 1 && payout <= PAY_MAX)) { toast('数字の範囲を確かめてください（当選額の目標は 1〜' + fmtN(PAY_MAX) + '）'); return; } // 2026-12-26 総点検: 目標が範囲の外のときは、目標のことを言う（文を 2 つに分けた）
+          if (!confirm('テストレースを始めますか？\n' + (sid ? '「' + storeName(sid) + '」' : '全店') + 'のテレビとスマホに出ます（当たっても払いません）。')) return; // 2026-12-26 総点検: 1 押しで店のテレビに出ていた → 確認を 1 つ（スタッフのテストレースと同じ言い方）
           b.disabled = true; // 2 度押しで同じ時刻のレースが 2 つできないように
           let r; try { r = await api('createRace', { inSec, voteSec: Math.min(TEST_VOTE_SEC, inSec), payout, scope: 'all', storeId: sid, test: true }); } finally { b.disabled = false; }
           const at = (r && (r.at || (r.race && r.race.at))) || now() + inSec * 1000;
@@ -2044,7 +2059,7 @@
         case 'hs-on': { const h = hsOf(b); if (!h) return; h.off = !h.off; hsDirty = true; const row = b.closest('[data-hk]'); row.classList.toggle('off', !!h.off); b.classList.toggle('on', !h.off); b.textContent = h.off ? '休み' : '出走'; return paintHorses(); }
         case 'hs-default': hs = { list: hsDefault().map((h) => Object.assign({ k: nk() }, hsPlain(h))) }; hsDirty = true; return hsRerender();
         case 'hs-revert': hsLoad(); return hsRerender();
-        case 'hs-save': b.disabled = true; try { return await saveHorses(); } finally { if (document.contains(b)) paintHorses(); }
+        case 'hs-save': if (b.dataset.busy) return; b.dataset.busy = '1'; /* 2026-12-26 総点検: 保存中は押しても送らない（調整の保存と同じ） */ b.disabled = true; try { return await saveHorses(); } finally { delete b.dataset.busy; if (document.contains(b)) paintHorses(); }
         /* 集計 */
         case 'day-more': { const tr = b.closest('tr'); const op = !tr.classList.contains('open'); tr.classList.toggle('open', op); b.setAttribute('aria-expanded', String(op)); b.textContent = op ? '閉じる' : 'くわしく'; return; }
         case 'stq': { const r = quickRange(b.dataset.q); stFrom = r[0]; stTo = r[1]; logsData = null; return loadStats(); }
