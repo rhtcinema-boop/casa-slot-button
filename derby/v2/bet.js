@@ -872,7 +872,7 @@
   }
 
   /* ================= 操作 ================= */
-  let shownAt = 0;
+  let shownAt = 0, setAt = 0; // setAt ＝ 1着・2着がそろって下の箱が伸びた時刻（2026-12-26 総点検: 二度押しが 1 つ下の馬に当たるのを止める）
   async function act(a, el) {
     const err = (t) => { const e = $('err'); if (e) { e.textContent = t || ''; phrOne(e); } };
     if (a === 'toPick') {
@@ -896,7 +896,7 @@
       if (a === 'p1') { draft.first = i; if (draft.second === i) draft.second = null; }
       else { if (draft.first == null || draft.first === i) return; draft.second = i; }
       draft.err = null; draft.sendLabel = draft.sendMsg = ''; draft.sendDis = false; draft.waitResend = false;
-      mv(a); if (draft.first != null && draft.second != null) mv('set'); // 動き: 押した・そろった
+      mv(a); if (draft.first != null && draft.second != null) { mv('set'); setAt = performance.now(); } // 動き: 押した・そろった
       return draw();
     }
     if (a === 'redo') {
@@ -1130,7 +1130,8 @@
     if (b.dataset.key) { e.preventDefault(); return key(b.dataset.key); }
     if (b.classList.contains('cell')) { if (!draft) return; draft.first = Number(b.dataset.a); draft.second = Number(b.dataset.b); draft.err = null; draft.sendLabel = draft.sendMsg = ''; draft.sendDis = false; draft.waitResend = false; /* 選び直した: 前の送信の知らせは消す（前の送信の返事は使わない＝submitVote） */ if (cartOn(draft, st && st.current)) { mv('p2'); mv('set'); return draw(); } /* 2026-11-24 BPT で複数えらべる人は、えらぶだけ（下の帯で「もう1つ」か「確認へ」） */ shownAt = performance.now(); return go('confirm'); }
     e.preventDefault();
-    if (b.dataset.act === 'vote' && e.isTrusted && performance.now() - shownAt < 500) return; // マスの 2 度押しが「投票する」に当たらないように
+    if ((b.dataset.act === 'vote' || b.dataset.act === 'toPick2') && e.isTrusted && performance.now() - shownAt < 500) return; // マスの 2 度押しが「投票する」に当たらないように（2026-12-26 「投票画面に戻る」も同じ: 「次へ」の二度押しで確認からすぐ戻っていた）
+    if ((b.dataset.act === 'p1' || b.dataset.act === 'p2') && e.isTrusted && performance.now() - setAt < 500) return; // そろった直後は表がずれるので、0.5 秒だけ表のボタンを受けない
     act(b.dataset.act, b);
   });
 
