@@ -1269,3 +1269,15 @@ header h1.logo-h1 .boat-name { display: none; font-weight: 900; letter-spacing: 
 .asktbl td:nth-child(3) { min-width: 4.5em; }
 @media (max-width: 480px) { .asktbl td, .asktbl th { padding-left: 6px; padding-right: 6px; } }
 #askList .btn.sm { margin-top: 10px; }
+/* 2026-12-26 総点検: テレビのタブで、幅 641〜900px（iPad の縦など）のとき店の名前の列が 0〜数十 px につぶれて読めなかった（画質の 5 つのボタンが横幅を取る）。
+   640px 以下と同じ積み方（店名を上の段・切り替えと読み込み直しを次の段・画質をその下）をこの幅にも当てる。901px 以上・640px 以下は変えない。競艇の画質の行（.tvrow）も同じ */
+@media (min-width: 641px) and (max-width: 900px) {
+  .tvrow { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "nm nm" "seg rl" "q q"; }
+  .tvrow .seg { justify-self: start; }
+  .tvrow .tvq { justify-self: stretch; }
+}
+/* 2026-12-26 総点検: 640px 以下（スマホ）で、押す所が 44px より小さいボタン（上のゲームのタブ 42・小さいボタン 38／32・◀▶ 40）は、見た目はそのまま、触れる範囲だけ 44px に広げる */
+@media (max-width: 640px) {
+  .games a, nav.tabs button, .btn.sm, .btn.xs, .btn.link, .stepper button { position: relative; }
+  .games a::after, nav.tabs button::after, .btn.sm::after, .btn.xs::after, .btn.link::after, .stepper button::after { content: ''; position: absolute; left: 50%; top: 50%; width: max(100%, 44px); height: max(100%, 44px); transform: translate(-50%, -50%); }
+}
