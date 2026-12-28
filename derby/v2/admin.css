@@ -1281,3 +1281,7 @@ header h1.logo-h1 .boat-name { display: none; font-weight: 900; letter-spacing: 
   .games a, nav.tabs button, .btn.sm, .btn.xs, .btn.link, .stepper button { position: relative; }
   .games a::after, nav.tabs button::after, .btn.sm::after, .btn.xs::after, .btn.link::after, .stepper button::after { content: ''; position: absolute; left: 50%; top: 50%; width: max(100%, 44px); height: max(100%, 44px); transform: translate(-50%, -50%); }
 }
+/* 2026-12-28 いちばん上のゲームのタブにバカラを足した（4 つ）。せまい幅では字と余白を少し詰めて 1 行に収める */
+@media (max-width: 480px) { .games { gap: 4px; padding: 8px; } .games a { font-size: 12px; letter-spacing: 0; min-width: 0; } }
+@media (max-width: 380px) { .games { gap: 3px; padding: 8px 6px; } .games a { font-size: 11px; letter-spacing: -.02em; } }
+@media (max-width: 340px) { .games a { font-size: 10px; } }
