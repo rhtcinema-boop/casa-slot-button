@@ -283,8 +283,8 @@
   },
   {
    "path": "index.html",
-   "size": 33134,
-   "sha256": "c751c47782cf530eb80736a9081a1f271b4e18e0485a0ef9b05a71b6ae1625bd"
+   "size": 33446,
+   "sha256": "126226510a0bc6ea2ac261577c05cf51f8016ce90d4af2f57daa40dc70622d5f"
   },
   {
    "path": "js/audio.js",
@@ -363,8 +363,8 @@
   },
   {
    "path": "js/race3d.js",
-   "size": 265741,
-   "sha256": "b15e647cc1b123819f602f46c61734b125a59107b592448e165607062d3c163c"
+   "size": 268576,
+   "sha256": "39bfa6f86e87093b037242445660e13cbdb07785c8686b32c524d6911ff3556c"
   },
   {
    "path": "js/splash3d.js",
@@ -375,6 +375,11 @@
    "path": "js/sprites.js",
    "size": 13150,
    "sha256": "dd891fc324fedb6026b5efe1b20e2a9111afee874b4fbb6ab80999667426dc63"
+  },
+  {
+   "path": "js/vendor/number-flow.min.js",
+   "size": 18267,
+   "sha256": "7ead6a7cebadcf0978deece8fcfe7744f0d1638c8d156d7cb46a3edf5d987b28"
   },
   {
    "path": "js/vendor/qrcode.min.js",
@@ -463,8 +468,8 @@
   },
   {
    "path": "v2/tv.js",
-   "size": 164171,
-   "sha256": "e857817a9e16582b5abbf2fad118f1359154ce1691f7d0894f6af2db76302524"
+   "size": 165884,
+   "sha256": "7a8246c0fe20d4910a9987230ab414ac04f1970ae5ba01e0b30b157d2c52ad67"
   },
   {
    "path": "v2/tvhealth.js",
