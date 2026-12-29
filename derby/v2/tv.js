@@ -421,6 +421,10 @@
   const FORM = window.DerbyForm || { odds: (o) => (Number(o) > 0 ? (Math.round(Number(o) * 10) / 10).toFixed(1) : '—'), formOf: (h) => ({ past: h.past || [], recent: (h.past || []).slice(0, 3) }), payFor: (o) => { const t = Math.max(10, Math.round(Number(o) * 10)); return Number.isFinite(t) ? Math.ceil(t / 10 - 1e-9) * 100 : 0; } };
   const ox = (o) => FORM.odds(o);
   const oxH = (o) => (Number(o) > 0 ? ox(o) + '<small class="bai">倍</small>' : '—');
+  /* 流れる数字（2026-12-29）: 倍率は今までと同じ「小数 1 桁」（ox と同じ丸め）。部品（js/vendor/number-flow.min.js の CasaFlow）が無い・倍率が無いときは oxH と同じ字を返す */
+  const FLOW = () => (window.CasaFlow && window.CasaFlow.ok() ? window.CasaFlow : null);
+  const oxFlowH = (o) => { const F = FLOW(), h = F && Number(o) > 0 ? F.h(o, { d: 1 }) : ''; return h ? h.replace('></number-flow>', '>' + ox(o) + '</number-flow>') + '<small class="bai">倍</small>' : oxH(o); }; // 入れ物の中にも今までと同じ字を入れておく（画面には出ない。textContent で倍率を読む試験・道具がそのまま読める）
+  const flowInit = (root) => { const F = FLOW(); if (F) F.init(root); };
   const payFor = (o) => (FORM.payFor ? FORM.payFor(o) : 0);
   // 馬番の四角（色つき）。i は 0 始まりの添字
   const chipH = (R, i) => { const h = R && R.horses && R.horses[i]; return h ? '<i class="hc" style="background:' + h.color + ';color:' + h.ink + '">' + h.no + '</i>' : '<i class="hc">' + (i + 1) + '</i>'; };
@@ -603,7 +607,16 @@
   function renderTop6(R) {
     const L = top6Of(R), key = R.id + '|' + L.map((x) => x.first + '-' + x.second + ':' + x.odds).join(',');
     if (key === top6Key) return; top6Key = key;
-    $('v2x6List').innerHTML = L.length ? L.map((x, k) => '<li><em>' + (k + 1) + '</em><span class="pr">' + chipH(R, x.first) + '<s></s>' + chipH(R, x.second) + '</span><b>' + oxH(x.odds) + '</b></li>').join('') : '<li class="none">倍率を計算しています</li>';
+    /* 2026-12-29 オーナー「数字の動きを競馬・競艇に入れる」: 倍率が変わったら、数字が 1 桁ずつ流れて切り替わる（js/vendor/number-flow.min.js）。
+       行の数が同じ間は行を作り直さず、組み合わせと数字だけ入れ替える（作り直すと動かない）。部品が無い・古いブラウザは今までどおりの字 */
+    const ol = $('v2x6List'), pr = (x) => chipH(R, x.first) + '<s></s>' + chipH(R, x.second);
+    const rows = ol.querySelectorAll('li:not(.none)');
+    if (L.length && rows.length === L.length && rows[0].querySelector('number-flow')) {
+      L.forEach((x, k) => { rows[k].querySelector('.pr').innerHTML = pr(x); const f = rows[k].querySelector('number-flow'); if (f) { window.CasaFlow.set(f, x.odds); f.textContent = ox(x.odds); } });
+      return;
+    }
+    ol.innerHTML = L.length ? L.map((x, k) => '<li><em>' + (k + 1) + '</em><span class="pr">' + pr(x) + '</span><b>' + oxFlowH(x.odds) + '</b></li>').join('') : '<li class="none">倍率を計算しています</li>';
+    flowInit(ol);
   }
   // ---------- 次のレース ----------
   // 次のレース（時計に出す）: いま投票中のレース → 投票の始まりを待っているレース → 時刻表のこの先の 1 つ（まだ作られていなければ時刻だけ）
@@ -924,7 +937,7 @@
   // 右の列: 2 連単の人気上位 6 の確定倍率（Race3D.Exacta が描く。V4_RACE_NOTES.md 5 章）。データが無いときは列を空のまま（単勝の列は出さない）
   function renderOddsCol(R) {
     const XA = window.Race3D && Race3D.Exacta, xt = exactaView(R);
-    if (XA && XA.render($('v2odds'), R.horses, xt)) { const h5 = $('v2odds').querySelector('h5'); if (h5 && R.result && R.result.finalExacta) h5.innerHTML = '<small>2連単<em class="fix">確定</em></small>人気上位'; return; } // 確定の倍率のときは「確定」の札（2026-11-07）
+    if (XA && XA.render($('v2odds'), R.horses, xt, R.id /* 同じレースの間は、倍率が変わると数字が流れる（2026-12-29。js/race3d.js の Exacta.render） */)) { const h5 = $('v2odds').querySelector('h5'); if (h5 && R.result && R.result.finalExacta) h5.innerHTML = '<small>2連単<em class="fix">確定</em></small>人気上位'; return; } // 確定の倍率のときは「確定」の札（2026-11-07）
     $('v2oddsList').innerHTML = '';
     $('v2odds').querySelector('h5').innerHTML = '<small>2連単</small>人気上位';
   }
