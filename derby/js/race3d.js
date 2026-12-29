@@ -2551,26 +2551,52 @@ window.Race3D = (function () {
         '.v2odds.xo.cmp li .pr i{width:32px;height:32px;font-size:21px}',
         '.v2odds.xo.cmp li b{font-size:24px}',
         '.v2odds.xo.won li:not(.win):not(.part){opacity:.45}',
+        '.v2odds.xo li b number-flow.nf{margin:-.3em 0}', /* 流れる数字の入れ物は上下に余白を持つ（字より背が高い）。その分を引いて、行の高さ・馬番の位置を今までと同じに（2026-12-29） */
       ].join('\n');
       document.head.appendChild(st);
     }
     const chip = (h) => '<i style="background:' + h.color + ';color:' + h.ink + '">' + esc(h.no) + '</i>';
-    function rows(horses, L) {
-      return L.map((e, k) => '<li data-a="' + e.first + '" data-b="' + e.second + '"><em>' + (k + 1) + '</em><span class="pr">' + chip(horses[e.first]) + '<s></s>' + chip(horses[e.second]) + '</span><b>' + fmt(e.odds) + (e.odds > 0 ? '<small>倍</small>' : '') + '</b></li>').join('');
+    /* 流れる数字（2026-12-29 オーナー「数字の動きを競馬・競艇に入れる」）: 同じレースの間（呼ぶ側が同じ key を渡した間）に倍率が変わったら、数字が 1 桁ずつ流れて切り替わる（js/vendor/number-flow.min.js の CasaFlow）。
+       部品が無い・古いブラウザ・key を渡さない呼び方・倍率が無い行は、今までと 1 字も変わらない HTML。入れ物の中には今までと同じ字も入れておく（画面には出ない。textContent で倍率を読む所はそのまま読める） */
+    const flowOf = () => (typeof window !== 'undefined' && window.CasaFlow && window.CasaFlow.ok() ? window.CasaFlow : null);
+    const pairH = (horses, e) => chip(horses[e.first]) + '<s></s>' + chip(horses[e.second]);
+    const numH = (e, F) => { const h = F && e.odds > 0 ? F.h(e.odds, { d: 1 }) : ''; return h ? h.replace('></number-flow>', '>' + fmt(e.odds) + '</number-flow>') : fmt(e.odds); };
+    function rows(horses, L, F) {
+      return L.map((e, k) => '<li data-a="' + e.first + '" data-b="' + e.second + '"><em>' + (k + 1) + '</em><span class="pr">' + pairH(horses, e) + '</span><b>' + numH(e, F) + (e.odds > 0 ? '<small>倍</small>' : '') + '</b></li>').join('');
+    }
+    // 行を残したまま入れ替える（行の数が同じ・どの行も倍率あり＝入れ物ありのときだけ）。できなければ false（呼ぶ側が作り直す）
+    function swap(ol, horses, L, F) {
+      const lis = ol.querySelectorAll('li[data-a]');
+      if (lis.length !== L.length || ol.children.length !== L.length) return false;
+      const fs = [];
+      for (let k = 0; k < L.length; k++) { const f = lis[k].querySelector('b > number-flow.nf'), pr = lis[k].querySelector('.pr'); if (!f || !pr || !(L[k].odds > 0)) return false; fs.push([f, pr]); }
+      L.forEach((e, k) => {
+        const li = lis[k], f = fs[k][0], same = li.getAttribute('data-a') === String(e.first) && li.getAttribute('data-b') === String(e.second);
+        if (!same) { li.setAttribute('data-a', e.first); li.setAttribute('data-b', e.second); fs[k][1].innerHTML = pairH(horses, e); }
+        li.classList.remove('win', 'part'); // 作り直していたときと同じ（当たりの印は付け直してもらう）
+        const t = fmt(e.odds); if (f.textContent !== t) { F.set(f, e.odds); f.textContent = t; }
+      });
+      return true;
     }
     // panel: 列の要素（中に h5 と ol）。描けたら true。データが無ければ 2 連単の印を外し、見出しを元に戻して false（呼ぶ側が単勝の列を描く）
-    function render(panel, horses, list) {
+    // key（省略できる）: レースの印（v2/tv.js はレースの id）。前に描いたときと同じ key の間だけ、行を残して数字を流す。違う・無いときは今までどおり作り直す
+    function render(panel, horses, list, key) {
       if (!panel || !horses) return false;
       const L = norm(list, horses.length), ol = panel.querySelector('ol'), h5 = panel.querySelector('h5');
       if (!L.length || !ol) {
         if (panel.classList.contains('xo')) { panel.classList.remove('xo'); if (h5 && panel.dataset.h5 != null) h5.innerHTML = panel.dataset.h5; }
+        panel.__xoKey = null;
         return false;
       }
       style();
       if (h5 && !panel.classList.contains('xo')) panel.dataset.h5 = h5.innerHTML;
       panel.classList.add('xo');
       if (h5) h5.innerHTML = '<small>2連単</small>人気上位';
-      ol.innerHTML = rows(horses, L);
+      const F = key != null && key !== '' ? flowOf() : null, was = panel.__xoKey;
+      panel.__xoKey = F ? String(key) : null;
+      if (F && was === String(key) && swap(ol, horses, L, F)) return true;
+      ol.innerHTML = rows(horses, L, F);
+      if (F) F.init(ol);
       return true;
     }
     /* 倍率の表（{ 'a-b': 倍率 }。v2/core.js の race.exacta・result.finalExacta）と票の数（{ 'a-b': 票 }。race.participants.combos）から人気の上位 n 組:
