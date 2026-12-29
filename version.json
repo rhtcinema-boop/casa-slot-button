@@ -1,9 +1,9 @@
 {
- "v": "b287",
+ "v": "b288",
  "files": [
   {
    "path": "index.html",
-   "sha256": "99b3cc012fec1e9282e9eea0377606a80cf5a4bff24ac5db74f92594bc6c755d"
+   "sha256": "b9a38ebb496de7d1f19df4cb68a8c5c7d036aebddc2fda8a8ed8ecb2cec1d906"
   },
   {
    "path": "manifest.webmanifest",
@@ -323,7 +323,7 @@
   },
   {
    "path": "derby/index.html",
-   "sha256": "c751c47782cf530eb80736a9081a1f271b4e18e0485a0ef9b05a71b6ae1625bd"
+   "sha256": "126226510a0bc6ea2ac261577c05cf51f8016ce90d4af2f57daa40dc70622d5f"
   },
   {
    "path": "derby/js/audio.js",
@@ -387,7 +387,7 @@
   },
   {
    "path": "derby/js/race3d.js",
-   "sha256": "b15e647cc1b123819f602f46c61734b125a59107b592448e165607062d3c163c"
+   "sha256": "39bfa6f86e87093b037242445660e13cbdb07785c8686b32c524d6911ff3556c"
   },
   {
    "path": "derby/js/splash3d.js",
@@ -396,6 +396,10 @@
   {
    "path": "derby/js/sprites.js",
    "sha256": "dd891fc324fedb6026b5efe1b20e2a9111afee874b4fbb6ab80999667426dc63"
+  },
+  {
+   "path": "derby/js/vendor/number-flow.min.js",
+   "sha256": "7ead6a7cebadcf0978deece8fcfe7744f0d1638c8d156d7cb46a3edf5d987b28"
   },
   {
    "path": "derby/js/vendor/qrcode.min.js",
@@ -467,7 +471,7 @@
   },
   {
    "path": "derby/v2/tv.js",
-   "sha256": "e857817a9e16582b5abbf2fad118f1359154ce1691f7d0894f6af2db76302524"
+   "sha256": "7a8246c0fe20d4910a9987230ab414ac04f1970ae5ba01e0b30b157d2c52ad67"
   },
   {
    "path": "derby/v2/tvhealth.js",
